@@ -213,9 +213,9 @@ test('model paketi: üretim (sabit bağlantı), katalog özeti denetimi, kurulum
   const kurulu = JSON.parse(readFileSync(path.join(inst.modelsDir, 'kurulu.json'), 'utf8'));
   assert.deepEqual([kurulu.katman, kurulu.katalog, kurulu.modelDir], ['K0', '2026.12.9', modelDir]);
   assert.equal(JSON.parse(readFileSync(path.join(inst.modelsDir, 'katalog.json'), 'utf8')).surum, '2026.12.9');
-  // İkinci kez: hepsi zaten sağlam
-  const i2 = await installModels({ inst, packageDir: r.dir, modelDir, log: quiet });
-  assert.deepEqual([i2.kopyalanan, i2.atlanan], [0, 4]);
+  // İkinci kez, klasör verilmeden: önceki kurulumun klasörüne bakılır, hepsi zaten sağlam
+  const i2 = await installModels({ inst, packageDir: r.dir, log: quiet });
+  assert.deepEqual([i2.modelDir, i2.kopyalanan, i2.atlanan], [modelDir, 0, 4]);
 
   // Motor planı kurulu katalogdan üretilir
   const plan = regeneratePlan(inst, null, quiet)!;

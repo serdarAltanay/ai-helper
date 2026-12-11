@@ -349,6 +349,24 @@ export async function buildModelPackage(o: {
   return { dir, manifest, bagli, kopyalanan };
 }
 
+/** <kök>\\modeller\\kurulu.json: hangi katman, hangi katalog, model dosyalarının klasörü. */
+export interface InstalledModels {
+  katman: string;
+  katalog: string;
+  modelDir: string;
+  /** Bu klasöre kurulan modeller (bilgi için; plan dosyaların varlığına bakar) */
+  modeller?: string[];
+  tarih?: string;
+}
+
+export function readInstalledModels(inst: Install): InstalledModels | null {
+  try {
+    return JSON.parse(readFileSync(path.join(inst.modelsDir, 'kurulu.json'), 'utf8')) as InstalledModels;
+  } catch {
+    return null;
+  }
+}
+
 export interface ModelsInstallResult {
   katalog: Katalog;
   katman: string;
@@ -368,7 +386,9 @@ export async function installModels(o: { inst: Install; packageDir: string; mode
   const katPath = path.join(dir, 'katalog.json');
   if ((await sha256File(katPath)) !== katFile.sha256) throw new PackageError('Model paketindeki katalog.json değiştirilmiş (özet tutmuyor).');
   const katalog = parseKatalog(readFileSync(katPath, 'utf8'), katPath);
-  const modelDir = path.resolve(o.modelDir ?? inst.modelsDir);
+  // Klasör verilmezse önceki kurulumun klasörü (ikinci paket ilkinin yanına kurulur, oradaki modeller kaybolmaz)
+  const onceki = readInstalledModels(inst);
+  const modelDir = path.resolve(o.modelDir ?? onceki?.modelDir ?? inst.modelsDir);
   log(`Model paketi: ${m.modeller.katman} (katalog ${m.surum}), ${m.modeller.modeller.join(', ')} — ${gb(totalSize(m) - katFile.boyut)}`);
   log(`Model klasörü: ${modelDir}`);
   mkdirSync(modelDir, { recursive: true });
@@ -377,7 +397,17 @@ export async function installModels(o: { inst: Install; packageDir: string; mode
   writeAtomic(path.join(inst.modelsDir, 'katalog.json'), JSON.stringify(katalog, null, 2) + '\n');
   writeAtomic(
     path.join(inst.modelsDir, 'kurulu.json'),
-    JSON.stringify({ katman: m.modeller.katman, katalog: m.surum, modelDir, modeller: m.modeller.modeller, tarih: new Date().toISOString() }, null, 1),
+    JSON.stringify(
+      {
+        katman: m.modeller.katman,
+        katalog: m.surum,
+        modelDir,
+        modeller: [...new Set([...(onceki && path.resolve(onceki.modelDir) === modelDir ? (onceki.modeller ?? []) : []), ...m.modeller.modeller])],
+        tarih: new Date().toISOString(),
+      } satisfies InstalledModels,
+      null,
+      1,
+    ),
   );
   return { katalog, katman: m.modeller.katman, modelDir, kopyalanan: r.kopyalanan, atlanan: r.atlanan };
 }

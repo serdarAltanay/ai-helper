@@ -1,13 +1,13 @@
 // Sunucu tarafının kurulumu (sunucu ve tek bilgisayar rolleri): motor paketi, model paketi, motor planı,
 // hizmet (zamanlanmış görev), ekransız çalışma ayarları ve Gateway'in yönetim API'siyle ayarlanması.
 // İlk kurulum, sonradan model seti değiştirme (modeller-kur) ve motor güncelleme (motor-kur) bunu kullanır.
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { detectHardware, hardwareLines } from './donanim.ts';
 import { dosyaDiskte, findTier, motorPlani, readKatalog, readYerelAyar, ROLLER, yerelAyarYolu } from './katalog.ts';
 import type { Install } from './layout.ts';
 import { PackageError } from './manifest.ts';
-import { installEngine, installModels, readSavedPlan, writeEnginePlan, type SavedPlan } from './paketler.ts';
+import { installEngine, installModels, readInstalledModels, readSavedPlan, writeEnginePlan, type SavedPlan } from './paketler.ts';
 import { provisionGateway } from './saglama.ts';
 import {
   engineStatusLines,
@@ -44,20 +44,6 @@ export interface ServerSetupOptions {
   /** Ana model yüklenene kadar bekle (dakikalar sürebilir). */
   waitEngines?: boolean;
   log: Log;
-}
-
-interface InstalledModels {
-  katman: string;
-  katalog: string;
-  modelDir: string;
-}
-
-function readInstalledModels(inst: Install): InstalledModels | null {
-  try {
-    return JSON.parse(readFileSync(path.join(inst.modelsDir, 'kurulu.json'), 'utf8')) as InstalledModels;
-  } catch {
-    return null;
-  }
 }
 
 /**

@@ -75,8 +75,9 @@ Bu örnek bir biçim örneğidir, ölçülmüş bir öneri değildir.
 | `roller.<rol>.ek` | Ek llama-server ayarları |
 
 - Roller: `ana`, `hizli`, `yuksek`, `derin`, `yedek`, `embedding`, `rerank`. Katmanda olmayan bir rol yazılırsa hata
-  verir; yalnızca `hizli` ve `yuksek` `model` verilerek eklenebilir (§5). K0'da derin ayrı bir model değildir; derin
-  ayarlarını `ana` altına yazın.
+  verir; `hizli`, `yuksek`, `derin` ve `yedek` `model` verilerek eklenebilir (§5). K0'da derin ayrı bir model
+  değildir; derin ayarlarını `ana` altına yazın ya da `"derin": { "model": … }` ile ayrı model verin. Katalogda olmayan
+  bir modeli role vermek için: `ajan-kurulum modeller-ekle --model <rol>=<dosya>` ([KURULUM.md §3.1.1](KURULUM.md)).
 - `genel` ve `ek` anahtarları llama-server'ın **uzun seçenek adlarıdır, baştaki `--` olmadan**: `"n-cpu-moe": 10`,
   `"ubatch-size": 2048`. Değerler metin, sayı ya da `true`/`false` olabilir. `false` yazılan bayrak eklenmez.
 - Kurulumun yönettiği anahtarlar yazılamaz: `model`, `mmproj`, `ctx-size` (yerine `baglam`), `parallel` (yerine

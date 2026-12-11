@@ -147,7 +147,9 @@ gerekmez. Ayrıntı, güncelleme, geri alma ve yedekler: [docs/KURULUM.md](docs/
    Sihirbaz şunları yapar:
    - Rolü sorar, donanımı algılar ve model katmanını önerir.
    - Eksik sistem bileşenlerini diskten kurar.
-   - Motoru ve modelleri kopyalar.
+   - Motoru ve modelleri kopyalar. Modeller bu bilgisayarda zaten duruyorsa model paketi gerekmez: sihirbaz klasör
+     yolunu sorar, tanıdığı modelleri kopyalar ya da taşır (sonradan: `ajan-kurulum modeller-ekle <klasör>`;
+     [KURULUM.md §3.1.1](docs/KURULUM.md)). Bütün modellerin olması gerekmez; olmayan rol eldeki modele düşer.
    - Yönetici parolasını ve izinli ağı sorar.
    - Açılışta oturum açmadan başlayan hizmeti kurar.
    - Gateway'deki model sunucularını ve zincirleri kendisi tanımlar.

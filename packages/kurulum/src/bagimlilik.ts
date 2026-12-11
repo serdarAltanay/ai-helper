@@ -21,7 +21,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { cudaAtLeast, detectHardware, type Donanim } from './donanim.ts';
 import { installTools, repair } from './install.ts';
-import { bundledKatalog, dosyaDiskte, motorPlani, readKatalog, readYerelAyar } from './katalog.ts';
+import { bundledKatalog, dosyaDiskte, motorPlani, readYerelAyar } from './katalog.ts';
+import { kuruluKatalog } from './model-yerlestir.ts';
 import { copyVerified, hasClient, hasServer, type Install, type Role } from './layout.ts';
 import { isValidVersion, PackageError, PLATFORM, readSignedManifest, totalSize, verifyFiles, type KurulumOgesi, type Manifest } from './manifest.ts';
 import { installEngine, installModels, parseLlamaBuild, readSavedPlan, signPackage, type FoundPackage } from './paketler.ts';
@@ -262,7 +263,7 @@ function modellerDenetle(o: Ortam): BagimlilikDurumu {
   const kaynak = enYeni(paketler.filter((p) => p.katman === plan.katman))?.dir ?? null;
   let katalog;
   try {
-    katalog = readKatalog(path.join(o.inst.modelsDir, 'katalog.json'));
+    katalog = kuruluKatalog(o.inst) ?? bundledKatalog();
   } catch {
     katalog = bundledKatalog();
   }

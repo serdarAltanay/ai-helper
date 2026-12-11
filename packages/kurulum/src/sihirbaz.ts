@@ -16,6 +16,7 @@ import { PackageError, PLATFORM } from './manifest.ts';
 import { findPackages, type FoundPackage } from './paketler.ts';
 import { localNetworks, passwordProblem } from './saglama.ts';
 import { printHardware } from './sunucu-kur.ts';
+import { gerekenAlan, modelleriYerlestir, parseAtamalar } from './model-yerlestir.ts';
 import type { ServiceAccount } from './sunucu.ts';
 import { isAdmin, isWindows, relaunchElevated } from './win.ts';
 
@@ -24,11 +25,15 @@ type Log = (s: string) => void;
 export interface Args {
   str(k: string): string | null;
   has(k: string): boolean;
+  /** Tekrarlanabilen bayrağın bütün değerleri */
+  all(k: string): string[];
 }
 
 /** Sihirbazın bayrakları (cli.ts VALUE_FLAGS'e eklenir). */
-export const WIZARD_VALUE_FLAGS = ['rol', 'hedef', 'sunucu', 'port', 'hesap', 'motor', 'modeller', 'katman', 'model-klasoru', 'parola-dosyasi', 'ag'];
-const WIZARD_BOOL_FLAGS = ['hizmet-yok', 'uyku-acik', 'uyku-kapat', 'motor-bekleme-yok', 'path-yok', 'kisayol-yok', 'evet'];
+export const WIZARD_VALUE_FLAGS = ['rol', 'hedef', 'sunucu', 'port', 'hesap', 'motor', 'modeller', 'katman', 'model-klasoru', 'parola-dosyasi', 'ag', 'model-yolu', 'model'];
+/** Birden çok kez verilebilen bayraklar (hepsi iletilir) */
+const WIZARD_MULTI_FLAGS = ['model-yolu', 'model'];
+const WIZARD_BOOL_FLAGS = ['hizmet-yok', 'uyku-acik', 'uyku-kapat', 'motor-bekleme-yok', 'path-yok', 'kisayol-yok', 'evet', 'tasi'];
 
 export async function ask(q: string, def: string): Promise<string> {
   const rl = createInterface({ input: process.stdin, output: process.stdout });
@@ -140,7 +145,8 @@ export function pickModelPack(packs: FoundPackage[], suggested: string): FoundPa
 
 function forwardArgs(a: Args): string[] {
   const out: string[] = [];
-  for (const k of WIZARD_VALUE_FLAGS) if (k !== 'rol' && a.str(k)) out.push(`--${k}`, a.str(k)!);
+  for (const k of WIZARD_VALUE_FLAGS) if (k !== 'rol' && !WIZARD_MULTI_FLAGS.includes(k) && a.str(k)) out.push(`--${k}`, a.str(k)!);
+  for (const k of WIZARD_MULTI_FLAGS) for (const v of a.all(k)) out.push(`--${k}`, v);
   for (const k of WIZARD_BOOL_FLAGS) if (a.has(k)) out.push(`--${k}`);
   return out;
 }
@@ -215,7 +221,7 @@ export async function installWizard(a: Args, packageDir: string, log: Log): Prom
   let packSize = modelsPackage ? (found.find((p) => path.resolve(p.dir) === path.resolve(modelsPackage!))?.boyut ?? 0) : 0;
   if (!modelsPackage) {
     const def = pickModelPack(modelPacks, sug.katman.ad);
-    if (!def) log(`UYARI: ${diskRoot} içinde model paketi yok; motorlar başlatılmayacak.`);
+    if (!def) log(`${diskRoot} içinde model paketi yok.`);
     else if (interactive && modelPacks.length > 1) {
       log('\nModel paketleri:');
       const sorted = [...modelPacks].sort((x, y) => TIER_ORDER(x.katman ?? '') - TIER_ORDER(y.katman ?? ''));
@@ -235,6 +241,14 @@ export async function installWizard(a: Args, packageDir: string, log: Log): Prom
     }
   }
 
+  // Bu bilgisayarda hazır model dosyaları (paketsiz): klasör ya da dosya yolu elle verilir
+  let modelYollari = a.all('model-yolu');
+  let modelAtamalari = parseAtamalar(a.all('model'));
+  if (interactive && !modelYollari.length && !modelAtamalari.length) {
+    const s = await ask('\nBu bilgisayarda hazır model dosyaları (GGUF) var mı? Klasör ya da dosya yolu (birden çoksa ; ile, yoksa -)', '-');
+    if (s.trim() !== '-') modelYollari = s.split(';').map((x) => x.trim().replace(/^"|"$/g, '')).filter(Boolean);
+  }
+
   let modelDir = path.resolve(a.str('model-klasoru') ?? path.join(root, 'modeller'));
   if (modelsPackage && packSize) {
     for (;;) {
@@ -247,6 +261,33 @@ export async function installWizard(a: Args, packageDir: string, log: Log): Prom
       modelDir = path.resolve(await ask('Model klasörü (başka bir disk)', 'D:\\Ajan-modeller'));
     }
   }
+
+  let tasi = a.has('tasi');
+  let elleOzet = '';
+  if (modelYollari.length || modelAtamalari.length) {
+    log('\nHazır model dosyaları:');
+    const katman = a.str('katman') ?? (modelsPackage ? found.find((p) => path.resolve(p.dir) === path.resolve(modelsPackage!))?.katman : null) ?? sug.katman.ad;
+    const on = await modelleriYerlestir({ inst: null, kaynaklar: modelYollari, atamalar: modelAtamalari, modelDir, katman, deneme: true, log: (l) => log(`  ${l}`) });
+    const alinacak = on.modeller.filter((m) => m.roller.length && !m.eksik.length);
+    if (!alinacak.length) {
+      log('  Kullanılabilecek model bulunamadı; bu yollar atlanıyor.');
+      modelYollari = [];
+      modelAtamalari = [];
+    } else {
+      if (interactive && !tasi) tasi = /^t/i.test(await ask('Dosyalar kopyalansın mı, taşınsın mı? (k: kopyala · t: taşı, aynı diskte anında; kaynak klasörden çıkar)', 'k'));
+      for (;;) {
+        const need = gerekenAlan({ dosyalar: on.dosyalar, modelDir }, tasi);
+        const d = diskInfo(path.parse(modelDir).root);
+        if (!need || !d || d.bosMiB * 1048576 >= need * 1.01) break;
+        const msg = `${modelDir} diskinde ${gb(d.bosMiB * 1048576)} boş; hazır modeller ${gb(need)} ister.`;
+        if (!interactive) throw new PackageError(`${msg} --model-klasoru ile başka bir disk${tasi ? '' : ' ya da aynı diskteyse --tasi'} verin.`);
+        log(`UYARI: ${msg}`);
+        modelDir = path.resolve(await ask('Model klasörü (başka bir disk)', 'D:\\Ajan-modeller'));
+      }
+      elleOzet = `${alinacak.map((m) => m.ad).join(', ')} ${tasi ? 'taşınacak' : 'kopyalanacak'}`;
+    }
+  }
+  if (!modelsPackage && !elleOzet) log('\nUYARI: model yok; motorlar başlatılmayacak (sonra: ajan-kurulum modeller-ekle <klasör> ya da modeller-kur <paket>).');
 
   let networks: string[] = [];
   if (role === 'sunucu') {
@@ -271,6 +312,7 @@ export async function installWizard(a: Args, packageDir: string, log: Log): Prom
   log(`  Rol:            ${role === 'tek' ? 'tek bilgisayar (sunucu + ajan)' : 'sunucu'}`);
   log(`  Klasör:         ${root}`);
   if (modelsPackage) log(`  Modeller:       ${path.basename(modelsPackage)} → ${modelDir}`);
+  if (elleOzet) log(`  Hazır modeller: ${elleOzet} → ${modelDir}`);
   if (a.str('katman')) log(`  Katman:         ${a.str('katman')}`);
   log(`  Hizmet:         ${service ? `açılışta, oturum açmadan (${account === 'ag-hizmeti' ? 'NETWORK SERVICE' : 'SYSTEM'})` : 'kurulmayacak'}`);
   if (role === 'sunucu') log(`  İzinli ağlar:   ${networks.join(', ') || '(yok — Yönetim → IP listesi)'}`);
@@ -293,6 +335,9 @@ export async function installWizard(a: Args, packageDir: string, log: Log): Prom
     modelsPackage,
     modelDir,
     tier: a.str('katman'),
+    modelYollari,
+    modelAtamalari,
+    tasi,
     adminPassword,
     networks,
     power,

@@ -205,11 +205,14 @@ siz onaylarsınız. Sonra sırasıyla:
    RTX 4000 Ada (20 GB) + 32 GB RAM için K1.5 önerilir (yüksek eforun Qwen4 modeli için 48 GB+ RAM önerilir).
 2. **Paketler:** teslim diskindeki motor paketi ve önerilen katmanın model paketi seçilir. Birden çok model paketi
    varsa liste sunulur. Model klasörünün diskinde yer yoksa başka bir disk sorulur.
-3. **Ağ** (sunucu rolü): bağlanabilecek ağlar sorulur. Varsayılan, bu bilgisayarın yerel ağıdır (ör. `192.168.1.0/24`).
-4. **Bağımlılıklar:** Windows, VC++ çalışma zamanı ve NVIDIA sürücüsü denetlenir. Eksikler teslim diskinden kurulacak
+3. **Hazır model dosyaları:** "Bu bilgisayarda hazır model dosyaları (GGUF) var mı?" sorulur. Klasör yolu verilirse
+   tanınan modeller ve hangi rolde kullanılacakları listelenir, sonra kopyalama mı taşıma mı sorulur (§3.1.1). Model
+   paketi de hazır model de yoksa kurulum yine sürer; motorlar model eklenince başlar.
+4. **Ağ** (sunucu rolü): bağlanabilecek ağlar sorulur. Varsayılan, bu bilgisayarın yerel ağıdır (ör. `192.168.1.0/24`).
+5. **Bağımlılıklar:** Windows, VC++ çalışma zamanı ve NVIDIA sürücüsü denetlenir. Eksikler teslim diskinden kurulacak
    olarak özete yazılır.
-5. **Yönetici parolası** (gizli giriş, iki kez).
-6. **Özet ve onay.** Ardından kurulum:
+6. **Yönetici parolası** (gizli giriş, iki kez).
+7. **Özet ve onay.** Ardından kurulum:
    1. Uygulama dosyalarını doğrulayıp kurulum klasörüne (varsayılan `C:\Ajan`) kopyalar.
    2. Eksik sistem bileşenlerini kurar (§3.2).
    3. Motoru ve modelleri doğrulayarak kopyalar ve motor planını üretir.
@@ -232,6 +235,9 @@ siz onaylarsınız. Sonra sırasıyla:
 | `--motor <paket>`, `--modeller <paket>` | Paketi elle seçer (varsayılan: teslim diskinden) |
 | `--katman K1.5` | Katmanı elle seçer (model paketinde o katman olmalı) |
 | `--model-klasoru <klasör>` | Modeller başka bir diske |
+| `--model-yolu <klasör\|dosya>` | Bu bilgisayarda hazır model dosyaları (tekrarlanabilir; §3.1.1) |
+| `--model <rol>=<dosya>` | Dosyayı elle bir role verir; katalogda olmasa da alınır (tekrarlanabilir) |
+| `--tasi` | Hazır model dosyaları kopyalanmaz, taşınır (aynı diskte anında) |
 | `--parola-dosyasi <dosya>` | Yönetici parolası dosyadan (ilk satır). Dosyayı kurulumdan sonra silin |
 | `--ag <cidr,…>` | İzinli ağlar |
 | `--port <n>` | Gateway portu (varsayılan 8780) |
@@ -357,6 +363,40 @@ C:\Ajan\ajan-kurulum motor-kur D:\TESLIM\ajan-motor-b13100-cuda12.4-win32-x64
   Gateway'de modeli olmayan `yerel-*` sunucular kapatılır, model gelince yeniden açılır.
 - Elle `--katman` ile seçilen katmanın hiçbir sohbet modeli yoksa plan değiştirilmez (yanlış yazılmış katman
   çalışan sistemi boşaltmasın).
+
+#### 3.1.1 Hazır model dosyaları (paketsiz, yolu elle verilir)
+
+Modeller bu bilgisayarda zaten duruyorsa (USB diskten kopyalanmış, başka bir kurulumdan kalmış) model paketi
+gerekmez. Yolu kurulumda (`--model-yolu` ya da sihirbazın sorusu) ya da sonradan verin:
+
+```powershell
+C:\Ajan\ajan-kurulum modeller-ekle E:\modeller --dene
+C:\Ajan\ajan-kurulum modeller-ekle E:\modeller --tasi
+C:\Ajan\ajan-kurulum modeller-ekle --model ana="E:\baska\Benim-Model-Q4_K_M.gguf"
+```
+
+1. Ne yapılacağını yazar, dosyalara dokunmaz.
+2. Klasördeki modelleri tanır, katmanda kullanılanları model klasörüne taşır, planı yeniler, motorları yeni plana
+   geçirir ve Gateway'i günceller (yönetici parolası sorulur).
+3. Katalogda olmayan bir GGUF'u ana role verir.
+
+- **Tanıma:** klasör 3 kat derine kadar taranır. Katalogdaki modeller dosya adı ve boyutla tanınır. Aynı adlı dosyaları
+  (ör. iki modelin `mmproj-F16.gguf`'u) boyut ya da model kimliği adlı klasör (`E:\modeller\qwen4-35b-a3b-q4km\`)
+  ayırt eder. Boyutu tutmayan dosya (yarım kopya) ve tanınmayan dosya alınmaz, listede yazılır.
+- **Yalnızca kullanılanlar alınır:** katmanda (ya da `--model` ile bir rolde) kullanılmayan model kopyalanmaz.
+  Bölünmüş modelin bütün parçaları olmalıdır; `mmproj` yoksa model resim girdisi olmadan çalışır.
+- **Kopyalama/taşıma:** dosyalar `<model klasörü>\<model kimliği>\<dosya>` düzenine konur. Kopyada katalogdaki
+  SHA-256 doğrulanır. `--tasi` aynı diskte dosyayı anında taşır; başka diskte kopyalayıp doğruladıktan sonra kaynağı
+  siler. Model klasörünün kendisi verilirse ya da hedefte aynı boyutta dosya varsa dokunulmaz (tekrar çalıştırılabilir).
+  Kopyalanacak modellere yer yoksa başlamadan durur.
+- **Katalogda olmayan model** (`--model <rol>=<dosya>`): mimari, bağlam uzunluğu, düşünme desteği ve parçalar GGUF
+  başlığından okunur. Model `yerel-…` kimliğiyle `<kök>\modeller\yerel-modeller.json`'a yazılır. Aynı klasörde
+  başlığındaki model adı aynı olan `mmproj` varsa resim girdisi de açılır. Bölünmüş dosyada hangi parça verilirse
+  verilsin ilk parçadan tanınır. Rol türü (sohbet / embedding / rerank) başlıkla uyuşmuyorsa uyarı verilir.
+- **Rol ataması** `sunucu\motor\yerel-ayar.json`'a yazılır ([MODEL-AYARI.md](MODEL-AYARI.md)). Bağlam, modelin
+  desteklediğinden uzunsa ona indirilir. Katmanda ayrı modeli olmayan derin ve yedek rollerine de model verilebilir.
+- Model paketi ile birlikte kullanılabilir: paket kurulur, hazır modeller yanına eklenir. Katman verilmezse kurulu
+  katman, o da yoksa donanıma göre önerilen katman kullanılır (`--katman` ile değişir).
 
 ### 3.2 Bağımlılıklar
 

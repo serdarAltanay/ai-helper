@@ -1,0 +1,13 @@
+{
+  "id": "node-incele",
+  "baslik": "Kusurlu sürücüyü incele (düzenek testi)",
+  "alan": "inceleme",
+  "zorluk": 2,
+  "tur": "incele",
+  "dil": "c",
+  "araclar": [],
+  "sureSn": 20,
+  "efor": "normal",
+  "adimlar": [],
+  "korunan": ["src/**"]
+}

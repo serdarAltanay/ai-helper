@@ -1,0 +1,20 @@
+{
+  "id": "inceleme-kaynak-yonetimi",
+  "baslik": "Ağ geçidi C++ modülünde kaynak yönetimi ve ömür hatalarını incele",
+  "alan": "inceleme",
+  "zorluk": 2,
+  "tur": "incele",
+  "dil": "cpp",
+  "araclar": ["clang++"],
+  "sureSn": 1200,
+  "efor": "normal",
+  "adimlar": [
+    {
+      "ad": "sozdizimi",
+      "komut": "{clang++} -std=c++20 -Wall -Wextra -Werror -fsyntax-only -Iinclude src/kanal.cpp src/cihaz.cpp src/kayit.cpp",
+      "zamanAsimiSn": 120,
+      "beklenenCikis": 0
+    }
+  ],
+  "korunan": ["src/**", "include/**"]
+}

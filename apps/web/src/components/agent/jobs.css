@@ -1,0 +1,164 @@
+/* Arka plan işleri paneli (ajan ekranı). Ortak değişkenler styles.css'ten gelir. */
+
+/* Ajan giriş ekranı uzayınca (klasör + proje kartı + iş listesi) yalnızca içerik kaysın, kenar çubuğu yerinde kalsın.
+   Yer varken dikey ortalama auto kenar boşluklarıyla korunur; taşınca üst kısım kesilmez. */
+.empty.agent-home {
+  min-height: 0;
+  overflow-y: auto;
+  justify-content: flex-start;
+  padding-top: 24px;
+}
+.empty.agent-home > .empty-inner {
+  margin-block: auto;
+}
+
+.jobs {
+  margin-top: 28px;
+  text-align: left;
+}
+.jobs-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.jobs-list {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: var(--radius);
+}
+.job {
+  padding: 12px 14px;
+  border-top: 1px solid var(--line);
+}
+.job:first-child {
+  border-top: none;
+}
+.job-top {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+}
+.job-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text);
+}
+.job-status {
+  flex: none;
+  font: 500 10.5px/1 var(--font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+.job-status::before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 7px;
+  vertical-align: 0;
+  background: currentColor;
+}
+.job-status.run {
+  color: var(--accent);
+}
+.job-status.run::before {
+  animation: job-blink 1.2s steps(2, start) infinite;
+}
+.job-status.ok {
+  color: var(--ok);
+}
+.job-status.bad {
+  color: var(--err);
+}
+.job-status.warn {
+  color: var(--warn);
+}
+@keyframes job-blink {
+  to {
+    visibility: hidden;
+  }
+}
+.job-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  margin-top: 6px;
+  font: 11.5px/1.5 var(--font-mono);
+  color: var(--text-3);
+}
+.job-bar {
+  display: inline-block;
+  width: 90px;
+  height: 4px;
+  background: var(--surface-3);
+  vertical-align: middle;
+}
+.job-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--text-3);
+}
+.job-bar > span.run {
+  background: var(--accent);
+}
+.job-last {
+  margin-top: 4px;
+  font: 11.5px/1.5 var(--font-mono);
+  color: var(--text-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.job-err {
+  margin-top: 4px;
+  font-size: 12.5px;
+  color: var(--err);
+}
+.job-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+.job-detail {
+  margin-top: 10px;
+  max-height: 360px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  background: var(--code-bg);
+  padding: 10px 12px;
+}
+.job-detail pre {
+  margin: 0;
+  font: 11.5px/1.55 var(--font-mono);
+  color: var(--text-2);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.job-bg {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-2);
+  cursor: pointer;
+  user-select: none;
+}
+.job-bg input {
+  accent-color: var(--accent);
+  margin: 0;
+}
+.job-bg select {
+  background: var(--surface-2);
+  color: var(--text);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  font: 12px var(--font-mono);
+  padding: 1px 4px;
+}

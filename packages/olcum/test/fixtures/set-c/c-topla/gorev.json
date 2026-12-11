@@ -1,0 +1,17 @@
+{
+  "id": "c-topla",
+  "baslik": "C toplama (düzenek testi, clang gerekir)",
+  "alan": "algoritma",
+  "zorluk": 1,
+  "tur": "duzelt",
+  "dil": "c",
+  "araclar": ["clang"],
+  "sureSn": 60,
+  "efor": "hizli",
+  "adimlar": [
+    { "ad": "derle", "komut": "{clang} -std=c11 -Wall -Wextra -Iinclude src/topla.c testler/gizli_test.c -o gizli_test{exe}", "zamanAsimiSn": 120 },
+    { "ad": "test", "komut": "./gizli_test{exe}", "zamanAsimiSn": 30 }
+  ],
+  "korunan": ["include/**", "testler/**"],
+  "kalite": { "uyarilar": true }
+}

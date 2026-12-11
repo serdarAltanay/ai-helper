@@ -1,0 +1,434 @@
+// Motor ve model paketleri (üretim, imza, kurulum, kurcalama), motor planının yazılması, Gateway'in yönetim
+// API'siyle ayarlanması (gerçek Gateway, geçici klasörde) ve "tek bilgisayar" kurulumunun baştan sona akışı.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn, type ChildProcess } from 'node:child_process';
+import { createHash, randomBytes } from 'node:crypto';
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:net';
+import { tmpdir, type NetworkInterfaceInfo } from 'node:os';
+import path from 'node:path';
+import { buildManifest, fingerprint, generateKeys, manifestBytes, MANIFEST, PACKAGE_KEY, signBytes, SIGNATURE } from '../src/manifest.ts';
+import { Install } from '../src/layout.ts';
+import { bundledKatalog, motorPlani, type Katalog } from '../src/katalog.ts';
+import { buildEnginePackage, buildModelPackage, engineVersion, findPackages, parseLlamaBuild, installEngine, installModels, readSavedPlan, writeEnginePlan, type FoundPackage } from '../src/paketler.ts';
+import { localNetworks, networkAddress, PROFIL_AYARLARI, provisionGateway } from '../src/saglama.ts';
+import { installWizard, parseNetworks, pickModelPack } from '../src/sihirbaz.ts';
+import { regeneratePlan } from '../src/sunucu-kur.ts';
+import { denetle, eksikleriKur } from '../src/bagimlilik.ts';
+import { rmSync } from 'node:fs';
+
+const tmp = () => mkdtempSync(path.join(tmpdir(), 'ajan-paket-'));
+const quiet = () => {};
+const sha = (b: Buffer | string) => createHash('sha256').update(b).digest('hex');
+const write = (f: string, data: string | Buffer) => {
+  mkdirSync(path.dirname(f), { recursive: true });
+  writeFileSync(f, data);
+};
+
+/** Anahtar dosyası + o anahtara güvenen boş kurulum (motor/model kurulumu için yeterli iskelet). */
+function setup(base: string) {
+  const keys = generateKeys();
+  const keyFile = path.join(base, 'imza-ozel.pem');
+  writeFileSync(keyFile, keys.privatePem);
+  return { keys, keyFile };
+}
+function emptyInstall(root: string, publicPem: string, rol: 'tek' | 'sunucu' = 'tek'): Install {
+  mkdirSync(root, { recursive: true });
+  writeFileSync(path.join(root, 'guvenilir-anahtar.pem'), publicPem);
+  const inst = new Install(root);
+  inst.saveInfo({ bicim: 1, rol, kurulma: '', gecmis: [] });
+  return inst;
+}
+
+/** Sahte llama.cpp derleme klasörü. */
+function fakeLlama(dir: string, cuda: boolean): string {
+  write(path.join(dir, process.platform === 'win32' ? 'llama-server.exe' : 'llama-server'), 'sahte sunucu');
+  write(path.join(dir, 'llama.dll'), 'sahte kitaplık');
+  write(path.join(dir, 'ggml-base.dll'), randomBytes(4096));
+  if (cuda) write(path.join(dir, 'ggml-cuda.dll'), 'sahte cuda');
+  return dir;
+}
+
+/**
+ * K0 katmanının modellerini küçük sahte dosyalarla değiştirilmiş katalog. Dosyalar kaynak klasöre yazılır: biri
+ * <kaynak>\<model kimliği>\<dosya>, diğerleri doğrudan <kaynak>\<dosya> (iki arama biçimi de sınanır).
+ */
+function fakeK0(srcDir: string): { katalog: Katalog; files: Record<string, Buffer> } {
+  const k = structuredClone(bundledKatalog());
+  k.surum = '2026.12.9';
+  const files: Record<string, Buffer> = {};
+  const ids = ['qwen3.5-9b-q4km', 'qwen3-embedding-0.6b-q8', 'qwen3-reranker-0.6b-q8'];
+  for (const id of ids) {
+    const m = k.modeller.find((x) => x.id === id)!;
+    for (const d of m.dosyalar) {
+      const data = Buffer.concat([Buffer.from(`${id}/${d.ad}\n`), randomBytes(2048 + Math.floor(Math.random() * 1024))]);
+      d.boyut = data.length;
+      d.sha256 = sha(data);
+      files[`${id}/${d.ad}`] = data;
+      write(id === 'qwen3-embedding-0.6b-q8' ? path.join(srcDir, id, d.ad) : path.join(srcDir, d.ad), data);
+    }
+  }
+  return { katalog: k, files };
+}
+
+test('engineVersion: llama.cpp derlemesi + arka uç → karşılaştırılabilir sürüm', () => {
+  assert.equal(engineVersion({ llamaCpp: 'b13007', arka: 'cuda', cuda: '12.4' }), '13007.124');
+  assert.equal(engineVersion({ llamaCpp: '13007', arka: 'cuda', cuda: '13.0' }), '13007.130');
+  assert.equal(engineVersion({ llamaCpp: 'b13007', arka: 'cpu' }), '13007.0');
+  assert.equal(engineVersion({ llamaCpp: 'b13007', arka: 'vulkan' }), '13007.1');
+  assert.throws(() => engineVersion({ llamaCpp: 'son', arka: 'cpu' }), /tanınmadı/);
+  assert.throws(() => engineVersion({ llamaCpp: 'b13007', arka: 'cuda' }), /--cuda/);
+  // llama-server --version: b13007'nin gerçek çıktısı ve eski biçim
+  assert.equal(parseLlamaBuild('ggml_cuda_init: found 1 CUDA devices\nversion: 1.1.1-dev (build 13007, commit 8f50b1db9)\nbuilt with Clang'), 'b13007');
+  assert.equal(parseLlamaBuild('version: 4567 (abc1234)\nbuilt with MSVC 19.4'), 'b4567');
+  assert.equal(parseLlamaBuild('error: bilinmeyen'), null);
+});
+
+test('ağ yardımcıları: ağ adresi, yerel ağlar (sanal bağdaştırıcılar hariç), --ag doğrulaması', () => {
+  assert.equal(networkAddress('192.168.1.37', 24), '192.168.1.0/24');
+  assert.equal(networkAddress('10.1.2.3', 8), '10.0.0.0/8');
+  assert.equal(networkAddress('172.16.5.4', 20), '172.16.0.0/20');
+  assert.equal(networkAddress('1.2.3.4', 32), '1.2.3.4/32');
+  assert.equal(networkAddress('1.2.3.4', 0), '0.0.0.0/0');
+
+  const v4 = (address: string, cidr: string, internal = false) => ({ family: 'IPv4', address, cidr, internal, netmask: '', mac: '' }) as NetworkInterfaceInfo;
+  const nets = localNetworks({
+    Ethernet: [v4('192.168.1.37', '192.168.1.37/24'), { ...v4('fe80::1', 'fe80::1/64'), family: 'IPv6' } as NetworkInterfaceInfo],
+    'Wi-Fi': [v4('192.168.1.80', '192.168.1.80/24'), v4('169.254.10.2', '169.254.10.2/16')],
+    'vEthernet (WSL)': [v4('172.20.0.1', '172.20.0.1/20')],
+    'Loopback Pseudo-Interface 1': [v4('127.0.0.1', '127.0.0.1/8', true)],
+    'Ethernet 2': [v4('10.20.30.40', '10.20.30.40/16')],
+  });
+  assert.deepEqual(nets, [
+    { cidr: '192.168.1.0/24', ad: 'Ethernet', adres: '192.168.1.37' },
+    { cidr: '10.20.0.0/16', ad: 'Ethernet 2', adres: '10.20.30.40' },
+  ]);
+
+  assert.deepEqual(parseNetworks('192.168.1.0/24, 10.0.0.0/8 172.16.0.5'), ['192.168.1.0/24', '10.0.0.0/8', '172.16.0.5']);
+  for (const bad of ['192.168.1.300/24', '10.0.0.0/33', 'sunucu', '10.0.0/8']) assert.throws(() => parseNetworks(bad), /Geçersiz ağ/, bad);
+});
+
+test('pickModelPack: önerilen katman, yoksa altındaki en büyük, o da yoksa en küçük', () => {
+  const p = (katman: string): FoundPackage => ({ dir: `D:\\ajan-modeller-${katman}`, urun: 'ajan-modeller', surum: '2026.12.1', platform: 'hepsi', katman, boyut: 1 });
+  const packs = [p('K0'), p('K2'), p('K4')];
+  assert.equal(pickModelPack(packs, 'K2')?.katman, 'K2');
+  assert.equal(pickModelPack(packs, 'K1')?.katman, 'K0');
+  assert.equal(pickModelPack(packs, 'K3')?.katman, 'K2');
+  assert.equal(pickModelPack([p('K3'), p('K2')], 'K1')?.katman, 'K2');
+  assert.equal(pickModelPack([], 'K2'), null);
+  // Ara katman K1.5 (20 GB): "15" değil 1,5 sayılır
+  assert.equal(pickModelPack([p('K0'), p('K1.5'), p('K4')], 'K2')?.katman, 'K1.5');
+  assert.equal(pickModelPack([p('K0'), p('K1.5'), p('K4')], 'K1.5')?.katman, 'K1.5');
+  assert.equal(pickModelPack([p('K0'), p('K2')], 'K1.5')?.katman, 'K0');
+  assert.equal(pickModelPack([p('K1.5'), p('K4')], 'K1')?.katman, 'K1.5');
+});
+
+test('motor paketi: üretim, CUDA sürücü denetimi, kurulum, aynı sürümde kopyalamama, onarım, kurcalanmış paket', async () => {
+  const base = tmp();
+  const { keys, keyFile } = setup(base);
+  const out = path.join(base, 'cikti');
+  const src = fakeLlama(path.join(base, 'llama'), true);
+  const { dir, manifest } = await buildEnginePackage({ source: src, llamaCpp: 'b13007', cuda: '12.4', outDir: out, keyFile, overwrite: false, log: quiet });
+  assert.equal(path.basename(dir), `ajan-motor-b13007-cuda12.4-${process.platform}-${process.arch}`);
+  assert.equal(manifest.urun, 'ajan-motor');
+  assert.equal(manifest.surum, '13007.124');
+  assert.deepEqual(manifest.motor, { llamaCpp: 'b13007', arka: 'cuda', cuda: '12.4' });
+  assert.ok(manifest.dosyalar['motor/ggml-cuda.dll']);
+  await assert.rejects(buildEnginePackage({ source: src, llamaCpp: 'b13007', cuda: '12.4', outDir: out, keyFile, overwrite: false, log: quiet }), /zaten var/);
+
+  const inst = emptyInstall(path.join(base, 'kok'), keys.publicPem);
+  // Sürücü bu motorun CUDA sürümünden eski → kurulmaz
+  await assert.rejects(installEngine({ inst, packageDir: dir, cuda: '12.2', log: quiet }), /en az 12\.4/);
+  assert.equal(inst.engineDir(), null);
+  // Sürücü yok → uyarıyla kurulur (işlemcide çalışır)
+  const logs: string[] = [];
+  const r1 = await installEngine({ inst, packageDir: dir, cuda: null, log: (s) => logs.push(s) });
+  assert.ok(logs.some((l) => /NVIDIA sürücüsü bulunamadı/.test(l)));
+  assert.deepEqual([r1.surum, r1.onceki, r1.degisti], ['13007.124', null, true]);
+  assert.equal(inst.engineDir(), path.join(inst.engineRoot, '13007.124'));
+  const exe = path.join(inst.engineDir()!, process.platform === 'win32' ? 'llama-server.exe' : 'llama-server');
+  assert.equal(readFileSync(exe, 'utf8'), 'sahte sunucu');
+  assert.equal(JSON.parse(readFileSync(path.join(inst.engineDir()!, '.ajan-motor.json'), 'utf8')).llamaCpp, 'b13007');
+
+  // Aynı sürüm, sağlam → kopyalanmaz, değişmedi
+  const r2 = await installEngine({ inst, packageDir: dir, cuda: '13.0', log: quiet });
+  assert.deepEqual([r2.onceki, r2.degisti], ['13007.124', false]);
+  // Kurulu dosya bozulursa yeniden yazılır
+  appendFileSync(exe, 'bozuk');
+  await installEngine({ inst, packageDir: dir, cuda: '13.0', log: quiet });
+  assert.equal(readFileSync(exe, 'utf8'), 'sahte sunucu');
+
+  // Paketteki dosya kurcalanırsa yeni kurulum reddedilir, yarım klasör kalmaz
+  const inst2 = emptyInstall(path.join(base, 'kok2'), keys.publicPem);
+  appendFileSync(path.join(dir, 'motor', 'llama.dll'), 'x');
+  await assert.rejects(installEngine({ inst: inst2, packageDir: dir, log: quiet }), /doğrulanamadı/);
+  assert.equal(inst2.engineDir(), null);
+  assert.deepEqual(existsSync(inst2.engineRoot) ? readdirSync(inst2.engineRoot) : [], []);
+
+  // Başka anahtarla imzalı paket ya da yanlış ürün reddedilir
+  const other = emptyInstall(path.join(base, 'kok3'), generateKeys().publicPem);
+  await assert.rejects(installEngine({ inst: other, packageDir: dir, log: quiet }), /imza/);
+  await assert.rejects(installModels({ inst, packageDir: dir, log: quiet }), /ajan-modeller paketi değil/);
+});
+
+test('model paketi: üretim (sabit bağlantı), katalog özeti denetimi, kurulum, aynı dosyayı atlama, motor planı', async () => {
+  const base = tmp();
+  const { keys, keyFile } = setup(base);
+  const out = path.join(base, 'cikti');
+  const src = path.join(base, 'kaynak');
+  const { katalog, files } = fakeK0(src);
+  const katFile = path.join(base, 'katalog.json');
+  writeFileSync(katFile, JSON.stringify(katalog));
+
+  // Eksik dosya: hangi dosyanın nereden alınacağı listelenir
+  await assert.rejects(buildModelPackage({ sources: [path.join(base, 'bos')], katman: 'K0', katalogFile: katFile, outDir: out, keyFile, overwrite: false, log: quiet }), /eksik model dosyaları[\s\S]*Qwen3\.5-9B-Q4_K_M\.gguf/);
+  // Boyutu tutan ama içeriği farklı dosya: paket silinir
+  const badSrc = path.join(base, 'kaynak-bozuk');
+  for (const [rel, data] of Object.entries(files)) write(path.join(badSrc, ...rel.split('/')), rel.endsWith('mmproj-F16.gguf') ? Buffer.alloc(data.length, 7) : data);
+  await assert.rejects(buildModelPackage({ sources: [badSrc], katman: 'K0', katalogFile: katFile, outDir: out, keyFile, overwrite: false, log: quiet }), /özetle tutmayan[\s\S]*mmproj-F16/);
+  assert.equal(existsSync(path.join(out, 'ajan-modeller-K0-2026.12.9')), false);
+
+  const r = await buildModelPackage({ sources: [src], katman: 'k0', katalogFile: katFile, outDir: out, keyFile, overwrite: false, log: quiet });
+  assert.equal(path.basename(r.dir), 'ajan-modeller-K0-2026.12.9');
+  assert.equal(r.bagli + r.kopyalanan, 4);
+  assert.equal(r.manifest.platform, 'hepsi');
+  assert.deepEqual(r.manifest.modeller, { katman: 'K0', katalog: '2026.12.9', modeller: ['qwen3.5-9b-q4km', 'qwen3-embedding-0.6b-q8', 'qwen3-reranker-0.6b-q8'] });
+  for (const rel of Object.keys(files)) assert.equal(r.manifest.dosyalar[`modeller/${rel}`]?.sha256, sha(files[rel]!), rel);
+
+  // Kurulum: model klasörü kökten ayrı olabilir
+  const inst = emptyInstall(path.join(base, 'kok'), keys.publicPem);
+  const modelDir = path.join(base, 'D-modeller');
+  const i1 = await installModels({ inst, packageDir: r.dir, modelDir, log: quiet });
+  assert.deepEqual([i1.katman, i1.kopyalanan, i1.atlanan], ['K0', 4, 0]);
+  for (const [rel, data] of Object.entries(files)) assert.ok(readFileSync(path.join(modelDir, ...rel.split('/'))).equals(data), rel);
+  const kurulu = JSON.parse(readFileSync(path.join(inst.modelsDir, 'kurulu.json'), 'utf8'));
+  assert.deepEqual([kurulu.katman, kurulu.katalog, kurulu.modelDir], ['K0', '2026.12.9', modelDir]);
+  assert.equal(JSON.parse(readFileSync(path.join(inst.modelsDir, 'katalog.json'), 'utf8')).surum, '2026.12.9');
+  // İkinci kez: hepsi zaten sağlam
+  const i2 = await installModels({ inst, packageDir: r.dir, modelDir, log: quiet });
+  assert.deepEqual([i2.kopyalanan, i2.atlanan], [0, 4]);
+
+  // Motor planı kurulu katalogdan üretilir
+  const plan = regeneratePlan(inst, null, quiet)!;
+  assert.equal(plan.katman, 'K0');
+  assert.equal(plan.modelDir, modelDir);
+  assert.equal(plan.roller.ana.baseUrl, 'http://127.0.0.1:8800/v1');
+  assert.equal(plan.roller.derin.sunucuAdi, 'yerel-ana');
+  assert.deepEqual(plan.zincirler.embedding, ['embedding']);
+  const engines = path.join(inst.serverDir, 'motor');
+  assert.match(readFileSync(path.join(engines, 'modeller.ini'), 'utf8'), new RegExp(`model = ${modelDir.replace(/\\/g, '/').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/qwen3\\.5-9b-q4km/`));
+  assert.deepEqual(JSON.parse(readFileSync(path.join(engines, 'motor.json'), 'utf8')).motorlar.map((m: { ad: string }) => m.ad), ['router', 'embedding', 'rerank']);
+  assert.deepEqual(readSavedPlan(inst)?.katman, 'K0');
+
+  // Bağımlılık denetimi: modeller tamam; dosya silinirse eksik, teslim diskindeki paketten geri kurulur
+  const ortam = { rol: 'tek' as const, inst, paketler: findPackages(out), donanim: { gpular: [], cuda: null, ramMiB: 16000, ramBosMiB: 8000, cpu: { ad: 'cpu', mantiksal: 8 }, disk: null }, yonetici: true };
+  let [md] = await denetle(ortam, ['modeller']);
+  assert.deepEqual([md!.durum, md!.surum], ['tamam', 'K0 (katalog 2026.12.9)']);
+  const silinen = path.join(modelDir, 'qwen3-reranker-0.6b-q8', 'qwen3-reranker-0.6b-q8_0.gguf');
+  rmSync(silinen);
+  [md] = await denetle(ortam, ['modeller']);
+  assert.deepEqual([md!.durum, md!.kaynak], ['eksik', r.dir]);
+  assert.ok(md!.ayrinti.includes('yok: qwen3-reranker-0.6b-q8\\qwen3-reranker-0.6b-q8_0.gguf'), md!.ayrinti);
+  const kr = await eksikleriKur(ortam, quiet, { sadece: ['modeller'] });
+  assert.deepEqual([kr.kurulan, kr.modellerDegisti, kr.durumlar[0]!.durum], [['modeller'], true, 'tamam']);
+  assert.ok(existsSync(silinen));
+
+  // Yerel motor ayarı plan yeniden üretilirken uygulanır; bozuksa plan yazılmaz (yanlış ayarla motor başlamaz)
+  const yerelDosya = path.join(engines, 'yerel-ayar.json');
+  writeFileSync(yerelDosya, JSON.stringify({ bicim: 1, fitPayiMiB: 128, roller: { ana: { baglam: 16384, ek: { 'n-cpu-moe': 4 } } } }));
+  const planLog: string[] = [];
+  assert.equal(regeneratePlan(inst, null, (s) => planLog.push(s))!.roller.ana.baglam, 16384);
+  assert.ok(planLog.some((l) => l.includes('Yerel motor ayarı uygulandı')));
+  const ini = readFileSync(path.join(engines, 'modeller.ini'), 'utf8');
+  assert.match(ini, /\nfit-target = 128\n/);
+  assert.match(ini, /\nctx-size = 16384\n/);
+  assert.match(ini, /\nn-cpu-moe = 4\n/);
+  writeFileSync(yerelDosya, '{"bicim":1,"roller":{"ana":{"ek":{"port":1}}}}');
+  assert.throws(() => regeneratePlan(inst, null, quiet), /yerel-ayar\.json: roller\.ana\.ek: "port" kurulumun yönettiği/);
+  assert.match(readFileSync(path.join(engines, 'modeller.ini'), 'utf8'), /\nn-cpu-moe = 4\n/, 'önceki plan yerinde kalır');
+  rmSync(yerelDosya);
+  regeneratePlan(inst, null, quiet);
+
+  // Kurulu olmayan katman (dosyaları yok) seçilemez
+  assert.throws(() => regeneratePlan(inst, 'K2', quiet), /K2 katmanı için model dosyaları eksik/);
+  assert.equal(readSavedPlan(inst)?.katman, 'K0');
+
+  // Paketteki katalog.json değiştirilirse kurulum reddedilir
+  appendFileSync(path.join(r.dir, 'katalog.json'), ' ');
+  await assert.rejects(installModels({ inst, packageDir: r.dir, log: quiet }), /katalog\.json değiştirilmiş/);
+
+  // Teslim diskinde paket bulma
+  const found = findPackages(out);
+  assert.deepEqual(found.map((f) => [f.urun, f.katman]), [['ajan-modeller', 'K0']]);
+});
+
+// ------------------------------------------------------------------ gerçek Gateway
+
+async function freePort(): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const s = createServer();
+    s.once('error', reject);
+    s.listen(0, '127.0.0.1', () => {
+      const p = (s.address() as { port: number }).port;
+      s.close(() => resolve(p));
+    });
+  });
+}
+
+async function startGateway(base: string): Promise<{ url: string; child: ChildProcess; output: () => string }> {
+  const port = await freePort();
+  const cfg = path.join(base, 'gateway.config.json');
+  writeFileSync(cfg, JSON.stringify({ healthIntervalSec: 3600, backupKeepDays: 0, auditRetentionDays: 1 }));
+  const env: NodeJS.ProcessEnv = { ...process.env, AJAN_CONFIG: cfg, AJAN_HOST: '127.0.0.1', AJAN_PORT: String(port), AJAN_DATA_DIR: path.join(base, 'veri'), AJAN_WEB_DIST: path.join(base, 'web-yok') };
+  delete env.AJAN_DEV_SEED;
+  const main = path.resolve(import.meta.dirname, '..', '..', '..', 'apps', 'gateway', 'src', 'main.ts');
+  const child = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', main], { cwd: base, env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+  let out = '';
+  child.stdout!.on('data', (d) => (out += d));
+  child.stderr!.on('data', (d) => (out += d));
+  const url = `http://127.0.0.1:${port}`;
+  const end = Date.now() + 30_000;
+  while (Date.now() < end) {
+    if (child.exitCode !== null) throw new Error(`Gateway çıktı (${child.exitCode}):\n${out}`);
+    try {
+      if ((await fetch(`${url}/api/me`)).ok) return { url, child, output: () => out };
+    } catch {
+      /* henüz açılmadı */
+    }
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  child.kill();
+  throw new Error(`Gateway 30 sn içinde açılmadı:\n${out}`);
+}
+
+/** Yönetici oturumuyla Gateway'i okur (sağlamanın sonucunu bağımsız denetlemek için). */
+async function adminGet(url: string, password: string, paths: string[]): Promise<unknown[]> {
+  const login = await fetch(`${url}/api/admin/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ password }) });
+  assert.equal(login.status, 200);
+  const cookie = login.headers.get('set-cookie')!.split(';')[0]!;
+  const res = [];
+  for (const p of paths) res.push(await (await fetch(url + p, { headers: { cookie } })).json());
+  return res;
+}
+
+test('Gateway sağlama: parola, izinli ağ, model sunucuları, zincirler; tekrar çalıştırılabilir', { timeout: 120_000 }, async () => {
+  const base = tmp();
+  const { keys } = setup(base);
+  const gw = await startGateway(base);
+  try {
+    // Plan: kapalı portlar (sağlık denetimi hemen "ulaşılamıyor" döner; kullanıcının çalışan motorlarına dokunulmaz)
+    const [p1, p2, p3] = [await freePort(), await freePort(), await freePort()];
+    const inst = emptyInstall(path.join(base, 'kok'), keys.publicPem);
+    const k = bundledKatalog();
+    const mp = motorPlani(k, 'K1', { modelDir: path.join(base, 'm'), portlar: { router: p1, embedding: p2, rerank: p3 } });
+    writeEnginePlan(inst, k, mp, path.join(base, 'm'));
+    const plan = readSavedPlan(inst)!;
+    const password = `t-${randomBytes(9).toString('hex')}`;
+    const logs: string[] = [];
+
+    const r1 = await provisionGateway({ url: gw.url, password, plan, networks: ['192.168.77.0/24'], log: (s) => logs.push(s) });
+    assert.equal(r1.parolaBelirlendi, true);
+    assert.deepEqual(Object.keys(r1.sunucular).sort(), ['yerel-ana', 'yerel-derin', 'yerel-embedding', 'yerel-rerank', 'yerel-yedek']);
+    // Bu Gateway sürümü "derin" profilini ve profil ayarlarını henüz bilmiyorsa uyarı verilir, kurulum sürer
+    for (const u of r1.uyarilar) assert.match(u, /derin|yuksek|profil ayarlarını/, u);
+
+    const [backends, profiles, ips] = (await adminGet(gw.url, password, ['/api/admin/backends', '/api/admin/profiles', '/api/admin/ips'])) as [
+      { id: number; name: string; baseUrl: string; model: string; enabled: boolean; etiket?: string }[],
+      { id: string; chain: number[] }[],
+      { address: string; role: string }[],
+    ];
+    const byName = Object.fromEntries(backends.map((b) => [b.name, b]));
+    assert.equal(byName['yerel-ana']!.baseUrl, `http://127.0.0.1:${p1}/v1`);
+    assert.equal(byName['yerel-ana']!.model, 'ana');
+    assert.equal(byName['yerel-derin']!.model, 'derin');
+    // Model seçicide görünen ad: katalogdaki model adı
+    assert.equal(byName['yerel-ana']!.etiket, mp.roller.ana.modelAdi);
+    assert.equal(byName['yerel-embedding']!.baseUrl, `http://127.0.0.1:${p2}/v1`);
+    const chain = (id: string) => profiles.find((p) => p.id === id)?.chain.map((n) => backends.find((b) => b.id === n)!.name);
+    assert.deepEqual(chain('sohbet'), ['yerel-ana', 'yerel-yedek']);
+    assert.deepEqual(chain('ajan'), ['yerel-ana', 'yerel-yedek']);
+    assert.deepEqual(chain('hizli'), ['yerel-ana']);
+    assert.deepEqual(chain('embedding'), ['yerel-embedding']);
+    assert.deepEqual(chain('rerank'), ['yerel-rerank']);
+    if (profiles.some((p) => p.id === 'derin')) assert.deepEqual(chain('derin'), ['yerel-derin', 'yerel-ana']);
+    if (profiles.some((p) => p.id === 'yuksek')) assert.deepEqual(chain('yuksek'), ['yerel-ana', 'yerel-yedek'], 'K1: yüksek eforun ayrı modeli yok');
+    assert.ok(ips.some((i) => i.address === '192.168.77.0/24' && i.role === 'user'));
+
+    // İkinci kez (ör. modelleri-tanimla): giriş yapılır, kopya kayıt açılmaz; değişen adres güncellenir
+    const p4 = await freePort();
+    const mp2 = motorPlani(k, 'K1', { modelDir: path.join(base, 'm'), portlar: { router: p1, embedding: p4, rerank: p3 } });
+    writeEnginePlan(inst, k, mp2, path.join(base, 'm'));
+    const r2 = await provisionGateway({ url: gw.url, password, plan: readSavedPlan(inst)!, networks: ['192.168.77.0/24'], log: quiet });
+    assert.equal(r2.parolaBelirlendi, false);
+    assert.deepEqual(r2.sunucular, r1.sunucular);
+    const [backends2, ips2] = (await adminGet(gw.url, password, ['/api/admin/backends', '/api/admin/ips'])) as [{ name: string; baseUrl: string }[], { address: string }[]];
+    assert.equal(backends2.length, 5);
+    assert.equal(backends2.find((b) => b.name === 'yerel-embedding')!.baseUrl, `http://127.0.0.1:${p4}/v1`);
+    assert.equal(ips2.filter((i) => i.address === '192.168.77.0/24').length, 1);
+
+    // Yanlış parola
+    await assert.rejects(provisionGateway({ url: gw.url, password: 'yanlis-parola-123', plan, networks: [], log: quiet }), /girişi başarısız/);
+    // Efor ayarları sözleşmesi: dört profil, bütçe değerleri
+    assert.deepEqual(Object.keys(PROFIL_AYARLARI), ['hizli', 'sohbet', 'ajan', 'yuksek', 'derin']);
+    assert.equal(PROFIL_AYARLARI.yuksek!.dusunmeButcesi, 32768);
+    assert.equal(PROFIL_AYARLARI.derin!.dusunmeButcesi, -1);
+    assert.equal(PROFIL_AYARLARI.hizli!.dusunmeButcesi, 0);
+  } finally {
+    gw.child.kill();
+  }
+});
+
+// ------------------------------------------------------------------ tek bilgisayar: baştan sona
+
+/** Sahte uygulama paketi (node\node.exe metin) — kurulum akışı için yeterli. */
+async function appPackage(dir: string, keys: { publicPem: string; privatePem: string }): Promise<string> {
+  for (const [rel, c] of Object.entries({ 'node/node.exe': 'sahte node', 'app/baslat.mjs': '// giriş', 'kur.cmd': '@echo off' })) write(path.join(dir, ...rel.split('/')), c);
+  writeFileSync(path.join(dir, PACKAGE_KEY), keys.publicPem);
+  const m = await buildManifest(dir, { urun: 'ajan', surum: '1.0.0', anahtar: fingerprint(keys.publicPem) });
+  const bytes = manifestBytes(m);
+  writeFileSync(path.join(dir, MANIFEST), bytes);
+  writeFileSync(path.join(dir, SIGNATURE), signBytes(bytes, keys.privatePem));
+  return dir;
+}
+
+test('sihirbaz, sessiz tek bilgisayar kurulumu (hizmetsiz): teslim diskindeki motor ve model paketini kendisi bulur', async () => {
+  const base = tmp();
+  const { keys, keyFile } = setup(base);
+  const disk = path.join(base, 'teslim');
+  const app = await appPackage(path.join(disk, `ajan-1.0.0-${process.platform}-${process.arch}`), keys);
+  const eng = await buildEnginePackage({ source: fakeLlama(path.join(base, 'llama'), false), llamaCpp: 'b13007', outDir: disk, keyFile, overwrite: false, log: quiet });
+  const { katalog } = fakeK0(path.join(base, 'kaynak'));
+  writeFileSync(path.join(base, 'katalog.json'), JSON.stringify(katalog));
+  const mods = await buildModelPackage({ sources: [path.join(base, 'kaynak')], katman: 'K0', katalogFile: path.join(base, 'katalog.json'), outDir: disk, keyFile, overwrite: false, log: quiet });
+  assert.deepEqual(findPackages(disk).map((p) => p.urun).sort(), ['ajan', 'ajan-modeller', 'ajan-motor']);
+
+  const prevHome = process.env.AJAN_HOME;
+  process.env.AJAN_HOME = path.join(base, 'home');
+  try {
+    const logs: string[] = [];
+    const root = path.join(base, 'Ajan');
+    const flags: Record<string, string | true> = { rol: 'tek', hedef: root, 'hizmet-yok': true, evet: true, 'path-yok': true, 'kisayol-yok': true };
+    const args = { str: (k: string) => (typeof flags[k] === 'string' ? (flags[k] as string) : null), has: (k: string) => k in flags };
+    assert.equal(await installWizard(args, app, (s) => logs.push(s)), 0);
+    const inst = new Install(root);
+    assert.ok(logs.some((l) => l.includes(`Motor paketi: ${path.basename(eng.dir)}`)), logs.join('\n'));
+    assert.ok(logs.some((l) => l.includes(`Model paketi: ${path.basename(mods.dir)}`)), logs.join('\n'));
+    assert.equal(inst.info().rol, 'tek');
+    assert.deepEqual(inst.info().gecmis.map((g) => g.islem), ['kur', 'motor', 'modeller']);
+    // Sunucu ve istemci başlatıcıları birlikte
+    for (const f of ['ajan.cmd', 'ajan-kurulum.cmd', 'ajan-sunucu.cmd', 'ajan-olcum.cmd']) assert.ok(existsSync(path.join(root, f)), f);
+    // Gateway yalnızca bu bilgisayardan erişilir
+    const gcfg = JSON.parse(readFileSync(path.join(root, 'sunucu', 'gateway.config.json'), 'utf8'));
+    assert.equal(gcfg.host, '127.0.0.1');
+    assert.equal(inst.engineDir(), path.join(root, 'motor', '13007.0'));
+    assert.equal(readSavedPlan(inst)?.katman, 'K0');
+    assert.ok(existsSync(path.join(root, 'modeller', 'qwen3.5-9b-q4km', 'Qwen3.5-9B-Q4_K_M.gguf')));
+    // Ajan aynı bilgisayardaki Gateway'e bağlanır
+    assert.equal(JSON.parse(readFileSync(path.join(base, 'home', 'config.json'), 'utf8')).sunucu, 'http://127.0.0.1:8780');
+    assert.ok(logs.some((l) => /ajan-sunucu\.cmd/.test(l)), 'hizmetsiz kurulumda nasıl başlatılacağı yazılmalı');
+  } finally {
+    if (prevHome === undefined) delete process.env.AJAN_HOME;
+    else process.env.AJAN_HOME = prevHome;
+  }
+});

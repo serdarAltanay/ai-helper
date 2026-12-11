@@ -1,0 +1,27 @@
+{
+  "id": "buyuk-kod-ag-gecidi",
+  "baslik": "40 dosyalık sensör ağ geçidi projesinde saha raporundaki üç hatanın kökünü bul ve düzelt",
+  "alan": "buyuk-kod",
+  "zorluk": 3,
+  "tur": "duzelt",
+  "dil": "c",
+  "araclar": ["clang"],
+  "sureSn": 3600,
+  "efor": "yuksek",
+  "adimlar": [
+    {
+      "ad": "derle",
+      "komut": "{clang} -std=c11 -Wall -Wextra -O1 -D_CRT_SECURE_NO_WARNINGS -fsanitize=undefined -fsanitize-trap=undefined -I. -Itestler util/halka.c util/crc16.c util/sabit_nokta.c util/gunluk.c surucu/sicaklik_sensor.c surucu/adc_kanal.c surucu/uart_surucu.c protokol/cerceve.c protokol/telemetri.c protokol/komut.c uygulama/olcum.c uygulama/zamanlayici.c uygulama/ayarlar.c uygulama/durum.c uygulama/gecit.c testler/sahte_hal.c testler/gizli_test.c -o gizli_test{exe}",
+      "zamanAsimiSn": 180,
+      "beklenenCikis": 0
+    },
+    {
+      "ad": "test",
+      "komut": "./gizli_test{exe}",
+      "zamanAsimiSn": 180,
+      "beklenenCikis": 0
+    }
+  ],
+  "korunan": ["testler/**", "hal/**", "config/**"],
+  "kalite": { "cppcheck": true, "uyarilar": true }
+}

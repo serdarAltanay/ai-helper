@@ -1,0 +1,38 @@
+[
+  {
+    "dosya": "include/uart.h",
+    "satir": 29,
+    "tur": "eszamanlilik",
+    "aciklama": "rx_bas kesmede yazılıp ana döngüde okunuyor ama volatile değil; uart_getc yoklama döngüsüne satır içi açıldığında derleyici okumayı döngü dışına alabilir ve yeni bayt hiç görülmez."
+  },
+  {
+    "dosya": "src/uart.c",
+    "satir": 10,
+    "tur": "sifira-bolme",
+    "aciklama": "baud == 0 denetlenmeden bölme yapılıyor; sözleşme -1 dönmeyi istiyor, Cortex-M'de sıfıra bölme tanımsız/kilitlenme."
+  },
+  {
+    "dosya": "src/uart.c",
+    "satir": 36,
+    "tur": "tip",
+    "aciklama": "Bayt char'a atanıp int olarak dönülüyor; char işaretli olduğunda 0x80..0xFF negatif döner, 0xFF ise -1 (kuyruk boş) ile karışır ve uart_oku erken durur. uint8_t kullanılmalı."
+  },
+  {
+    "dosya": "src/uart.c",
+    "satir": 84,
+    "tur": "donanim",
+    "aciklama": "ORE (alıcı taşması) hiç temizlenmiyor: ORE kalktığında RXNE bir daha gelmez, alım durur ve ORE kesmesi sürekli tetiklenir (kesme fırtınası). ICR'ye UART_SR_ORE yazılmalı."
+  },
+  {
+    "dosya": "src/uart.c",
+    "satir": 90,
+    "tur": "tasma",
+    "aciklama": "Alım kuyruğu dolu mu denetlenmiyor: dolu kuyruğa yazılınca okunmamış veri ezilir ve bas-kuyruk farkı BOYUT'u aşıp kuyruk boş görünür; sözleşmedeki 'baytı at, rx_kayip++' yapılmıyor."
+  },
+  {
+    "dosya": "src/uart.c",
+    "satir": 98,
+    "tur": "kesme",
+    "aciklama": "Gönderim kuyruğu boşaldığında TXEIE kapatılmıyor; TXE=1 kaldıkça kesme sürekli yeniden girer ve ana döngü aç kalır. else dalında CR1 &= ~TXEIE gerekli."
+  }
+]

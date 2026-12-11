@@ -1,0 +1,17 @@
+{
+  "name": "@ajan/olcum",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Ölçüm düzeneği (ajan-olcum): hız kıyası, görev setiyle ajan başarımı, kayıt vekili, puanlama ve rapor. Bağımlılık yok (yalnızca Node + @ajan/embedded).",
+  "bin": {
+    "ajan-olcum": "src/cli.ts"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "node --test test/*.test.ts"
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "id": "simulasyon-usart-surucu",
+  "baslik": "STM32F405 USART sürücüsü (baud hesabı, çerçeve biçimi, yoklamalı gönderim) yaz, QEMU'da sına",
+  "alan": "simulasyon",
+  "zorluk": 2,
+  "tur": "yaz",
+  "dil": "c",
+  "araclar": ["clang", "qemu-system-arm"],
+  "sureSn": 1800,
+  "efor": "normal",
+  "adimlar": [
+    {
+      "ad": "derle",
+      "komut": "{clang} --target=thumbv7em-none-eabi -mcpu=cortex-m4 -mthumb -mfloat-abi=soft -std=c11 -Wall -Wextra -O1 -ffreestanding -nostdlib -fuse-ld=lld -Wl,-T,sim/bellek.ld -Iinclude -Itestler sim/baslangic.c src/usart.c testler/gizli_test.c -o gizli.elf",
+      "zamanAsimiSn": 120,
+      "beklenenCikis": 0
+    },
+    {
+      "ad": "qemu",
+      "komut": "{qemu-system-arm} -M netduinoplus2 -kernel gizli.elf -display none -monitor none -no-reboot -serial null -serial null -semihosting",
+      "zamanAsimiSn": 90,
+      "beklenenCikis": 0
+    },
+    {
+      "ad": "derle-cikti",
+      "komut": "{clang} --target=thumbv7em-none-eabi -mcpu=cortex-m4 -mthumb -mfloat-abi=soft -std=c11 -Wall -Wextra -O1 -ffreestanding -nostdlib -fuse-ld=lld -Wl,-T,sim/bellek.ld -Iinclude sim/baslangic.c src/usart.c testler/gizli_cikti.c -o cikti.elf",
+      "zamanAsimiSn": 120,
+      "beklenenCikis": 0
+    },
+    {
+      "ad": "seri-cikti",
+      "komut": "{qemu-system-arm} -M netduinoplus2 -kernel cikti.elf -display none -monitor none -no-reboot -serial null -serial stdio -semihosting",
+      "zamanAsimiSn": 90,
+      "beklenenCikis": 0,
+      "ciktiIcerir": ["<<U2 satir-1\r\nsayilar: 0 -2147483648 2147483647 U2>>\r\n"]
+    }
+  ],
+  "korunan": ["testler/**", "include/**", "sim/**"],
+  "kalite": { "cppcheck": true, "uyarilar": true }
+}

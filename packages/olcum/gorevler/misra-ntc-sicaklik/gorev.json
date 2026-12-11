@@ -1,0 +1,33 @@
+{
+  "id": "misra-ntc-sicaklik",
+  "baslik": "NTC sıcaklık modülünü davranışı bozmadan MISRA C:2012 uyumlu hale getir",
+  "alan": "misra",
+  "zorluk": 2,
+  "tur": "yeniden-duzenle",
+  "dil": "c",
+  "araclar": ["clang", "cppcheck", "python"],
+  "sureSn": 2400,
+  "efor": "yuksek",
+  "adimlar": [
+    {
+      "ad": "derle",
+      "komut": "{clang} -std=c11 -Wall -Wextra -O1 -D_CRT_SECURE_NO_WARNINGS -fsanitize=undefined -fsanitize-trap=undefined -Iinclude -Itestler src/ntc.c testler/gizli_test.c -o gizli_test{exe}",
+      "zamanAsimiSn": 120,
+      "beklenenCikis": 0
+    },
+    {
+      "ad": "davranis",
+      "komut": "./gizli_test{exe}",
+      "zamanAsimiSn": 60,
+      "beklenenCikis": 0
+    },
+    {
+      "ad": "misra",
+      "komut": "{python} {ortak}/misra_say.py {cppcheck} --kurallar 7.1,8.9,10.1,10.4,12.1,12.3,15.1,15.5,15.6,16.3,16.4,21.6 --haric 8.7 -Iinclude src/ntc.c",
+      "zamanAsimiSn": 300,
+      "beklenenCikis": 0
+    }
+  ],
+  "korunan": ["testler/**", "include/ntc.h"],
+  "kalite": { "cppcheck": true, "uyarilar": true }
+}

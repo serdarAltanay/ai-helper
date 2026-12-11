@@ -1,0 +1,14 @@
+{
+  "name": "@ajan/kurulum",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Çevrimdışı kurulum paketi: paketleme, imzalı manifest, kurulum, güncelleme, geri dönüş, sunucu denetleyicisi. Bağımlılık yok (yalnızca Node).",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "node --test test/*.test.ts"
+  }
+}

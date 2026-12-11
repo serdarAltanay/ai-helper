@@ -1,0 +1,177 @@
+import { useCallback, useEffect, useState } from 'react';
+import type { AgentInfo, AgentSessionInfo, ConversationSummary, Me } from '@ajan/protocol';
+import { agentApi, api, ApiError, type ChatProfile } from './api.ts';
+import { isAgentRoute, useRoute } from './router.ts';
+import { Sidebar } from './components/Sidebar.tsx';
+import { ChatView } from './components/ChatView.tsx';
+import { AgentHome, type AgentStatus } from './components/agent/AgentHome.tsx';
+import { AgentSessionView } from './components/agent/AgentSessionView.tsx';
+import { AdminView } from './admin/AdminView.tsx';
+import { BrandMark, IconMenu } from './icons.tsx';
+
+export interface Toast {
+  text: string;
+  error?: boolean;
+}
+export type Notify = (text: string, error?: boolean) => void;
+
+export function App() {
+  const route = useRoute();
+  const [me, setMe] = useState<Me | null>(null);
+  const [fatal, setFatal] = useState<{ text: string; ip?: string } | null>(null);
+  const [conversations, setConversations] = useState<ConversationSummary[]>([]);
+  const [profiles, setProfiles] = useState<ChatProfile[]>([]);
+  const [toast, setToast] = useState<Toast | null>(null);
+  const [sideOpen, setSideOpen] = useState(false);
+  const [agentStatus, setAgentStatus] = useState<AgentStatus>('yukleniyor');
+  const [agentInfo, setAgentInfo] = useState<AgentInfo | null>(null);
+  const [agentSessions, setAgentSessions] = useState<AgentSessionInfo[]>([]);
+  const onAgent = isAgentRoute(route);
+
+  // Dar ekranda kenar çubuğu, sayfa değişince kapanır.
+  useEffect(() => setSideOpen(false), [route]);
+
+  const notify: Notify = useCallback((text, error = false) => setToast({ text, error }), []);
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), toast.error ? 6000 : 3000);
+    return () => clearTimeout(t);
+  }, [toast]);
+
+  const loadMe = useCallback(async () => {
+    try {
+      const m = await api.me();
+      setMe(m);
+      document.title = m.appName;
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 403) {
+        const ip = /\(([^)]+)\)/.exec(err.message)?.[1];
+        setFatal({ text: 'Bu bilgisayarın erişim izni yok.', ip });
+      } else if (err instanceof ApiError && err.status === 401) {
+        // `ajan ui` yerel sunucusu: adres anahtarsız ya da eski anahtarla açılmış.
+        setFatal({ text: err.message });
+      } else {
+        setFatal({ text: `Sunucuya ulaşılamadı: ${(err as Error).message}` });
+      }
+    }
+  }, []);
+
+  const refreshConversations = useCallback(async () => {
+    try {
+      setConversations(await api.conversations());
+    } catch {
+      /* geçici hata: sessiz */
+    }
+  }, []);
+
+  const refreshProfiles = useCallback(async () => {
+    try {
+      setProfiles(await api.profiles());
+    } catch {
+      /* geçici hata: sessiz */
+    }
+  }, []);
+
+  // Yerel ajan: arayüz `ajan ui` üzerinden açıldıysa /agent/api vardır; Gateway'den açıldıysa yoktur.
+  const loadAgent = useCallback(async () => {
+    try {
+      setAgentInfo(await agentApi.info());
+      setAgentStatus('hazir');
+    } catch (err) {
+      setAgentStatus(err instanceof ApiError && err.status === 401 ? 'anahtar' : 'yok');
+    }
+  }, []);
+
+  const refreshAgentSessions = useCallback(async () => {
+    try {
+      setAgentSessions(await agentApi.sessions());
+    } catch {
+      /* geçici hata: sessiz */
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadMe();
+  }, [loadMe]);
+
+  // Ajan sekmesine her girişte yerel ajanı ve Gateway durumunu tazele.
+  useEffect(() => {
+    if (onAgent || agentStatus === 'yukleniyor') void loadAgent();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [onAgent, loadAgent]);
+
+  // Ajan sekmesi açıkken oturum listesini (çalışıyor işaretleri) güncel tut.
+  useEffect(() => {
+    if (agentStatus !== 'hazir') return;
+    void refreshAgentSessions();
+    if (!onAgent) return;
+    const t = setInterval(() => void refreshAgentSessions(), 10_000);
+    return () => clearInterval(t);
+  }, [agentStatus, onAgent, refreshAgentSessions]);
+
+  useEffect(() => {
+    if (!me) return;
+    void refreshConversations();
+    void refreshProfiles();
+    const t = setInterval(() => void refreshProfiles(), 15_000);
+    return () => clearInterval(t);
+  }, [me, refreshConversations, refreshProfiles]);
+
+  if (fatal) {
+    return (
+      <div className="center-msg">
+        <div className="row" style={{ marginBottom: 18 }}>
+          <BrandMark className="brand-mark" />
+          <span className="brand-name">Ajan</span>
+        </div>
+        <h1 style={{ font: '400 22px var(--font-serif)', margin: '0 0 10px' }}>{fatal.text}</h1>
+        {fatal.ip && (
+          <p className="muted">
+            IP adresiniz: <span className="mono" style={{ color: 'var(--accent)' }}>{fatal.ip}</span>. Bu adresi sistem yöneticisine
+            iletin; yönetim panelindeki Erişim listesine eklendikten sonra sayfayı yenileyin.
+          </p>
+        )}
+      </div>
+    );
+  }
+
+  if (!me) return null;
+
+  return (
+    <div className="app">
+      <button className="btn icon side-toggle" title="Menü" aria-label="Menü" onClick={() => setSideOpen((o) => !o)}>
+        <IconMenu />
+      </button>
+      <div className={`scrim${sideOpen ? ' open' : ''}`} onClick={() => setSideOpen(false)} />
+      <Sidebar
+        me={me}
+        route={route}
+        open={sideOpen}
+        conversations={conversations}
+        onChanged={refreshConversations}
+        agentStatus={agentStatus}
+        agentSessions={agentSessions}
+        onAgentChanged={refreshAgentSessions}
+        notify={notify}
+      />
+      <main className="main">
+        {route.name === 'admin' ? (
+          <AdminView me={me} tab={route.tab} onMeChanged={loadMe} onProfilesChanged={refreshProfiles} notify={notify} />
+        ) : route.name === 'agentSession' && agentStatus === 'hazir' ? (
+          <AgentSessionView key={route.id} id={route.id} notify={notify} onSessionsChanged={refreshAgentSessions} />
+        ) : onAgent ? (
+          <AgentHome status={agentStatus} info={agentInfo} notify={notify} onSessionsChanged={refreshAgentSessions} />
+        ) : (
+          <ChatView
+            conversationId={route.name === 'chat' ? route.id : null}
+            profiles={profiles}
+            onConversationsChanged={refreshConversations}
+            notify={notify}
+          />
+        )}
+      </main>
+      {toast && <div className={`toast${toast.error ? ' error' : ''}`}>{toast.text}</div>}
+    </div>
+  );
+}

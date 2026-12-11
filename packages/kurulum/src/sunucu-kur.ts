@@ -1,0 +1,218 @@
+// Sunucu tarafının kurulumu (sunucu ve tek bilgisayar rolleri): motor paketi, model paketi, motor planı,
+// hizmet (zamanlanmış görev), ekransız çalışma ayarları ve Gateway'in yönetim API'siyle ayarlanması.
+// İlk kurulum, sonradan model seti değiştirme (modeller-kur) ve motor güncelleme (motor-kur) bunu kullanır.
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import path from 'node:path';
+import { detectHardware, hardwareLines } from './donanim.ts';
+import { findTier, motorPlani, readKatalog, readYerelAyar, ROLLER, yerelAyarYolu } from './katalog.ts';
+import type { Install } from './layout.ts';
+import { PackageError } from './manifest.ts';
+import { installEngine, installModels, readSavedPlan, writeEnginePlan, type SavedPlan } from './paketler.ts';
+import { provisionGateway } from './saglama.ts';
+import {
+  engineStatusLines,
+  gatewaySettings,
+  installService,
+  prepareServerDir,
+  readState,
+  sendCommand,
+  SIDS,
+  supervisorAlive,
+  waitState,
+  type ServiceAccount,
+} from './sunucu.ts';
+import { disableSleep, grantRead, isAdmin, isWindows } from './win.ts';
+
+type Log = (s: string) => void;
+
+export interface ServerSetupOptions {
+  role: 'sunucu' | 'tek';
+  port?: number;
+  enginePackage?: string | null;
+  modelsPackage?: string | null;
+  /** Model dosyalarının klasörü (varsayılan <kök>\modeller). */
+  modelDir?: string | null;
+  /** Kurulu modellerden başka bir katman seçmek için (dosyaları model klasöründe olmalı). */
+  tier?: string | null;
+  service?: boolean;
+  account?: ServiceAccount;
+  adminPassword?: string | null;
+  /** Kullanıcı rolüyle izin verilecek ağlar (CIDR). Tek bilgisayarda boş. */
+  networks?: string[];
+  /** Uyku/hazırda beklemeyi kapat (ekransız sunucu). */
+  power?: boolean;
+  /** Ana model yüklenene kadar bekle (dakikalar sürebilir). */
+  waitEngines?: boolean;
+  log: Log;
+}
+
+interface InstalledModels {
+  katman: string;
+  katalog: string;
+  modelDir: string;
+}
+
+function readInstalledModels(inst: Install): InstalledModels | null {
+  try {
+    return JSON.parse(readFileSync(path.join(inst.modelsDir, 'kurulu.json'), 'utf8')) as InstalledModels;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Kurulu katalog + motor ile motor planını üretir ve yazar. Dosyası eksik model varsa hata verir (yarım planla
+ * motor başlatılıp saatlerce "model yok" hatası alınmasın).
+ */
+export function regeneratePlan(inst: Install, tier: string | null | undefined, log: Log): SavedPlan | null {
+  const installed = readInstalledModels(inst);
+  const katFile = path.join(inst.modelsDir, 'katalog.json');
+  if (!installed || !existsSync(katFile)) return null;
+  const katalog = readKatalog(katFile);
+  const katman = findTier(katalog, tier ?? installed.katman).ad;
+  const yerel = readYerelAyar(inst);
+  const plan = motorPlani(katalog, katman, { modelDir: installed.modelDir, ...(yerel ? { yerel } : {}) });
+  if (yerel) log(`Yerel motor ayarı uygulandı: ${yerelAyarYolu(inst)}`);
+  const missing = plan.dosyalar.filter((d) => !existsSync(d.yol) || (!katalog.modeller.find((m) => m.id === d.modelId)?.boyutYaklasik && statSync(d.yol).size !== d.boyut));
+  if (missing.length) {
+    throw new PackageError(`${katman} katmanı için model dosyaları eksik:\n${missing.map((d) => `  ${d.yol}`).join('\n')}\nÖnce bu katmanın model paketini kurun: ajan-kurulum modeller-kur <paket>`);
+  }
+  const r = writeEnginePlan(inst, katalog, plan, installed.modelDir);
+  log(`Motor planı: ${katman} — ${plan.katman.baslik}${r.degisti ? '' : ' (değişmedi)'}`);
+  const ayniNot: Partial<Record<string, string>> = { hizli: 'düşünme kapalı', yuksek: 'uzun düşünme', derin: 'düşünme sınırsız, en geniş bağlam' };
+  for (const rol of ROLLER) {
+    const x = plan.roller[rol];
+    if (!x) continue;
+    const same = rol !== 'ana' && x.sunucuAdi === plan.roller.ana.sunucuAdi;
+    log(`  ${rol.padEnd(9)} ${same ? `= ana (${ayniNot[rol] ?? 'aynı model'})` : `${x.modelAdi}, bağlam ${x.baglam.toLocaleString('tr-TR')}${x.paralel > 1 ? ` × ${x.paralel} eşzamanlı` : ''}`}`);
+  }
+  for (const n of plan.katman.notlar ?? []) log(`  not: ${n}`);
+  return readSavedPlan(inst);
+}
+
+/** Router'daki modelin durumu (yüklendi mi). */
+async function routerModelStatus(port: number, model: string): Promise<string | null> {
+  try {
+    const r = await fetch(`http://127.0.0.1:${port}/models`, { signal: AbortSignal.timeout(5000) });
+    const j = (await r.json()) as { data?: { id: string; status?: { value?: string } | string }[] };
+    const m = (j.data ?? []).find((x) => x.id === model);
+    if (!m) return null;
+    return typeof m.status === 'string' ? m.status : (m.status?.value ?? null);
+  } catch {
+    return null;
+  }
+}
+
+export async function waitForMainModel(inst: Install, plan: SavedPlan, log: Log, timeoutMs = 30 * 60_000): Promise<boolean> {
+  const port = Number(new URL(plan.roller.ana.baseUrl).port);
+  const end = Date.now() + timeoutMs;
+  const t0 = Date.now();
+  let lastLog = 0;
+  log(`Ana model yükleniyor (${plan.roller.ana.modelAdi}); büyük modelde birkaç dakika sürebilir…`);
+  while (Date.now() < end) {
+    const s = await routerModelStatus(port, 'ana');
+    if (s === 'loaded') {
+      log(`Ana model hazır (${Math.round((Date.now() - t0) / 1000)} sn).`);
+      return true;
+    }
+    const st = readState(inst);
+    const router = st?.motorlar.find((m) => m.ad === 'router');
+    if (router?.durum === 'hata' && (router.yenidenBaslatma ?? 0) >= 3) {
+      log(`Motor art arda başlatılamadı: ${router.sonHata ?? '-'}  (günlük: ajan-kurulum motor gunluk router)`);
+      return false;
+    }
+    if (s === 'unloaded' && Date.now() - t0 > 60_000) {
+      log('Ana model yüklenemedi (router modeli boşalttı). Günlük: ajan-kurulum motor gunluk router');
+      return false;
+    }
+    if (Date.now() - lastLog > 30_000) {
+      lastLog = Date.now();
+      log(`  …${Math.round((Date.now() - t0) / 1000)} sn (${s ?? 'motor başlıyor'})`);
+    }
+    await new Promise((r) => setTimeout(r, 2000));
+  }
+  log('Ana model zaman aşımında hazır olmadı; arka planda yüklenmeye devam ediyor. Durum: ajan-kurulum motor durum');
+  return false;
+}
+
+export async function setupServer(inst: Install, o: ServerSetupOptions): Promise<{ uyarilar: string[]; plan: SavedPlan | null }> {
+  const { log } = o;
+  const uyarilar: string[] = [];
+  const created = prepareServerDir(inst, { port: o.port, host: o.role === 'tek' ? '127.0.0.1' : '0.0.0.0' });
+  const gs = gatewaySettings(inst);
+  log(created.created ? `Ayar dosyası oluşturuldu: ${path.join(inst.serverDir, 'gateway.config.json')}` : 'Mevcut gateway.config.json korundu.');
+  log(`Veri klasörü: ${gs.dataDir}`);
+
+  if (o.enginePackage) {
+    const hw = detectHardware();
+    log('');
+    await installEngine({ inst, packageDir: o.enginePackage, cuda: hw.gpular.length ? hw.cuda : null, log });
+    inst.addHistory({ islem: 'motor', surum: path.basename(inst.engineDir()!) });
+  }
+  if (o.modelsPackage) {
+    log('');
+    const r = await installModels({ inst, packageDir: o.modelsPackage, modelDir: o.modelDir ?? undefined, log });
+    inst.addHistory({ islem: 'modeller', surum: `${r.katman}-${r.katalog.surum}` });
+  }
+  let plan: SavedPlan | null = null;
+  if (inst.engineDir()) {
+    log('');
+    plan = regeneratePlan(inst, o.tier, log);
+    if (!plan) log('Model paketi kurulu değil: motorlar başlatılmayacak (model sunucuları Yönetim → Modeller\'den elle de tanımlanabilir).');
+  } else if (readInstalledModels(inst)) {
+    log('Motor paketi kurulu değil: modeller kuruldu ama motor başlatılmayacak (ajan-kurulum motor-kur <paket>).');
+  }
+
+  if (o.service) {
+    if (!isWindows) throw new PackageError('Hizmet kurulumu yalnızca Windows içindir; Linux için docs/KURULUM.md (systemd).');
+    if (!isAdmin()) throw new PackageError('Hizmet kurmak için yönetici izni gerekir (kur.cmd çift tıklanınca kendisi ister).');
+    const account = o.account ?? 'ag-hizmeti';
+    if (account === 'ag-hizmeti') {
+      // Varsayılan izinler (Authenticated Users) çoğu diskte zaten yeter; başka diskteki model klasörü için açıkça verilir.
+      for (const dir of [inst.engineRoot, plan?.modelDir].filter((d): d is string => !!d && existsSync(d))) {
+        const r = grantRead(dir, SIDS[account]);
+        if (r.ok) log(`Okuma izni: NETWORK SERVICE → ${dir}`);
+        else uyarilar.push(`Okuma izni verilemedi (${dir}): ${r.out}`);
+      }
+    }
+    if (o.power) {
+      const r = disableSleep();
+      if (r.ok) log('Güç planı: prizdeyken uyku ve hazırda bekleme kapatıldı (ekransız sunucu).');
+      else uyarilar.push(`Uyku ayarı değiştirilemedi: ${r.out}`);
+    }
+    const st = readState(inst);
+    if (supervisorAlive(st)) {
+      // Yeniden kurulum: hizmet zaten çalışıyor, yalnızca motorlar yeni plana geçer.
+      sendCommand(inst, 'motorlar-yeniden-yukle');
+      await waitState(inst, (s) => s.guncelleme > st.guncelleme, 10_000);
+      log('Hizmet zaten çalışıyor; motorlar yeni plana göre yeniden yüklendi.');
+    } else {
+      log('');
+      await installService(inst, account, log, { firewall: o.role !== 'tek' });
+    }
+  }
+
+  if (o.service && o.adminPassword) {
+    log('');
+    if (!plan) {
+      uyarilar.push('Motor planı olmadığı için model sunucuları tanımlanmadı.');
+    } else {
+      const r = await provisionGateway({ url: `http://127.0.0.1:${gs.port}`, password: o.adminPassword, plan, networks: o.networks ?? [], log });
+      uyarilar.push(...r.uyarilar);
+    }
+  }
+
+  if (o.service && plan && o.waitEngines !== false) {
+    log('');
+    await waitForMainModel(inst, plan, log);
+    const st = readState(inst);
+    if (st) for (const l of engineStatusLines(st)) log(`  ${l}`);
+  }
+  return { uyarilar, plan };
+}
+
+export function printHardware(log: Log, diskPath?: string): ReturnType<typeof detectHardware> {
+  const hw = detectHardware(diskPath);
+  for (const l of hardwareLines(hw)) log(l);
+  return hw;
+}

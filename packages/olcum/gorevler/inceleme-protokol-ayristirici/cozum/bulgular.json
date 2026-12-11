@@ -1,0 +1,44 @@
+[
+  {
+    "dosya": "src/cerceve.c",
+    "satir": 24,
+    "tur": "tasma",
+    "aciklama": "UZ > PROTOKOL_AZAMI_YUK denetlenmiyor: 65..255 uzunluklu çerçevede AL_YUK durumu cerceve.yuk[64] dizisinin dışına yazar (yığın/yapı taşması). Sözleşmeye göre çerçeve atılıp hatali artırılmalı."
+  },
+  {
+    "dosya": "src/cerceve.c",
+    "satir": 32,
+    "tur": "mantik",
+    "aciklama": "UZ == 0 olan çerçevede de AL_YUK durumuna geçiliyor; CRC baytları yük sanılır, sayac 0'a hiç eşit olmadığı için uint8_t sarana kadar 255 bayt yuk[]'e yazılır (taşma). UZ == 0 ise doğrudan AL_CRC_L'ye geçilmeli."
+  },
+  {
+    "dosya": "src/cerceve.c",
+    "satir": 51,
+    "tur": "protokol",
+    "aciklama": "CRC küçük uçlu gönderiliyor (önce düşük bayt; yanit.c de böyle kodluyor) ama alıcı ilk baytı yüksek bayt sayıyor: geçerli çerçeveler reddedilir. (bayt << 8) | crc_l olmalı."
+  },
+  {
+    "dosya": "src/tlv.c",
+    "satir": 13,
+    "tur": "tasma",
+    "aciklama": "Sınır denetimi 2 baytlık TIP+UZ başlığını hesaba katmıyor: ofs + 2 + uz > n olmalı. Son öğe yükün 2 bayt dışına taşabilir; deger yükün ötesini gösterir ve okuyucular sınır dışı okur."
+  },
+  {
+    "dosya": "src/komut.c",
+    "satir": 67,
+    "tur": "tasma",
+    "aciklama": "a + veri.uz 32 bitte taşabilir (a = 0xFFFFFFF0, uz = 0x20 → 0x10): denetim geçer ve memcpy flash dizisinin çok dışına yazar. a >= FLASH_BOYUT || veri.uz > FLASH_BOYUT - a biçiminde yazılmalı."
+  },
+  {
+    "dosya": "src/komut.c",
+    "satir": 30,
+    "tur": "dogrulama",
+    "aciklama": "TLV_U32 öğesinin uzunluğu 4 mü denetlenmiyor: uz < 4 olan istek DURUM_BICIM yerine kabul edilir ve le32_oku öğenin (yük sonundaysa çerçevenin) dışından okur."
+  },
+  {
+    "dosya": "src/yanit.c",
+    "satir": 5,
+    "tur": "tasma",
+    "aciklama": "Çerçeve uz + 5 bayt (BASLA, UZ, KOMUT, yük, 2 CRC) ama sığma denetimi uz + 4 ile yapılıyor; kapasite == uz + 4 iken son CRC baytı cikis'in dışına yazılır."
+  }
+]

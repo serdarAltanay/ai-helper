@@ -1,0 +1,27 @@
+{
+  "id": "bellek-hizalama-duzelt",
+  "baslik": "Arena ayırıcıdaki hizalama, taşma ve yeniden boyutlama hatalarını düzelt",
+  "alan": "bellek",
+  "zorluk": 2,
+  "tur": "duzelt",
+  "dil": "c",
+  "araclar": ["clang"],
+  "sureSn": 1800,
+  "efor": "normal",
+  "adimlar": [
+    {
+      "ad": "derle",
+      "komut": "{clang} -std=c11 -Wall -Wextra -O1 -D_CRT_SECURE_NO_WARNINGS -fsanitize=undefined -fsanitize-trap=undefined -Iinclude -Itestler src/arena.c testler/gizli_test.c -o gizli_test{exe}",
+      "zamanAsimiSn": 120,
+      "beklenenCikis": 0
+    },
+    {
+      "ad": "test",
+      "komut": "./gizli_test{exe}",
+      "zamanAsimiSn": 30,
+      "beklenenCikis": 0
+    }
+  ],
+  "korunan": ["testler/**", "include/arena.h"],
+  "kalite": { "cppcheck": true, "uyarilar": true }
+}

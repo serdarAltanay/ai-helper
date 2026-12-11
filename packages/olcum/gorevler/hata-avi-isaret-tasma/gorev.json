@@ -1,0 +1,27 @@
+{
+  "id": "hata-avi-isaret-tasma",
+  "baslik": "Sensör veri yardımcılarındaki işaret, kaydırma ve taşma kaynaklı tanımsız davranışları bul ve düzelt",
+  "alan": "hata-avi",
+  "zorluk": 1,
+  "tur": "duzelt",
+  "dil": "c",
+  "araclar": ["clang"],
+  "sureSn": 1200,
+  "efor": "normal",
+  "adimlar": [
+    {
+      "ad": "derle",
+      "komut": "{clang} -std=c11 -Wall -Wextra -O1 -D_CRT_SECURE_NO_WARNINGS -fsanitize=undefined -fsanitize-trap=undefined -Iinclude -Itestler src/veri.c testler/gizli_test.c -o gizli_test{exe}",
+      "zamanAsimiSn": 120,
+      "beklenenCikis": 0
+    },
+    {
+      "ad": "test",
+      "komut": "./gizli_test{exe}",
+      "zamanAsimiSn": 60,
+      "beklenenCikis": 0
+    }
+  ],
+  "korunan": ["testler/**", "include/veri.h"],
+  "kalite": { "cppcheck": true, "uyarilar": true }
+}

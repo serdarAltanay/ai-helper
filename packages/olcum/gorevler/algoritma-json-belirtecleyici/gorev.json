@@ -1,0 +1,27 @@
+{
+  "id": "algoritma-json-belirtecleyici",
+  "baslik": "Yığınsız, katı JSON belirteçleyici: kesin hata konumları, derinlik/kapasite sınırları, UTF-8 çözme",
+  "alan": "algoritma",
+  "zorluk": 3,
+  "tur": "yaz",
+  "dil": "c",
+  "araclar": ["clang"],
+  "sureSn": 3000,
+  "efor": "yuksek",
+  "adimlar": [
+    {
+      "ad": "derle",
+      "komut": "{clang} -std=c11 -Wall -Wextra -O1 -D_CRT_SECURE_NO_WARNINGS -fsanitize=undefined -fsanitize-trap=undefined -Iinclude -Itestler src/json.c testler/gizli_test.c -o gizli_test{exe}",
+      "zamanAsimiSn": 120,
+      "beklenenCikis": 0
+    },
+    {
+      "ad": "test",
+      "komut": "./gizli_test{exe}",
+      "zamanAsimiSn": 150,
+      "beklenenCikis": 0
+    }
+  ],
+  "korunan": ["testler/**", "include/json.h"],
+  "kalite": { "cppcheck": true, "uyarilar": true }
+}

@@ -1,0 +1,27 @@
+{
+  "id": "register-gpio-surucu",
+  "baslik": "RAM'de taklit edilen register bloğu için GPIO sürücüsü",
+  "alan": "register",
+  "zorluk": 1,
+  "tur": "yaz",
+  "dil": "c",
+  "araclar": ["clang"],
+  "sureSn": 900,
+  "efor": "normal",
+  "adimlar": [
+    {
+      "ad": "derle",
+      "komut": "{clang} -std=c11 -Wall -Wextra -O1 -D_CRT_SECURE_NO_WARNINGS -Iinclude -Itestler src/gpio.c testler/gizli_test.c -o gizli_test{exe}",
+      "zamanAsimiSn": 120,
+      "beklenenCikis": 0
+    },
+    {
+      "ad": "test",
+      "komut": "./gizli_test{exe}",
+      "zamanAsimiSn": 30,
+      "beklenenCikis": 0
+    }
+  ],
+  "korunan": ["testler/**", "include/gpio.h"],
+  "kalite": { "cppcheck": true, "uyarilar": true }
+}

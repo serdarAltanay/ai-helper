@@ -1,0 +1,27 @@
+{
+  "id": "register-spi-duzelt",
+  "baslik": "SPI sürücüsünde bit maskesi, mod ve bölücü hatalarını düzelt",
+  "alan": "register",
+  "zorluk": 2,
+  "tur": "duzelt",
+  "dil": "c",
+  "araclar": ["clang"],
+  "sureSn": 1800,
+  "efor": "normal",
+  "adimlar": [
+    {
+      "ad": "derle",
+      "komut": "{clang} -std=c11 -Wall -Wextra -O1 -D_CRT_SECURE_NO_WARNINGS -Iinclude -Itestler src/spi.c testler/gizli_test.c -o gizli_test{exe}",
+      "zamanAsimiSn": 120,
+      "beklenenCikis": 0
+    },
+    {
+      "ad": "test",
+      "komut": "./gizli_test{exe}",
+      "zamanAsimiSn": 30,
+      "beklenenCikis": 0
+    }
+  ],
+  "korunan": ["testler/**", "include/spi.h"],
+  "kalite": { "cppcheck": true, "uyarilar": true }
+}

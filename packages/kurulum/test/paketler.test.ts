@@ -182,7 +182,15 @@ test('model paketi: üretim (sabit bağlantı), katalog özeti denetimi, kurulum
   writeFileSync(katFile, JSON.stringify(katalog));
 
   // Eksik dosya: hangi dosyanın nereden alınacağı listelenir
-  await assert.rejects(buildModelPackage({ sources: [path.join(base, 'bos')], katman: 'K0', katalogFile: katFile, outDir: out, keyFile, overwrite: false, log: quiet }), /eksik model dosyaları[\s\S]*Qwen3\.5-9B-Q4_K_M\.gguf/);
+  await assert.rejects(buildModelPackage({ sources: [path.join(base, 'bos')], katman: 'K0', katalogFile: katFile, outDir: out, keyFile, overwrite: false, log: quiet }), /hiç model dosyası bulunamadı[\s\S]*Qwen3\.5-9B-Q4_K_M\.gguf/);
+  // Bir model eksik (rerank): paket eldekilerle üretilir, eksik uyarılır ve BENIOKU'ya yazılır
+  const kismiSrc = path.join(base, 'kaynak-kismi');
+  for (const [rel, data] of Object.entries(files)) if (!rel.startsWith('qwen3-reranker')) write(path.join(kismiSrc, ...rel.split('/')), data);
+  const kismiLog: string[] = [];
+  const kismi = await buildModelPackage({ sources: [kismiSrc], katman: 'K0', katalogFile: katFile, outDir: path.join(base, 'cikti-kismi'), keyFile, overwrite: false, log: (l) => kismiLog.push(l) });
+  assert.deepEqual(kismi.manifest.modeller!.modeller, ['qwen3.5-9b-q4km', 'qwen3-embedding-0.6b-q8']);
+  assert.ok(kismiLog.some((l) => l.startsWith('UYARI: rerank modeli kaynakta yok')), kismiLog.join('\n'));
+  assert.match(readFileSync(path.join(kismi.dir, 'BENIOKU.txt'), 'utf8'), /olmayan modeller[\s\S]*rerank: Qwen3-Reranker/);
   // Boyutu tutan ama içeriği farklı dosya: paket silinir
   const badSrc = path.join(base, 'kaynak-bozuk');
   for (const [rel, data] of Object.entries(files)) write(path.join(badSrc, ...rel.split('/')), rel.endsWith('mmproj-F16.gguf') ? Buffer.alloc(data.length, 7) : data);
@@ -213,8 +221,8 @@ test('model paketi: üretim (sabit bağlantı), katalog özeti denetimi, kurulum
   const plan = regeneratePlan(inst, null, quiet)!;
   assert.equal(plan.katman, 'K0');
   assert.equal(plan.modelDir, modelDir);
-  assert.equal(plan.roller.ana.baseUrl, 'http://127.0.0.1:8800/v1');
-  assert.equal(plan.roller.derin.sunucuAdi, 'yerel-ana');
+  assert.equal(plan.roller.ana!.baseUrl, 'http://127.0.0.1:8800/v1');
+  assert.equal(plan.roller.derin!.sunucuAdi, 'yerel-ana');
   assert.deepEqual(plan.zincirler.embedding, ['embedding']);
   const engines = path.join(inst.serverDir, 'motor');
   assert.match(readFileSync(path.join(engines, 'modeller.ini'), 'utf8'), new RegExp(`model = ${modelDir.replace(/\\/g, '/').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/qwen3\\.5-9b-q4km/`));
@@ -229,7 +237,8 @@ test('model paketi: üretim (sabit bağlantı), katalog özeti denetimi, kurulum
   rmSync(silinen);
   [md] = await denetle(ortam, ['modeller']);
   assert.deepEqual([md!.durum, md!.kaynak], ['eksik', r.dir]);
-  assert.ok(md!.ayrinti.includes('yok: qwen3-reranker-0.6b-q8\\qwen3-reranker-0.6b-q8_0.gguf'), md!.ayrinti);
+  assert.ok(md!.ayrinti.includes('yok: rerank (') && md!.ayrinti.includes('sistem eldekilerle çalışır'), md!.ayrinti);
+  assert.equal(md!.zorunlu, false, 'sohbet modeli varken eksik model kurulumu durdurmaz');
   const kr = await eksikleriKur(ortam, quiet, { sadece: ['modeller'] });
   assert.deepEqual([kr.kurulan, kr.modellerDegisti, kr.durumlar[0]!.durum], [['modeller'], true, 'tamam']);
   assert.ok(existsSync(silinen));
@@ -238,7 +247,7 @@ test('model paketi: üretim (sabit bağlantı), katalog özeti denetimi, kurulum
   const yerelDosya = path.join(engines, 'yerel-ayar.json');
   writeFileSync(yerelDosya, JSON.stringify({ bicim: 1, fitPayiMiB: 128, roller: { ana: { baglam: 16384, ek: { 'n-cpu-moe': 4 } } } }));
   const planLog: string[] = [];
-  assert.equal(regeneratePlan(inst, null, (s) => planLog.push(s))!.roller.ana.baglam, 16384);
+  assert.equal(regeneratePlan(inst, null, (s) => planLog.push(s))!.roller.ana!.baglam, 16384);
   assert.ok(planLog.some((l) => l.includes('Yerel motor ayarı uygulandı')));
   const ini = readFileSync(path.join(engines, 'modeller.ini'), 'utf8');
   assert.match(ini, /\nfit-target = 128\n/);
@@ -251,7 +260,7 @@ test('model paketi: üretim (sabit bağlantı), katalog özeti denetimi, kurulum
   regeneratePlan(inst, null, quiet);
 
   // Kurulu olmayan katman (dosyaları yok) seçilemez
-  assert.throws(() => regeneratePlan(inst, 'K2', quiet), /K2 katmanı için model dosyaları eksik/);
+  assert.throws(() => regeneratePlan(inst, 'K2', quiet), /K2 katmanının hiçbir sohbet modeli bu bilgisayarda yok/);
   assert.equal(readSavedPlan(inst)?.katman, 'K0');
 
   // Paketteki katalog.json değiştirilirse kurulum reddedilir
@@ -343,7 +352,7 @@ test('Gateway sağlama: parola, izinli ağ, model sunucuları, zincirler; tekrar
     assert.equal(byName['yerel-ana']!.model, 'ana');
     assert.equal(byName['yerel-derin']!.model, 'derin');
     // Model seçicide görünen ad: katalogdaki model adı
-    assert.equal(byName['yerel-ana']!.etiket, mp.roller.ana.modelAdi);
+    assert.equal(byName['yerel-ana']!.etiket, mp.roller.ana!.modelAdi);
     assert.equal(byName['yerel-embedding']!.baseUrl, `http://127.0.0.1:${p2}/v1`);
     const chain = (id: string) => profiles.find((p) => p.id === id)?.chain.map((n) => backends.find((b) => b.id === n)!.name);
     assert.deepEqual(chain('sohbet'), ['yerel-ana', 'yerel-yedek']);
@@ -366,6 +375,28 @@ test('Gateway sağlama: parola, izinli ağ, model sunucuları, zincirler; tekrar
     assert.equal(backends2.length, 5);
     assert.equal(backends2.find((b) => b.name === 'yerel-embedding')!.baseUrl, `http://127.0.0.1:${p4}/v1`);
     assert.equal(ips2.filter((i) => i.address === '192.168.77.0/24').length, 1);
+
+    // Üçüncü kez, yedek ve rerank modelinin dosyası yok: o sunucular kapatılır (silinmez), zincirlerden çıkar
+    const mp3 = motorPlani(k, 'K1', {
+      modelDir: path.join(base, 'm'),
+      portlar: { router: p1, embedding: p4, rerank: p3 },
+      dosyaVar: (d) => d.modelId !== 'gpt-oss-20b' && !d.modelId.startsWith('qwen3-reranker'),
+    });
+    writeEnginePlan(inst, k, mp3, path.join(base, 'm'));
+    const logs3: string[] = [];
+    await provisionGateway({ url: gw.url, password, plan: readSavedPlan(inst)!, networks: [], log: (s) => logs3.push(s) });
+    const [backends3, profiles3] = (await adminGet(gw.url, password, ['/api/admin/backends', '/api/admin/profiles'])) as [
+      { id: number; name: string; enabled: boolean }[],
+      { id: string; chain: number[] }[],
+    ];
+    const kapali = backends3.filter((b) => !b.enabled).map((b) => b.name).sort();
+    assert.deepEqual(kapali, ['yerel-rerank', 'yerel-yedek']);
+    const chain3 = (id: string) => profiles3.find((p) => p.id === id)?.chain.map((n) => backends3.find((b) => b.id === n)!.name);
+    assert.deepEqual(chain3('sohbet'), ['yerel-ana']);
+    assert.deepEqual(chain3('rerank'), []);
+    assert.ok(logs3.some((l) => l === 'Model sunucusu kapatıldı (modeli bu planda yok): yerel-yedek'), logs3.join('\n'));
+    assert.ok(logs3.some((l) => l === 'Zincir: rerank → (boş: bu iş için model yok)'), logs3.join('\n'));
+    assert.deepEqual(readSavedPlan(inst)!.eksik!.map((e) => e.rol).sort(), ['rerank', 'yedek']);
 
     // Yanlış parola
     await assert.rejects(provisionGateway({ url: gw.url, password: 'yanlis-parola-123', plan, networks: [], log: quiet }), /girişi başarısız/);

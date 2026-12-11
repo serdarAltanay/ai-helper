@@ -3,7 +3,7 @@
 // yapılanın aynısıdır ve denetim kaydına düşer. Tekrar çalıştırılabilir: var olan kayıt güncellenir, kopyası açılmaz.
 import os from 'node:os';
 import { PackageError } from './manifest.ts';
-import type { RolAdi } from './katalog.ts';
+import { ROLLER, type RolAdi } from './katalog.ts';
 import type { SavedPlan } from './paketler.ts';
 
 type Log = (s: string) => void;
@@ -170,12 +170,20 @@ export async function provisionGateway(o: { url: string; password: string; plan:
       const extra = await c.call('PATCH', `/api/admin/backends/${id}`, { maxConcurrent: r.paralel, contextLength: r.baglam });
       if (extra.status !== 200) uyarilar.push(`${name}: eşzamanlılık/bağlam yazılamadı (${extra.status}).`);
     }
+    // Önceki planda olup bu planda modeli olmayan kurulum sunucuları kapatılır (silinmez: model gelince açılır).
+    const kurulumAdlari = new Set(ROLLER.map((rol) => `yerel-${rol}`));
+    for (const b of existing) {
+      if (!kurulumAdlari.has(b.name) || byName.has(b.name) || !b.enabled) continue;
+      const u = await c.call('PATCH', `/api/admin/backends/${b.id}`, { enabled: false });
+      if (u.status === 200) log(`Model sunucusu kapatıldı (modeli bu planda yok): ${b.name}`);
+      else uyarilar.push(`${b.name} kapatılamadı: ${errText(u.json)}`);
+    }
 
     // Profil zincirleri
     for (const [profile, roles] of Object.entries(plan.zincirler)) {
       const chain = [...new Set(roles.map((rol) => ids[plan.roller[rol]!.sunucuAdi]!))];
       const r = await c.call('PUT', `/api/admin/profiles/${profile}/chain`, { chain });
-      if (r.status === 200) log(`Zincir: ${profile} → ${roles.map((rol) => plan.roller[rol]!.sunucuAdi).join(' → ')}`);
+      if (r.status === 200) log(`Zincir: ${profile} → ${roles.map((rol) => plan.roller[rol]!.sunucuAdi).join(' → ') || '(boş: bu iş için model yok)'}`);
       else if (r.status === 404) uyarilar.push(`Gateway "${profile}" profilini tanımıyor (bu sürümde yok); zincir yazılmadı.`);
       else throw new PackageError(`${profile} zinciri yazılamadı: ${errText(r.json)}`);
     }

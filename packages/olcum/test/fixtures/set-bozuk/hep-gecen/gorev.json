@@ -1,0 +1,13 @@
+{
+  "id": "hep-gecen",
+  "baslik": "Başlangıcı zaten geçen görev",
+  "alan": "algoritma",
+  "zorluk": 1,
+  "tur": "yaz",
+  "dil": "c",
+  "araclar": [],
+  "sureSn": 20,
+  "efor": "hizli",
+  "adimlar": [{ "ad": "test", "komut": "{node} testler/gizli_test.mjs", "zamanAsimiSn": 20 }],
+  "korunan": ["testler/**"]
+}

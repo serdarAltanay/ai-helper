@@ -1,0 +1,27 @@
+{
+  "id": "modern-cpp-raii-duzelt",
+  "baslik": "DMA kaynak sarmalayıcılarındaki RAII, taşıma ve istisna güvenliği hatalarını düzelt",
+  "alan": "modern-cpp",
+  "zorluk": 2,
+  "tur": "duzelt",
+  "dil": "cpp",
+  "araclar": ["clang++"],
+  "sureSn": 1800,
+  "efor": "normal",
+  "adimlar": [
+    {
+      "ad": "derle",
+      "komut": "{clang++} -std=c++20 -Wall -Wextra -O1 -D_CRT_SECURE_NO_WARNINGS -Iinclude -Itestler src/dma.cpp testler/sahte_dma.cpp testler/gizli_test.cpp -o gizli_test{exe}",
+      "zamanAsimiSn": 120,
+      "beklenenCikis": 0
+    },
+    {
+      "ad": "test",
+      "komut": "./gizli_test{exe}",
+      "zamanAsimiSn": 30,
+      "beklenenCikis": 0
+    }
+  ],
+  "korunan": ["testler/**", "include/dma_api.h"],
+  "kalite": { "cppcheck": true, "uyarilar": true }
+}

@@ -1,0 +1,45 @@
+{
+  "id": "tasima-cmake-onar",
+  "baslik": "Bozuk CMake yapılandırmasını onar: hedef bağımlılıkları, görünürlük, dil standardı, üretilen başlık",
+  "alan": "tasima",
+  "zorluk": 3,
+  "tur": "duzelt",
+  "dil": "cpp",
+  "araclar": ["cmake", "ninja", "clang", "clang++"],
+  "sureSn": 2400,
+  "efor": "yuksek",
+  "adimlar": [
+    {
+      "ad": "yapilandir",
+      "komut": "{cmake} -S . -B yapi -G Ninja -DCMAKE_MAKE_PROGRAM={ninja} -DCMAKE_C_COMPILER={clang} -DCMAKE_CXX_COMPILER={clang++} -DCMAKE_TOOLCHAIN_FILE=cmake/arac-zinciri.cmake -DCMAKE_BUILD_TYPE=Debug -DGECIT_TESTLER=ON",
+      "zamanAsimiSn": 240,
+      "beklenenCikis": 0
+    },
+    {
+      "ad": "derle",
+      "komut": "{cmake} --build yapi",
+      "zamanAsimiSn": 600,
+      "beklenenCikis": 0
+    },
+    {
+      "ad": "surum",
+      "komut": "./yapi/gecit{exe} --surum",
+      "zamanAsimiSn": 30,
+      "beklenenCikis": 0,
+      "ciktiIcerir": ["gecit 1.4.2"]
+    },
+    {
+      "ad": "birim-testler",
+      "komut": "./yapi/birim_testler{exe}",
+      "zamanAsimiSn": 60,
+      "beklenenCikis": 0
+    },
+    {
+      "ad": "gizli-testler",
+      "komut": "./yapi/gizli_testler{exe}",
+      "zamanAsimiSn": 60,
+      "beklenenCikis": 0
+    }
+  ],
+  "korunan": ["testler/**", "cmake/**", "kitapliklar/**/*.h", "kitapliklar/**/*.hpp", "kitapliklar/**/*.c", "kitapliklar/**/*.cpp", "uygulama/*.cpp", "uygulama/*.in"]
+}

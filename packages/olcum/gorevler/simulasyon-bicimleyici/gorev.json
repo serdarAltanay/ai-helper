@@ -1,0 +1,27 @@
+{
+  "id": "simulasyon-bicimleyici",
+  "baslik": "C kütüphanesi olmayan Cortex-M4 ortamında printf benzeri biçimleyici yaz, QEMU'da sına",
+  "alan": "simulasyon",
+  "zorluk": 1,
+  "tur": "yaz",
+  "dil": "c",
+  "araclar": ["clang", "qemu-system-arm"],
+  "sureSn": 1800,
+  "efor": "normal",
+  "adimlar": [
+    {
+      "ad": "derle",
+      "komut": "{clang} --target=thumbv7em-none-eabi -mcpu=cortex-m4 -mthumb -mfloat-abi=soft -std=c11 -Wall -Wextra -O1 -ffreestanding -nostdlib -fuse-ld=lld -Wl,-T,sim/bellek.ld -Iinclude -Itestler sim/baslangic.c src/bicim.c testler/gizli_test.c -o gizli.elf",
+      "zamanAsimiSn": 120,
+      "beklenenCikis": 0
+    },
+    {
+      "ad": "qemu",
+      "komut": "{qemu-system-arm} -M netduinoplus2 -kernel gizli.elf -display none -monitor none -no-reboot -serial null -semihosting",
+      "zamanAsimiSn": 90,
+      "beklenenCikis": 0
+    }
+  ],
+  "korunan": ["testler/**", "include/**", "sim/**"],
+  "kalite": { "cppcheck": true, "uyarilar": true }
+}

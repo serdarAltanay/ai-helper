@@ -1,0 +1,20 @@
+{
+  "id": "inceleme-uart-surucu",
+  "baslik": "Kesme tabanlı UART sürücüsünü gözden geçir, hataları bulgular.json'a yaz",
+  "alan": "inceleme",
+  "zorluk": 1,
+  "tur": "incele",
+  "dil": "c",
+  "araclar": ["clang"],
+  "sureSn": 900,
+  "efor": "normal",
+  "adimlar": [
+    {
+      "ad": "sozdizimi",
+      "komut": "{clang} -std=c11 -Wall -Wextra -Werror -fsyntax-only -Iinclude src/uart.c",
+      "zamanAsimiSn": 60,
+      "beklenenCikis": 0
+    }
+  ],
+  "korunan": ["src/**", "include/**"]
+}

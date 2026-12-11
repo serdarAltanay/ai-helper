@@ -1,0 +1,10 @@
+{
+  "name": "@ajan/protocol",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Gateway, Web ve Ajan arasında paylaşılan tipler (yalnızca tip; çalışma anı kodu yok)",
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}

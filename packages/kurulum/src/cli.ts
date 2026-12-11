@@ -1,0 +1,410 @@
+// ajan-kurulum — kurulum, güncelleme, geri alma, sunucu görevi, paket üretimi.
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { hasServer, Install } from './layout.ts';
+import { PackageError } from './manifest.ts';
+import { buildPackage, buildToolsPackage, createSigningKey, defaultKeyFile } from './paket.ts';
+import { installTools, repair, rollback, statusText, uninstall, update, verifyInstall } from './install.ts';
+import { bundledKatalog, suggestTier } from './katalog.ts';
+import { buildEnginePackage, buildModelPackage, findPackages, installEngine, readSavedPlan } from './paketler.ts';
+import { provisionGateway } from './saglama.ts';
+import { installWizard, parseNetworks, readPassword, WIZARD_VALUE_FLAGS } from './sihirbaz.ts';
+import { printHardware, regeneratePlan, setupServer } from './sunucu-kur.ts';
+import { detectHardware } from './donanim.ts';
+import { buildDepsPackage, denetle, durumSatirlari, eksikleriKur, eksikZorunlular, NVIDIA_SESSIZ } from './bagimlilik.ts';
+import { isAdmin, isWindows } from './win.ts';
+import {
+  engineCommand,
+  gatewaySettings,
+  installService,
+  readState,
+  runSupervisor,
+  sendCommand,
+  startService,
+  stopSupervisor,
+  supervisorAlive,
+  uninstallService,
+  waitState,
+  type ServiceAccount,
+} from './sunucu.ts';
+
+const HELP = `ajan-kurulum — kurulum ve güncelleme
+
+Kurulu sistemde:
+  durum                               Sürümler, Gateway durumu, işlem geçmişi
+  guncelle [paket | adres] [--zorla]  Yeni sürüme geçer. Sunucuda paket klasörü verilir; istemcide
+                                      kaynak verilmezse yeni sürüm Gateway'den alınır.
+  geri-al [sürüm] [--veri-geri-yukle] Önceki sürüme döner (son üç sürüm diskte tutulur)
+  dogrula [sürüm]                     Dosyaları imzalı listeyle karşılaştırır
+  onar <paket | adres>                Bozuk/eksik dosyaları aynı sürümün paketinden yeniden yazar
+  araclar-kur <araç-paketi>           Araç paketini kurar (cppcheck, Arm GNU araç zinciri…)
+  bagimliliklar [--kur --teslim <klasör>]
+                                      Bağımlılıkları denetler (Windows, uygulama, VC++, NVIDIA sürücüsü,
+                                      motor, modeller, araçlar); --kur ile eksikleri teslim diskinden kurar
+  kaldir                              PATH, kısayol ve görev kayıtlarını siler (klasörü siz silersiniz)
+
+Sunucu (Gateway + model motorları):
+  hizmet-kur [--hesap ag-hizmeti|sistem]  Açılışta başlayan görev + güvenlik duvarı kuralı (yönetici)
+  hizmet-kaldir                       Görevi ve kuralı kaldırır (yönetici)
+  hizmet-baslat | hizmet-durdur       Görevi başlatır / Gateway'i, motorları ve denetleyiciyi durdurur
+  yeniden-baslat                      Gateway'i yeniden başlatır (denetleyici açık kalır)
+  motor [durum]                       Model motorları (llama-server): durum, port, son hata
+  motor yeniden-baslat|durdur|basla [ad]  Motoru (ad yoksa tümünü) yeniden başlatır / durdurur / başlatır
+  motor yeniden-yukle                 sunucu\\motor\\motor.json değişikliğini uygular
+  motor gunluk <ad>                   Motorun son günlük satırları
+  donanim                             GPU, RAM, disk ve önerilen model katmanı
+  modeller-kur [paket] [--katman K2] [--model-klasoru <klasör>] [--parola-dosyasi <dosya>]
+                                      Model paketini kurar ve/veya katmanı değiştirir; motorları yeni plana
+                                      geçirir ve Gateway'deki model sunucularını günceller. Paketsiz:
+                                      planı sunucu\\motor\\yerel-ayar.json ile yeniden üretir (docs\\MODEL-AYARI.md)
+  motor-kur <paket>                  llama.cpp motorunu günceller (eski sürüm diskte kalır)
+  modelleri-tanimla [--parola-dosyasi <dosya>] [--ag 192.168.1.0/24]
+                                      Model sunucularını, zincirleri ve efor ayarlarını Gateway'e yeniden yazar
+
+Teslim diskinden ilk kurulum (KUR.cmd ya da paket klasöründeki kur.cmd; çift tıklayınca sihirbaz açılır):
+  kur [--rol tek|sunucu|istemci] [--hedef <klasör>] [--sunucu <adres>] [--port <n>]
+      [--motor <paket>] [--modeller <paket>] [--katman K2] [--model-klasoru <klasör>]
+      [--parola-dosyasi <dosya>] [--ag <cidr,...>] [--hesap ag-hizmeti|sistem]
+      [--hizmet-yok] [--uyku-acik] [--motor-bekleme-yok] [--path-yok] [--kisayol-yok] [--evet]
+
+Geliştirme bilgisayarında (depo kökünde):
+  npm run paket [-- --kontrol-yok --derleme-yok --cikti <klasör> --uzerine-yaz]
+  npm run paket:anahtar               İmza anahtarı oluşturur (bir kez; yedekleyin)
+  npm run paket:araclar -- <klasör> --surum 2026.12.1
+  npm run paket -- motor-paketi <llama.cpp klasörü> [--cuda 12.4] [--llama b13007]
+  npm run paket -- model-paketi --katman K2 <kaynak klasör...> [--katalog <dosya>]
+  npm run paket:bagimliliklar -- --surum 2026.12.10 [--vc-redist <exe>|yok] [--nvidia <sürücü.exe>]
+                                      [--nvidia-arg "-s -noreboot -noeula"]
+  (motor-paketi VC++ çalışma zamanını Visual Studio'dan yerel kopya olarak ekler; --crt <klasör>|yok)`;
+
+const VALUE_FLAGS = new Set([...WIZARD_VALUE_FLAGS, 'cikti', 'anahtar', 'surum', 'paket', 'cuda', 'llama', 'katalog', 'teslim', 'vc-redist', 'nvidia', 'nvidia-arg', 'crt']);
+
+function parse(argv: string[]) {
+  const flags = new Map<string, string | true>();
+  const pos: string[] = [];
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i]!;
+    if (a.startsWith('--')) {
+      const [k, v] = a.slice(2).split('=', 2) as [string, string | undefined];
+      if (v !== undefined) flags.set(k, v);
+      else if (VALUE_FLAGS.has(k) && argv[i + 1] !== undefined && !argv[i + 1]!.startsWith('--')) flags.set(k, argv[++i]!);
+      else flags.set(k, true);
+    } else pos.push(a);
+  }
+  const str = (k: string) => (typeof flags.get(k) === 'string' ? (flags.get(k) as string) : null);
+  return { flags, pos, str, has: (k: string) => flags.has(k) };
+}
+
+const log = (s: string) => console.log(s);
+
+function current(): Install {
+  const inst = Install.current();
+  if (!inst) throw new PackageError('Bu komut kurulu bir sistemde çalışır: <kurulum klasörü>\\ajan-kurulum.cmd');
+  return inst;
+}
+
+async function cmdInstall(a: ReturnType<typeof parse>): Promise<number> {
+  const packageDir = a.str('paket') ?? process.env.AJAN_PAKET_DIZINI;
+  if (!packageDir) throw new PackageError('Paket klasörü bilinmiyor. kur.cmd dosyasını paket klasöründen çalıştırın.');
+  return installWizard(a, path.resolve(packageDir), log);
+}
+
+function serverInstall(): Install {
+  const inst = current();
+  if (!hasServer(inst.info().rol)) throw new PackageError('Bu bir sunucu kurulumu değil.');
+  return inst;
+}
+
+/** Kaydedilmiş planla Gateway'i yeniden ayarlar (parola sorulur). */
+async function reprovision(inst: Install, a: ReturnType<typeof parse>, networks: string[]): Promise<void> {
+  const plan = readSavedPlan(inst);
+  if (!plan) throw new PackageError('Motor planı yok (sunucu\\motor\\plan.json). Önce: ajan-kurulum modeller-kur <paket>');
+  if (!supervisorAlive(readState(inst))) {
+    log('Gateway çalışmıyor; model sunucuları tanımlanmadı. Başlattıktan sonra: ajan-kurulum modelleri-tanimla');
+    return;
+  }
+  const password = await readPassword(a, !!process.stdin.isTTY && !a.has('evet'), false);
+  if (!password) {
+    log('Parola verilmedi; Gateway tanımları güncellenmedi. Sonra: ajan-kurulum modelleri-tanimla');
+    return;
+  }
+  const r = await provisionGateway({ url: `http://127.0.0.1:${gatewaySettings(inst).port}`, password, plan, networks, log });
+  for (const u of r.uyarilar) log(`UYARI: ${u}`);
+}
+
+function repoRoot(): string {
+  const r = path.resolve(import.meta.dirname, '..', '..', '..');
+  if (process.env.AJAN_PAKET_DIZINI || !existsSync(path.join(r, 'package-lock.json'))) {
+    throw new PackageError('Paket yalnızca geliştirme deposunda (npm run paket) üretilebilir.');
+  }
+  return r;
+}
+
+async function main(): Promise<number> {
+  const a = parse(process.argv.slice(2));
+  const cmd = a.pos[0];
+  if (!cmd || cmd === 'yardim' || a.has('yardim') || a.has('help')) {
+    console.log(HELP);
+    return cmd ? 0 : 2;
+  }
+  switch (cmd) {
+    case 'kur':
+      return cmdInstall(a);
+
+    case 'durum':
+      console.log(statusText(current()));
+      return 0;
+
+    case 'guncelle': {
+      const inst = current();
+      await update({ inst, source: a.pos[1] ?? null, defaultServer: agentServer(), force: a.has('zorla'), log });
+      return 0;
+    }
+    case 'geri-al':
+      await rollback({ inst: current(), target: a.pos[1] ?? null, restoreData: a.has('veri-geri-yukle'), log });
+      return 0;
+
+    case 'dogrula':
+      return (await verifyInstall(current(), log, a.pos[1])) ? 0 : 1;
+
+    case 'onar':
+      if (!a.pos[1]) throw new PackageError('Kaynak verin: ajan-kurulum onar <paket klasörü | Gateway adresi>');
+      await repair({ inst: current(), source: a.pos[1], log });
+      return 0;
+
+    case 'araclar-kur':
+      if (!a.pos[1]) throw new PackageError('Araç paketi klasörünü verin.');
+      await installTools({ inst: current(), packageDir: a.pos[1], log });
+      return 0;
+
+    case 'kaldir':
+      await uninstall({ inst: current(), log });
+      return 0;
+
+    case 'bagimliliklar':
+      return cmdDeps(a);
+
+    case 'hizmet-kur': {
+      const inst = current();
+      if (!hasServer(inst.info().rol)) throw new PackageError('Bu bir sunucu kurulumu değil.');
+      const acc = (a.str('hesap') ?? 'ag-hizmeti') as ServiceAccount;
+      if (acc !== 'ag-hizmeti' && acc !== 'sistem') throw new PackageError('--hesap ag-hizmeti|sistem');
+      await installService(inst, acc, log);
+      return 0;
+    }
+    case 'hizmet-kaldir':
+      await uninstallService(current(), log);
+      return 0;
+    case 'hizmet-baslat':
+      await startService(current(), log);
+      return 0;
+    case 'hizmet-durdur':
+      await stopSupervisor(current(), log);
+      return 0;
+    case 'yeniden-baslat': {
+      const inst = current();
+      if (!supervisorAlive(readState(inst))) throw new PackageError('Gateway (denetleyici) çalışmıyor.');
+      const before = readState(inst)!.cocukPid;
+      sendCommand(inst, 'yeniden-baslat');
+      log('Yeniden başlatılıyor…');
+      await new Promise((r) => setTimeout(r, 1500));
+      const s = await waitState(inst, (s) => s.durum === 'calisiyor' && s.hazir && s.cocukPid !== before, 90_000);
+      if (!s) throw new PackageError('Gateway 90 sn içinde hazır olmadı. ajan-kurulum durum ile günlüğe bakın.');
+      log(`Gateway çalışıyor: sürüm ${s.surum}`);
+      return 0;
+    }
+    case 'motor':
+      return engineCommand(current(), a.pos.slice(1), log);
+    case 'donanim': {
+      const hw = printHardware(log, Install.current()?.root ?? path.parse(process.cwd()).root);
+      const s = suggestTier(bundledKatalog(), hw);
+      log(`\nÖnerilen model katmanı: ${s.katman.ad} — ${s.katman.baslik}`);
+      for (const n of s.nedenler) log(`  ${n}`);
+      for (const u of s.uyarilar) log(`  UYARI: ${u}`);
+      return 0;
+    }
+    case 'modeller-kur': {
+      const inst = serverInstall();
+      const role = inst.info().rol === 'tek' ? 'tek' : 'sunucu';
+      if (a.pos[1]) {
+        await setupServer(inst, { role, modelsPackage: a.pos[1], modelDir: a.str('model-klasoru'), tier: a.str('katman'), service: false, log });
+      } else if (!regeneratePlan(inst, a.str('katman'), log)) {
+        throw new PackageError('Kurulu model paketi yok. Kullanım: ajan-kurulum modeller-kur <model paketi klasörü>');
+      }
+      if (supervisorAlive(readState(inst))) {
+        sendCommand(inst, 'motorlar-yeniden-yukle');
+        log('Motorlar yeni plana geçiriliyor (ana model yüklenirken birkaç dakika yanıt gelmeyebilir).');
+      }
+      await reprovision(inst, a, a.str('ag') ? parseNetworks(a.str('ag')!) : []);
+      return 0;
+    }
+    case 'motor-kur': {
+      const inst = serverInstall();
+      if (!a.pos[1]) throw new PackageError('Motor paketi klasörünü verin: ajan-kurulum motor-kur <paket>');
+      const hw = detectHardware();
+      const r = await installEngine({ inst, packageDir: a.pos[1], cuda: hw.gpular.length ? hw.cuda : null, log });
+      inst.addHistory({ islem: 'motor', surum: r.surum, ...(r.onceki ? { onceki: r.onceki } : {}) });
+      if (r.degisti && supervisorAlive(readState(inst))) {
+        sendCommand(inst, 'motor-yeniden-baslat');
+        log(`Motorlar ${r.surum} ile yeniden başlatılıyor. Durum: ajan-kurulum motor durum`);
+      }
+      if (r.onceki && r.onceki !== r.surum) log(`Geri dönmek için: ${path.join(inst.engineRoot, 'aktif')} dosyasına ${r.onceki} yazıp "ajan-kurulum motor yeniden-baslat".`);
+      return 0;
+    }
+    case 'modelleri-tanimla': {
+      const inst = serverInstall();
+      await reprovision(inst, a, a.str('ag') ? parseNetworks(a.str('ag')!) : []);
+      return 0;
+    }
+    case 'denetleyici':
+      return runSupervisor(current(), { task: a.has('gorev') });
+
+    // ---------------------------------------------------------- geliştirme
+    case 'paket': {
+      const repo = repoRoot();
+      await buildPackage({
+        repo,
+        outDir: path.resolve(a.str('cikti') ?? path.join(repo, 'dist', 'paket')),
+        keyFile: a.str('anahtar') ?? defaultKeyFile(),
+        checks: !a.has('kontrol-yok'),
+        build: !a.has('derleme-yok'),
+        overwrite: a.has('uzerine-yaz'),
+        log,
+      });
+      return 0;
+    }
+    case 'araclar-paketi': {
+      const repo = repoRoot();
+      if (!a.pos[1] || !a.str('surum')) throw new PackageError('Kullanım: npm run paket:araclar -- <araç-klasörü> --surum 2026.12.1');
+      await buildToolsPackage({
+        source: path.resolve(a.pos[1]),
+        version: a.str('surum')!,
+        outDir: path.resolve(a.str('cikti') ?? path.join(repo, 'dist', 'paket')),
+        keyFile: a.str('anahtar') ?? defaultKeyFile(),
+        overwrite: a.has('uzerine-yaz'),
+        log,
+      });
+      return 0;
+    }
+    case 'motor-paketi': {
+      const repo = repoRoot();
+      if (!a.pos[1]) throw new PackageError('Kullanım: npm run paket -- motor-paketi <llama.cpp klasörü> [--cuda 12.4] [--llama b13007]');
+      await buildEnginePackage({
+        source: path.resolve(a.pos[1]),
+        llamaCpp: a.str('llama') ?? undefined,
+        cuda: a.str('cuda') ?? undefined,
+        crt: a.str('crt') === 'yok' ? null : (a.str('crt') ?? undefined),
+        outDir: path.resolve(a.str('cikti') ?? path.join(repo, 'dist', 'paket')),
+        keyFile: a.str('anahtar') ?? defaultKeyFile(),
+        overwrite: a.has('uzerine-yaz'),
+        log,
+      });
+      return 0;
+    }
+    case 'model-paketi': {
+      const repo = repoRoot();
+      if (!a.str('katman') || !a.pos[1]) throw new PackageError('Kullanım: npm run paket -- model-paketi --katman K2 <kaynak klasör...> [--katalog <dosya>]');
+      await buildModelPackage({
+        sources: a.pos.slice(1).map((p) => path.resolve(p)),
+        katman: a.str('katman')!,
+        katalogFile: a.str('katalog') ?? undefined,
+        outDir: path.resolve(a.str('cikti') ?? path.join(repo, 'dist', 'paket')),
+        keyFile: a.str('anahtar') ?? defaultKeyFile(),
+        overwrite: a.has('uzerine-yaz'),
+        log,
+      });
+      return 0;
+    }
+    case 'bagimliliklar-paketi': {
+      const repo = repoRoot();
+      if (!a.str('surum')) throw new PackageError('Kullanım: npm run paket:bagimliliklar -- --surum 2026.12.10 [--vc-redist <exe>|yok] [--nvidia <sürücü.exe>]');
+      const vc = a.str('vc-redist');
+      await buildDepsPackage({
+        surum: a.str('surum')!,
+        vcRedist: vc === 'yok' ? null : vc ? path.resolve(vc) : undefined,
+        nvidia: a.str('nvidia') ? path.resolve(a.str('nvidia')!) : null,
+        nvidiaArgs: a.str('nvidia-arg') ? a.str('nvidia-arg')!.split(/\s+/).filter(Boolean) : NVIDIA_SESSIZ,
+        outDir: path.resolve(a.str('cikti') ?? path.join(repo, 'dist', 'paket')),
+        keyFile: a.str('anahtar') ?? defaultKeyFile(),
+        overwrite: a.has('uzerine-yaz'),
+        log,
+      });
+      return 0;
+    }
+    case 'anahtar-olustur': {
+      const k = createSigningKey(a.str('anahtar') ?? defaultKeyFile());
+      log(`İmza anahtarı oluşturuldu: ${k.file}`);
+      log(`Parmak izi: ${k.fingerprint}`);
+      log('');
+      log('Bu dosyayı güvenli bir yere (ör. iki ayrı USB belleğe) yedekleyin. Kaybolursa yeni anahtarla üretilen');
+      log('paketleri mevcut kurulumlar doğrulayamaz; her bilgisayarda yeniden kurulum gerekir.');
+      log('Parmak izini kurulum yapacak kişilere ayrı bir kanalla (kâğıt, e-posta) iletin.');
+      return 0;
+    }
+    default:
+      console.error(`Bilinmeyen komut: ${cmd}\n`);
+      console.log(HELP);
+      return 2;
+  }
+}
+
+/** bagimliliklar [--kur] [--teslim <klasör>]: denetim tablosu; --kur ile eksikleri teslim diskinden kurar. */
+async function cmdDeps(a: ReturnType<typeof parse>): Promise<number> {
+  const inst = current();
+  const teslim = a.str('teslim');
+  if (a.has('kur') && !teslim) throw new PackageError('Kaynak paketlerin klasörünü verin: ajan-kurulum bagimliliklar --kur --teslim <teslim diski>');
+  if (teslim && !existsSync(teslim)) throw new PackageError(`Klasör yok: ${teslim}`);
+  const ortam = {
+    rol: inst.info().rol,
+    inst,
+    paketler: teslim ? findPackages(path.resolve(teslim)) : [],
+    donanim: detectHardware(),
+    yonetici: isWindows ? isAdmin() : true,
+  };
+  let ds = await denetle(ortam);
+  if (a.has('kur')) {
+    const r = await eksikleriKur(ortam, log);
+    for (const x of r.atlanan) log(`Atlandı: ${x.ad} — ${x.neden}`);
+    if (r.kurulan.length) log(`Kurulan: ${r.kurulan.join(', ')}`);
+    if (hasServer(ortam.rol) && supervisorAlive(readState(inst))) {
+      if (r.motorDegisti) {
+        sendCommand(inst, 'motor-yeniden-baslat');
+        log('Motorlar yeni motorla yeniden başlatılıyor.');
+      } else if (r.modellerDegisti || r.kurulan.includes('vc-calisma-zamani') || r.kurulan.includes('nvidia-surucu')) {
+        sendCommand(inst, 'motor-yeniden-baslat');
+        log('Motorlar yeniden başlatılıyor.');
+      }
+    }
+    if (r.yenidenBaslatma) log('Kurulan bir sistem bileşeni yeniden başlatma istiyor: bilgisayarı yeniden başlatın.');
+    ds = r.durumlar;
+    log('');
+  }
+  for (const l of durumSatirlari(ds)) log(l);
+  const eksik = eksikZorunlular(ds);
+  if (eksik.length && !a.has('kur')) log(`\n${eksik.length} zorunlu bağımlılık eksik. Teslim diskinden kurmak için (yönetici): ajan-kurulum bagimliliklar --kur --teslim <teslim diski>`);
+  return eksik.length ? 1 : 0;
+}
+
+/** İstemcide varsayılan güncelleme kaynağı: ajan ayarlarındaki Gateway adresi. */
+function agentServer(): string | undefined {
+  if (process.env.AJAN_SUNUCU) return process.env.AJAN_SUNUCU;
+  try {
+    const dir = process.env.AJAN_HOME ?? path.join(process.env.USERPROFILE ?? process.env.HOME ?? '', '.ajan');
+    const c = JSON.parse(readFileSync(path.join(dir, 'config.json'), 'utf8')) as { sunucu?: string };
+    return c.sunucu;
+  } catch {
+    return undefined;
+  }
+}
+
+// process.exit() yerine exitCode: Windows'ta fetch bağlantıları kapanırken process.exit() çağrılırsa Node
+// "UV_HANDLE_CLOSING" iddia hatasıyla çöküyor (denendi). Süreç, açık iş kalmayınca kendiliğinden biter.
+main().then(
+  (code) => {
+    process.exitCode = code;
+  },
+  (err: Error) => {
+    console.error(err instanceof PackageError ? `\nHATA: ${err.message}` : `\nHATA: ${err.stack ?? err.message}`);
+    process.exitCode = 1;
+  },
+);

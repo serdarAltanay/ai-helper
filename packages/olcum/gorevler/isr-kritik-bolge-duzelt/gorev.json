@@ -1,0 +1,27 @@
+{
+  "id": "isr-kritik-bolge-duzelt",
+  "baslik": "İç içe kritik bölge, bölünmüş kritik bölge yarışları ve tik taşması",
+  "alan": "isr",
+  "zorluk": 3,
+  "tur": "duzelt",
+  "dil": "c",
+  "araclar": ["clang"],
+  "sureSn": 2700,
+  "efor": "yuksek",
+  "adimlar": [
+    {
+      "ad": "derle",
+      "komut": "{clang} -std=c11 -Wall -Wextra -O1 -D_CRT_SECURE_NO_WARNINGS -Iinclude -Itestler src/kritik.c src/olay.c src/zaman.c testler/donanim_sahte.c testler/gizli_test.c -o gizli_test{exe}",
+      "zamanAsimiSn": 120,
+      "beklenenCikis": 0
+    },
+    {
+      "ad": "test",
+      "komut": "./gizli_test{exe}",
+      "zamanAsimiSn": 30,
+      "beklenenCikis": 0
+    }
+  ],
+  "korunan": ["testler/**", "include/**"],
+  "kalite": { "cppcheck": true, "uyarilar": true }
+}

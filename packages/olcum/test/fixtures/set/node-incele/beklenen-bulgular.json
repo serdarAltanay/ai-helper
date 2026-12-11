@@ -1,0 +1,4 @@
+[
+  { "dosya": "src/kusurlu.c", "satir": 4, "tur": "tasma", "aciklama": "i < 8 denetlenmiyor" },
+  { "dosya": "src/kusurlu.c", "satir": 9, "tur": "yaris", "aciklama": "kesmeyle paylaşılan sayaç korumasız okunuyor" }
+]

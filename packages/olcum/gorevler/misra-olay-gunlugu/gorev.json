@@ -1,0 +1,33 @@
+{
+  "id": "misra-olay-gunlugu",
+  "baslik": "Olay günlüğü modülünü dinamik bellek, union ve işaretçi aritmetiğinden arındırıp MISRA uyumlu yap",
+  "alan": "misra",
+  "zorluk": 3,
+  "tur": "yeniden-duzenle",
+  "dil": "c",
+  "araclar": ["clang", "cppcheck", "python"],
+  "sureSn": 3000,
+  "efor": "yuksek",
+  "adimlar": [
+    {
+      "ad": "derle",
+      "komut": "{clang} -std=c11 -Wall -Wextra -O1 -D_CRT_SECURE_NO_WARNINGS -fsanitize=undefined -fsanitize-trap=undefined -Iinclude -Itestler src/gunluk.c testler/gizli_test.c -o gizli_test{exe}",
+      "zamanAsimiSn": 120,
+      "beklenenCikis": 0
+    },
+    {
+      "ad": "davranis",
+      "komut": "./gizli_test{exe}",
+      "zamanAsimiSn": 60,
+      "beklenenCikis": 0
+    },
+    {
+      "ad": "misra",
+      "komut": "{python} {ortak}/misra_say.py {cppcheck} --kurallar 10.4,11.8,11.9,12.1,12.3,13.3,14.4,15.5,15.6,17.7,17.8,18.4,19.2,20.7,21.3 --haric 8.7 -Iinclude src/gunluk.c",
+      "zamanAsimiSn": 300,
+      "beklenenCikis": 0
+    }
+  ],
+  "korunan": ["testler/**", "include/gunluk.h"],
+  "kalite": { "cppcheck": true, "uyarilar": true }
+}

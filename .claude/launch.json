@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "ajan-dev",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["scripts/dev.ts", "--yedek"],
+      "port": 5173
+    },
+    {
+      "name": "ajan-gercek",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["C:/Users/Serdar/araclar-deneme/gercek-sunucu/baslat.mjs"],
+      "port": 8780
+    }
+  ]
+}

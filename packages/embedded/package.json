@@ -1,0 +1,14 @@
+{
+  "name": "@ajan/embedded",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Gömülü geliştirme yardımcıları: araç zinciri keşfi, derleyici/analiz çıktısı ayrıştırma, ELF bellek raporu, proje tanıma, AJAN.md. Bağımlılık yok (yalnızca Node).",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "node --test test/*.test.ts"
+  }
+}

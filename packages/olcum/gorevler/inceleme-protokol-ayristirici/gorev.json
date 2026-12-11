@@ -1,0 +1,20 @@
+{
+  "id": "inceleme-protokol-ayristirici",
+  "baslik": "Çok dosyalı seri protokol yığınını (çerçeve, CRC, TLV, komut, yanıt) incele",
+  "alan": "inceleme",
+  "zorluk": 3,
+  "tur": "incele",
+  "dil": "c",
+  "araclar": ["clang"],
+  "sureSn": 1800,
+  "efor": "yuksek",
+  "adimlar": [
+    {
+      "ad": "sozdizimi",
+      "komut": "{clang} -std=c11 -Wall -Wextra -Werror -fsyntax-only -Iinclude src/crc.c src/cerceve.c src/tlv.c src/komut.c src/yanit.c src/sunucu.c",
+      "zamanAsimiSn": 60,
+      "beklenenCikis": 0
+    }
+  ],
+  "korunan": ["src/**", "include/**"]
+}

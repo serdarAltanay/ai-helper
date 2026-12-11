@@ -1,0 +1,27 @@
+{
+  "id": "modern-cpp-crtp-yeniden",
+  "baslik": "Sanal sensör hiyerarşisini davranışı bozmadan CRTP ile statik çok biçimliliğe dönüştür",
+  "alan": "modern-cpp",
+  "zorluk": 2,
+  "tur": "yeniden-duzenle",
+  "dil": "cpp",
+  "araclar": ["clang++"],
+  "sureSn": 1800,
+  "efor": "normal",
+  "adimlar": [
+    {
+      "ad": "derle",
+      "komut": "{clang++} -std=c++20 -Wall -Wextra -O1 -D_CRT_SECURE_NO_WARNINGS -Iinclude -Itestler src/sensor.cpp src/izleme.cpp testler/gizli_test.cpp -o gizli_test{exe}",
+      "zamanAsimiSn": 120,
+      "beklenenCikis": 0
+    },
+    {
+      "ad": "test",
+      "komut": "./gizli_test{exe}",
+      "zamanAsimiSn": 30,
+      "beklenenCikis": 0
+    }
+  ],
+  "korunan": ["testler/**", "include/donanim.hpp", "include/izleme.hpp"],
+  "kalite": { "cppcheck": true, "uyarilar": true }
+}

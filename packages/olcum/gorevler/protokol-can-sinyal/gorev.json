@@ -1,0 +1,27 @@
+{
+  "id": "protokol-can-sinyal",
+  "baslik": "DBC tarzı CAN sinyali: Intel/Motorola bit sırası, işaret, ölçek, 64 bit",
+  "alan": "protokol",
+  "zorluk": 3,
+  "tur": "yaz",
+  "dil": "cpp",
+  "araclar": ["clang++"],
+  "sureSn": 3600,
+  "efor": "yuksek",
+  "adimlar": [
+    {
+      "ad": "derle",
+      "komut": "{clang++} -std=c++20 -Wall -Wextra -O1 -D_CRT_SECURE_NO_WARNINGS -fsanitize=undefined -fsanitize-trap=undefined -fno-sanitize=object-size -Iinclude -Itestler src/can_sinyal.cpp testler/gizli_test.cpp -o gizli_test{exe}",
+      "zamanAsimiSn": 120,
+      "beklenenCikis": 0
+    },
+    {
+      "ad": "test",
+      "komut": "./gizli_test{exe}",
+      "zamanAsimiSn": 30,
+      "beklenenCikis": 0
+    }
+  ],
+  "korunan": ["testler/**", "include/can_sinyal.hpp"],
+  "kalite": { "cppcheck": true, "uyarilar": true }
+}

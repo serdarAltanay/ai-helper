@@ -1,0 +1,27 @@
+{
+  "id": "algoritma-aralik-birlestir",
+  "baslik": "Adres aralıklarını yerinde birleştir ve ikili aramayla sorgula (32 bit sınırı, O(n log n))",
+  "alan": "algoritma",
+  "zorluk": 1,
+  "tur": "yaz",
+  "dil": "c",
+  "araclar": ["clang"],
+  "sureSn": 1200,
+  "efor": "normal",
+  "adimlar": [
+    {
+      "ad": "derle",
+      "komut": "{clang} -std=c11 -Wall -Wextra -O1 -D_CRT_SECURE_NO_WARNINGS -fsanitize=undefined -fsanitize-trap=undefined -Iinclude -Itestler src/aralik.c testler/gizli_test.c -o gizli_test{exe}",
+      "zamanAsimiSn": 120,
+      "beklenenCikis": 0
+    },
+    {
+      "ad": "test",
+      "komut": "./gizli_test{exe}",
+      "zamanAsimiSn": 120,
+      "beklenenCikis": 0
+    }
+  ],
+  "korunan": ["testler/**", "include/aralik.h"],
+  "kalite": { "cppcheck": true, "uyarilar": true }
+}

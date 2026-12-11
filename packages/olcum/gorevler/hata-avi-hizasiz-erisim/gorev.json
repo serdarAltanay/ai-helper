@@ -1,0 +1,27 @@
+{
+  "id": "hata-avi-hizasiz-erisim",
+  "baslik": "Telemetri ayrıştırıcısında hizasız erişim, tip takma adı ve sınır hatalarını bul ve düzelt",
+  "alan": "hata-avi",
+  "zorluk": 2,
+  "tur": "duzelt",
+  "dil": "c",
+  "araclar": ["clang"],
+  "sureSn": 1500,
+  "efor": "normal",
+  "adimlar": [
+    {
+      "ad": "derle",
+      "komut": "{clang} -std=c11 -Wall -Wextra -O1 -D_CRT_SECURE_NO_WARNINGS -fsanitize=undefined -fsanitize-trap=undefined -Iinclude -Itestler src/paket.c testler/gizli_test.c -o gizli_test{exe}",
+      "zamanAsimiSn": 120,
+      "beklenenCikis": 0
+    },
+    {
+      "ad": "test",
+      "komut": "./gizli_test{exe}",
+      "zamanAsimiSn": 60,
+      "beklenenCikis": 0
+    }
+  ],
+  "korunan": ["testler/**", "include/paket.h"],
+  "kalite": { "cppcheck": true, "uyarilar": true }
+}

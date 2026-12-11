@@ -1,0 +1,45 @@
+{
+  "id": "tasima-c-kabuk-sinif",
+  "baslik": "Global durumlu C komut kabuğunu çok örnekli C++20 sınıfına taşı, C arayüzünü sarmalayıcıyla koru",
+  "alan": "tasima",
+  "zorluk": 2,
+  "tur": "yeniden-duzenle",
+  "dil": "cpp",
+  "araclar": ["clang", "clang++"],
+  "sureSn": 2400,
+  "efor": "normal",
+  "adimlar": [
+    {
+      "ad": "derle-cpp",
+      "komut": "{clang++} -std=c++20 -Wall -Wextra -O1 -fsanitize=undefined -fsanitize-trap=undefined -fno-sanitize=object-size -Iinclude -Itestler src/kabuk.cpp testler/gizli_test.cpp -o gizli_test{exe}",
+      "zamanAsimiSn": 180,
+      "beklenenCikis": 0
+    },
+    {
+      "ad": "test-cpp",
+      "komut": "./gizli_test{exe}",
+      "zamanAsimiSn": 120,
+      "beklenenCikis": 0
+    },
+    {
+      "ad": "derle-c-testi",
+      "komut": "{clang} -std=c11 -Wall -Wextra -D_CRT_SECURE_NO_WARNINGS -Iinclude -Itestler -c testler/c_uyum_test.c -o c_uyum_test.o",
+      "zamanAsimiSn": 60,
+      "beklenenCikis": 0
+    },
+    {
+      "ad": "baglama-c",
+      "komut": "{clang++} -std=c++20 -Wall -Wextra -Iinclude src/kabuk.cpp src/kabuk_c.cpp c_uyum_test.o -o c_uyum{exe}",
+      "zamanAsimiSn": 180,
+      "beklenenCikis": 0
+    },
+    {
+      "ad": "test-c",
+      "komut": "./c_uyum{exe}",
+      "zamanAsimiSn": 60,
+      "beklenenCikis": 0
+    }
+  ],
+  "korunan": ["testler/**", "include/kabuk.h"],
+  "kalite": { "cppcheck": true, "uyarilar": true }
+}

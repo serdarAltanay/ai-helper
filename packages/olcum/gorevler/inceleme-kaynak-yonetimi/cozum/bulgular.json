@@ -1,0 +1,44 @@
+[
+  {
+    "dosya": "include/tampon.hpp",
+    "satir": 13,
+    "tur": "bellek",
+    "aciklama": "Ham gösterici sahibi sınıfta kopya kurucusu varsayılana bırakılmış: sığ kopya iki nesnenin aynı diziyi göstermesine, yok edilirken çift delete[]'e yol açar. Kopya silinmeli ya da derin kopya yazılmalı."
+  },
+  {
+    "dosya": "src/kanal.cpp",
+    "satir": 8,
+    "tur": "kaynak",
+    "aciklama": "Kurucuda iki ham new: ikinci ayırma bad_alloc atarsa kurucu tamamlanmadığı için yıkıcı çalışmaz ve ornekler_ sızar. unique_ptr<T[]> / vector kullanılmalı."
+  },
+  {
+    "dosya": "src/kanal.cpp",
+    "satir": 64,
+    "tur": "bellek",
+    "aciklama": "new[] ile ayrılan dizi unique_ptr<int16_t>'ye verilmiş; delete (delete[] değil) çağrılır, tanımsız davranış. unique_ptr<int16_t[]> ya da vector olmalı."
+  },
+  {
+    "dosya": "include/cihaz.hpp",
+    "satir": 22,
+    "tur": "kaynak",
+    "aciklama": "Oturum cihazı shared_ptr ile tutuyor, cihaz da oturumları shared_ptr ile tutuyor: döngü yüzünden açık oturumu olan cihaz hiç yok edilmez (sızıntı) ve cihaz() sözleşmedeki gibi boş dönemez. weak_ptr + lock() kullanılmalı."
+  },
+  {
+    "dosya": "src/cihaz.cpp",
+    "satir": 22,
+    "tur": "bellek",
+    "aciklama": "vector<Kanal> elemanının adresi saklanıyor; sonraki kanal_ac emplace_back'i yeniden ayırma yaptığında varsayilan_ sarkan gösterici olur, varsayilan_kanal() serbest bırakılmış belleği döner."
+  },
+  {
+    "dosya": "src/kayit.cpp",
+    "satir": 13,
+    "tur": "eszamanlilik",
+    "aciklama": "Yıkıcı yazıcı iş parçacığını join etmiyor: birleştirilebilir std::thread üyesi yok edilince std::terminate çağrılır; ayrıca kalan satırların yazılması beklenmiyor."
+  },
+  {
+    "dosya": "src/kayit.cpp",
+    "satir": 18,
+    "tur": "eszamanlilik",
+    "aciklama": "ekle() kuyruğa kilitsiz yazıyor; diğer üreticiler ve yazıcı iş parçacığı (pop_front) ile veri yarışı, deque bozulur. push_back kilit_ altında yapılmalı."
+  }
+]

@@ -1,0 +1,27 @@
+{
+  "id": "modern-cpp-yazmac-alanlari",
+  "baslik": "Tip güvenli yazmaç alanları: derleme zamanı maskeler, kısıtlarla reddedilen hatalı erişimler",
+  "alan": "modern-cpp",
+  "zorluk": 3,
+  "tur": "yaz",
+  "dil": "cpp",
+  "araclar": ["clang++"],
+  "sureSn": 2700,
+  "efor": "yuksek",
+  "adimlar": [
+    {
+      "ad": "derle",
+      "komut": "{clang++} -std=c++20 -Wall -Wextra -O1 -D_CRT_SECURE_NO_WARNINGS -Iinclude -Itestler testler/gizli_test.cpp -o gizli_test{exe}",
+      "zamanAsimiSn": 120,
+      "beklenenCikis": 0
+    },
+    {
+      "ad": "test",
+      "komut": "./gizli_test{exe}",
+      "zamanAsimiSn": 30,
+      "beklenenCikis": 0
+    }
+  ],
+  "korunan": ["testler/**"],
+  "kalite": { "cppcheck": true, "uyarilar": true }
+}

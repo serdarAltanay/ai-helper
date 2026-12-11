@@ -1,0 +1,27 @@
+{
+  "id": "protokol-modbus-rtu",
+  "baslik": "Modbus RTU köle: CRC16, 0x03/0x06/0x10, istisna yanıtları, yayın",
+  "alan": "protokol",
+  "zorluk": 2,
+  "tur": "yaz",
+  "dil": "c",
+  "araclar": ["clang"],
+  "sureSn": 2400,
+  "efor": "normal",
+  "adimlar": [
+    {
+      "ad": "derle",
+      "komut": "{clang} -std=c11 -Wall -Wextra -O1 -D_CRT_SECURE_NO_WARNINGS -fsanitize=undefined -fsanitize-trap=undefined -Iinclude -Itestler src/modbus.c testler/gizli_test.c -o gizli_test{exe}",
+      "zamanAsimiSn": 120,
+      "beklenenCikis": 0
+    },
+    {
+      "ad": "test",
+      "komut": "./gizli_test{exe}",
+      "zamanAsimiSn": 30,
+      "beklenenCikis": 0
+    }
+  ],
+  "korunan": ["testler/**", "include/modbus.h"],
+  "kalite": { "cppcheck": true, "uyarilar": true }
+}

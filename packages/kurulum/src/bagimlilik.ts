@@ -21,7 +21,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { cudaAtLeast, detectHardware, type Donanim } from './donanim.ts';
 import { installTools, repair } from './install.ts';
-import { bundledKatalog, motorPlani, readKatalog, readYerelAyar } from './katalog.ts';
+import { bundledKatalog, dosyaDiskte, motorPlani, readKatalog, readYerelAyar } from './katalog.ts';
 import { copyVerified, hasClient, hasServer, type Install, type Role } from './layout.ts';
 import { isValidVersion, PackageError, PLATFORM, readSignedManifest, totalSize, verifyFiles, type KurulumOgesi, type Manifest } from './manifest.ts';
 import { installEngine, installModels, parseLlamaBuild, readSavedPlan, signPackage, type FoundPackage } from './paketler.ts';
@@ -266,33 +266,24 @@ function modellerDenetle(o: Ortam): BagimlilikDurumu {
   } catch {
     katalog = bundledKatalog();
   }
-  let dosyalar;
+  // Bütün modellerin olması gerekmez: dosyası olmayan rol atlanır, sistem eldekilerle çalışır. Hiç sohbet modeli
+  // yoksa sohbet ve ajan çalışmaz (zorunlu eksik); bazıları yoksa bilgi olarak yazılır (zorunlu değil).
+  const bozuk: string[] = [];
+  let p;
   try {
     const yerel = readYerelAyar(o.inst);
-    dosyalar = motorPlani(katalog, plan.katman, { modelDir: plan.modelDir, ...(yerel ? { yerel } : {}) }).dosyalar;
+    p = motorPlani(katalog, plan.katman, { modelDir: plan.modelDir, ...(yerel ? { yerel } : {}), dosyaVar: dosyaDiskte(bozuk) });
   } catch (err) {
     return { ...base, durum: 'bozuk', surum: plan.katman, ayrinti: (err as Error).message, kaynak };
   }
-  const yok: string[] = [];
-  const bozuk: string[] = [];
-  for (const d of dosyalar) {
-    let size = -1;
-    try {
-      size = statSync(d.yol).size;
-    } catch {
-      yok.push(`${d.modelId}\\${d.ad}`);
-      continue;
-    }
-    const yaklasik = katalog.modeller.find((m) => m.id === d.modelId)?.boyutYaklasik;
-    if (size === 0 || (!yaklasik && size !== d.boyut)) bozuk.push(`${d.modelId}\\${d.ad}`);
-  }
   const surum = `${plan.katman} (katalog ${plan.katalog})`;
-  if (yok.length || bozuk.length) {
-    const liste = [...yok.map((x) => `yok: ${x}`), ...bozuk.map((x) => `boyut tutmuyor: ${x}`)];
-    return { ...base, durum: yok.length ? 'eksik' : 'bozuk', surum, ayrinti: liste.slice(0, 3).join('; ') + (liste.length > 3 ? ` (+${liste.length - 3})` : ''), kaynak };
-  }
-  const toplam = dosyalar.reduce((s, d) => s + d.boyut, 0);
-  return { ...base, durum: 'tamam', surum, ayrinti: `${dosyalar.length} dosya, ${(toplam / 1e9).toFixed(1)} GB · ${plan.modelDir}`, kaynak };
+  const liste = [...p.eksik.map((e) => `yok: ${e.rol} (${e.modelAdi})`), ...bozuk.map((x) => `boyut tutmuyor: ${path.basename(x.split(' (')[0]!)}`)];
+  const kisa = (l: string[]) => l.slice(0, 3).join('; ') + (l.length > 3 ? ` (+${l.length - 3})` : '');
+  if (!p.roller.ana) return { ...base, durum: bozuk.length ? 'bozuk' : 'eksik', surum, ayrinti: `hiç sohbet modeli yok${liste.length ? `: ${kisa(liste)}` : ''}`, kaynak };
+  const toplam = p.dosyalar.reduce((s, d) => s + d.boyut, 0);
+  const ozet = `${p.dosyalar.length} dosya, ${(toplam / 1e9).toFixed(1)} GB · ${plan.modelDir}`;
+  if (liste.length) return { ...base, zorunlu: false, durum: 'eksik', surum, ayrinti: `${ozet} · ${kisa(liste)} (sistem eldekilerle çalışır)`, kaynak };
+  return { ...base, durum: 'tamam', surum, ayrinti: ozet, kaynak };
 }
 
 /** Ajanın asıl kullandığı araçlar (yoksa derleme/test/analiz yapamaz) ve isteğe bağlılar. */

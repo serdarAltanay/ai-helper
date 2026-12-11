@@ -1,10 +1,10 @@
 // Sunucu tarafının kurulumu (sunucu ve tek bilgisayar rolleri): motor paketi, model paketi, motor planı,
 // hizmet (zamanlanmış görev), ekransız çalışma ayarları ve Gateway'in yönetim API'siyle ayarlanması.
 // İlk kurulum, sonradan model seti değiştirme (modeller-kur) ve motor güncelleme (motor-kur) bunu kullanır.
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { detectHardware, hardwareLines } from './donanim.ts';
-import { findTier, motorPlani, readKatalog, readYerelAyar, ROLLER, yerelAyarYolu } from './katalog.ts';
+import { dosyaDiskte, findTier, motorPlani, readKatalog, readYerelAyar, ROLLER, yerelAyarYolu } from './katalog.ts';
 import type { Install } from './layout.ts';
 import { PackageError } from './manifest.ts';
 import { installEngine, installModels, readSavedPlan, writeEnginePlan, type SavedPlan } from './paketler.ts';
@@ -61,8 +61,8 @@ function readInstalledModels(inst: Install): InstalledModels | null {
 }
 
 /**
- * Kurulu katalog + motor ile motor planını üretir ve yazar. Dosyası eksik model varsa hata verir (yarım planla
- * motor başlatılıp saatlerce "model yok" hatası alınmasın).
+ * Kurulu katalog + motor ile motor planını üretir ve yazar. Dosyası olmayan (ya da boyutu tutmayan) model plana
+ * girmez: o rol atlanır, efor zincirleri eldeki modellere düşer, sistem çalışmaya devam eder. Atlananlar yazılır.
  */
 export function regeneratePlan(inst: Install, tier: string | null | undefined, log: Log): SavedPlan | null {
   const installed = readInstalledModels(inst);
@@ -71,23 +71,36 @@ export function regeneratePlan(inst: Install, tier: string | null | undefined, l
   const katalog = readKatalog(katFile);
   const katman = findTier(katalog, tier ?? installed.katman).ad;
   const yerel = readYerelAyar(inst);
-  const plan = motorPlani(katalog, katman, { modelDir: installed.modelDir, ...(yerel ? { yerel } : {}) });
-  if (yerel) log(`Yerel motor ayarı uygulandı: ${yerelAyarYolu(inst)}`);
-  const missing = plan.dosyalar.filter((d) => !existsSync(d.yol) || (!katalog.modeller.find((m) => m.id === d.modelId)?.boyutYaklasik && statSync(d.yol).size !== d.boyut));
-  if (missing.length) {
-    throw new PackageError(`${katman} katmanı için model dosyaları eksik:\n${missing.map((d) => `  ${d.yol}`).join('\n')}\nÖnce bu katmanın model paketini kurun: ajan-kurulum modeller-kur <paket>`);
+  const bozuk: string[] = [];
+  const plan = motorPlani(katalog, katman, { modelDir: installed.modelDir, ...(yerel ? { yerel } : {}), dosyaVar: dosyaDiskte(bozuk) });
+  if (tier && katman !== installed.katman && !plan.roller.ana) {
+    // Elle seçilen katmanın hiçbir sohbet modeli yoksa çalışan sistem boş plana geçmesin (yanlış --katman)
+    throw new PackageError(`${katman} katmanının hiçbir sohbet modeli bu bilgisayarda yok; plan değiştirilmedi. Önce modellerini kurun: ajan-kurulum modeller-kur <paket>`);
   }
+  if (yerel) log(`Yerel motor ayarı uygulandı: ${yerelAyarYolu(inst)}`);
   const r = writeEnginePlan(inst, katalog, plan, installed.modelDir);
   log(`Motor planı: ${katman} — ${plan.katman.baslik}${r.degisti ? '' : ' (değişmedi)'}`);
+  for (const l of planSatirlari(plan)) log(`  ${l}`);
+  for (const b of bozuk) log(`  UYARI: boyutu tutmayan dosya yok sayıldı (yarım kopya?): ${b}`);
+  for (const n of plan.katman.notlar ?? []) log(`  not: ${n}`);
+  return readSavedPlan(inst);
+}
+
+/** Planın rol satırları + bulunmayan modeller + eksiklerin etkisi (kurulum ve durum çıktısı için). */
+export function planSatirlari(plan: Pick<SavedPlan, 'roller' | 'eksik' | 'notlar'>): string[] {
+  const out: string[] = [];
   const ayniNot: Partial<Record<string, string>> = { hizli: 'düşünme kapalı', yuksek: 'uzun düşünme', derin: 'düşünme sınırsız, en geniş bağlam' };
   for (const rol of ROLLER) {
     const x = plan.roller[rol];
     if (!x) continue;
-    const same = rol !== 'ana' && x.sunucuAdi === plan.roller.ana.sunucuAdi;
-    log(`  ${rol.padEnd(9)} ${same ? `= ana (${ayniNot[rol] ?? 'aynı model'})` : `${x.modelAdi}, bağlam ${x.baglam.toLocaleString('tr-TR')}${x.paralel > 1 ? ` × ${x.paralel} eşzamanlı` : ''}`}`);
+    const same = rol !== 'ana' && x.sunucuAdi === plan.roller.ana?.sunucuAdi;
+    out.push(`${rol.padEnd(9)} ${same ? `= ana (${ayniNot[rol] ?? 'aynı model'})` : `${x.modelAdi}, bağlam ${x.baglam.toLocaleString('tr-TR')}${x.paralel > 1 ? ` × ${x.paralel} eşzamanlı` : ''}`}`);
   }
-  for (const n of plan.katman.notlar ?? []) log(`  not: ${n}`);
-  return readSavedPlan(inst);
+  for (const e of plan.eksik ?? []) {
+    out.push(`${e.rol.padEnd(9)} YOK: ${e.modelAdi} (${e.dosyalar[0]}${e.dosyalar.length > 1 ? ` +${e.dosyalar.length - 1} dosya` : ''})`);
+  }
+  for (const n of plan.notlar ?? []) out.push(`not: ${n}`);
+  return out;
 }
 
 /** Router'daki modelin durumu (yüklendi mi). */
@@ -104,11 +117,16 @@ async function routerModelStatus(port: number, model: string): Promise<string | 
 }
 
 export async function waitForMainModel(inst: Install, plan: SavedPlan, log: Log, timeoutMs = 30 * 60_000): Promise<boolean> {
-  const port = Number(new URL(plan.roller.ana.baseUrl).port);
+  const ana = plan.roller.ana;
+  if (!ana) {
+    log('Sohbet modeli yok: beklenecek model yüklemesi yok (Gateway, web ve belgeler çalışır; sohbet ve ajan model eklenince açılır).');
+    return false;
+  }
+  const port = Number(new URL(ana.baseUrl).port);
   const end = Date.now() + timeoutMs;
   const t0 = Date.now();
   let lastLog = 0;
-  log(`Ana model yükleniyor (${plan.roller.ana.modelAdi}); büyük modelde birkaç dakika sürebilir…`);
+  log(`Ana model yükleniyor (${ana.modelAdi}); büyük modelde birkaç dakika sürebilir…`);
   while (Date.now() < end) {
     const s = await routerModelStatus(port, 'ana');
     if (s === 'loaded') {

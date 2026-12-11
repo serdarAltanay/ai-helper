@@ -272,7 +272,8 @@ export interface ModelPackResult {
 /**
  * Model paketi üretir: katalogdaki katmanın dosyalarını kaynak klasör(ler)de arar (<kaynak>\<dosya> ya da
  * <kaynak>\<model kimliği>\<dosya>), paket klasörüne aynı diskteyse sabit bağlantıyla (yer kaplamaz), değilse
- * kopyalayarak koyar, özetleri hesaplar ve katalogda özeti bilinen dosyaları doğrular.
+ * kopyalayarak koyar, özetleri hesaplar ve katalogda özeti bilinen dosyaları doğrular. Kaynakta bulunmayan modeller
+ * pakete girmez (uyarı verilir); sistem eldeki modellerle çalışır. Hiç model bulunmazsa hata.
  */
 export async function buildModelPackage(o: {
   sources: string[];
@@ -285,23 +286,32 @@ export async function buildModelPackage(o: {
 }): Promise<ModelPackResult> {
   const k = o.katalogFile ? readKatalog(o.katalogFile) : bundledKatalog();
   if (!isValidVersion(k.surum)) throw new PackageError(`Katalog sürümü geçersiz: ${k.surum}`);
-  const plan = motorPlani(k, o.katman, { modelDir: '' });
+  const kaynakta = (d: { modelId: string; ad: string }) => o.sources.flatMap((s) => [path.join(s, d.modelId, d.ad), path.join(s, d.ad)]).find((p) => existsSync(p));
+  const plan = motorPlani(k, o.katman, {
+    modelDir: '',
+    dosyaVar: (d, m) => {
+      const src = kaynakta(d);
+      if (src && !m.boyutYaklasik && statSync(src).size !== d.boyut) {
+        throw new PackageError(`${src}: boyut ${statSync(src).size}, katalogda ${d.boyut}. Yanlış ya da yarım inmiş dosya.`);
+      }
+      return !!src;
+    },
+  });
   const katman = plan.katman.ad;
-  const missing: string[] = [];
   const found: { rel: string; src: string; want: (typeof plan.dosyalar)[number] }[] = [];
   for (const d of plan.dosyalar) {
-    const src = o.sources.flatMap((s) => [path.join(s, d.modelId, d.ad), path.join(s, d.ad)]).find((p) => existsSync(p));
-    const model = k.modeller.find((m) => m.id === d.modelId)!;
-    if (!src) {
-      missing.push(`  ${d.modelId}\\${d.ad}  (${model.boyutYaklasik ? '~' : ''}${gb(d.boyut)}, ${model.kaynak})`);
-      continue;
-    }
-    if (!model.boyutYaklasik && statSync(src).size !== d.boyut) {
-      throw new PackageError(`${src}: boyut ${statSync(src).size}, katalogda ${d.boyut}. Yanlış ya da yarım inmiş dosya.`);
-    }
-    found.push({ rel: `modeller/${d.modelId}/${d.ad}`, src, want: d });
+    const src = kaynakta(d);
+    // görsel girdi kapalıysa mmproj plana girmez; açıksa dosyası vardır (dosyaVar denetledi)
+    if (src) found.push({ rel: `modeller/${d.modelId}/${d.ad}`, src, want: d });
   }
-  if (missing.length) throw new PackageError(`${katman} katmanı için eksik model dosyaları:\n${missing.join('\n')}\nKaynak klasörler: ${o.sources.join(', ')}`);
+  if (!found.length) {
+    const liste = plan.eksik.flatMap((e) => e.dosyalar.map((f) => `  ${f}  (${e.kaynak})`));
+    throw new PackageError(`${katman} katmanı için hiç model dosyası bulunamadı:\n${liste.join('\n')}\nKaynak klasörler: ${o.sources.join(', ')}`);
+  }
+  for (const e of plan.eksik) {
+    o.log(`UYARI: ${e.rol} modeli kaynakta yok, pakete girmeyecek: ${e.modelAdi} (${e.dosyalar.join(', ')})`);
+  }
+  for (const n of plan.notlar) o.log(`  not: ${n}`);
 
   const dir = path.join(o.outDir, `ajan-modeller-${katman}-${k.surum}`);
   freshDir(dir, o.overwrite);
@@ -324,6 +334,7 @@ export async function buildModelPackage(o: {
     path.join(dir, 'BENIOKU.txt'),
     `Ajan model paketi: ${katman} — ${plan.katman.baslik} (katalog ${k.surum})\r\n\r\n` +
       found.map((f) => `  ${f.want.modelId}\\${f.want.ad}  ${gb(f.want.boyut)}`).join('\r\n') +
+      (plan.eksik.length ? `\r\n\r\nBu pakette olmayan modeller (sistem onlarsız çalışır):\r\n${plan.eksik.map((e) => `  ${e.rol}: ${e.modelAdi}`).join('\r\n')}` : '') +
       `\r\n\r\nİlk kurulumda KUR.cmd bu paketi kendisi bulur. Sonradan model seti değiştirmek için (yönetici olarak):\r\n` +
       `  ajan-kurulum modeller-kur "<bu klasör>"\r\n`,
   );
@@ -380,6 +391,9 @@ export interface SavedPlan {
   modelDir: string;
   roller: MotorPlani['roller'];
   zincirler: Record<string, RolAdi[]>;
+  /** Dosyası bulunmadığı için plana girmeyen roller (eski planlarda yok). */
+  eksik?: MotorPlani['eksik'];
+  notlar?: string[];
   olusturma: string;
 }
 
@@ -400,6 +414,8 @@ export function writeEnginePlan(inst: Install, katalog: Katalog, plan: MotorPlan
     modelDir,
     roller: plan.roller,
     zincirler: profileChains(plan),
+    eksik: plan.eksik,
+    notlar: plan.notlar,
     olusturma: new Date().toISOString(),
   };
   writeAtomic(path.join(dir, 'plan.json'), JSON.stringify(saved, null, 2) + '\n');

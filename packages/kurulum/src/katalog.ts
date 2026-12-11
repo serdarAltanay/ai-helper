@@ -7,7 +7,7 @@
 // Model dosyaları <model klasörü>\<model kimliği>\<dosya> düzeninde durur (aynı adlı mmproj-F16.gguf'lar çakışmasın).
 // GPU yerleşimini llama-server'ın --fit seçeneği yapar (varsayılan açık): bağlam uzunluğu sabit verilir, katman ve
 // MoE uzmanları belleğe sığmayınca kendiliğinden RAM'e taşınır. Böylece aynı katalog farklı PC'lerde çalışır.
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { PackageError } from './manifest.ts';
@@ -305,17 +305,37 @@ export interface PlanDosyasi {
   sha256: string | null;
 }
 
+/** Dosyası bulunmadığı için plana girmeyen rol. */
+export interface EksikModel {
+  rol: RolAdi;
+  modelId: string;
+  modelAdi: string;
+  /** Bulunmayan dosyalar (model kimliği\dosya). */
+  dosyalar: string[];
+  kaynak: string;
+}
+
 export interface MotorPlani {
   katman: Katman;
   /** modeller.ini içeriği */
   ini: string;
   /** motor.json içeriği (yer tutucular denetleyicide açılır) */
   motorDosyasi: { bicim: 1; motorlar: Partial<MotorTanimi>[] };
-  /** derin "ayni: ana" ise derin rolü ana ile aynı sunucuyu gösterir. */
-  roller: Partial<Record<RolAdi, PlanRolu>> & { ana: PlanRolu; derin: PlanRolu; embedding: PlanRolu; rerank: PlanRolu };
+  /**
+   * Plandaki roller. Dosyası olmayan model plana girmez (bkz. eksik): hiçbir rol garanti değildir. Sohbet modeli
+   * varsa ana her zaman vardır (kendi modeli yoksa eldeki en iyi sohbet modeli ana olur); derin ayrı değilse ana'yı gösterir.
+   */
+  roller: Partial<Record<RolAdi, PlanRolu>>;
+  /** Dosyası olmadığı için atlanan roller (PlanSecenekleri.dosyaVar verilmediyse hep boş). */
+  eksik: EksikModel[];
+  /** Eksik modeller yüzünden yapılan değişiklikler (ör. ana'nın yerine geçen model, kapanan görsel girdi). */
+  notlar: string[];
   dosyalar: PlanDosyasi[];
   toplamBoyut: number;
 }
+
+/** Ana modelin dosyası yoksa yerine geçecek rollerin sırası (en güçlü genel modelden başlayarak). */
+const ANA_YEDEK_SIRASI: SohbetRolu[] = ['yuksek', 'derin', 'hizli', 'yedek'];
 
 export interface PlanSecenekleri {
   /** Model dosyalarının kökü: <kök>\<model kimliği>\<dosya> */
@@ -329,9 +349,32 @@ export interface PlanSecenekleri {
   anaAcilistaYuklensin?: boolean;
   /** Bu bilgisayara özel ayarlar (yerel-ayar.json) */
   yerel?: YerelAyar;
+  /**
+   * Dosya bu bilgisayarda var mı (kurulum ve denetim verir). Verilmezse bütün dosyalar var sayılır (paket üretimi,
+   * testler). Verilirse dosyası olmayan model plana girmez; sistem eldeki modellerle çalışır.
+   */
+  dosyaVar?: (d: PlanDosyasi, m: KatalogModel) => boolean;
 }
 
 const fwd = (p: string) => p.replace(/\\/g, '/');
+
+/**
+ * PlanSecenekleri.dosyaVar için: dosya var ve boyutu katalogdakiyle aynı (boyutu yaklaşık modelde boş olmaması
+ * yeter). Boyutu tutmayan dosyalar (yarım kopya) bozuk listesine eklenir ve yok sayılır.
+ */
+export function dosyaDiskte(bozuk?: string[]): (d: PlanDosyasi, m: KatalogModel) => boolean {
+  return (d, m) => {
+    let size: number;
+    try {
+      size = statSync(d.yol).size;
+    } catch {
+      return false;
+    }
+    if (size > 0 && (m.boyutYaklasik || size === d.boyut)) return true;
+    bozuk?.push(`${d.yol} (${size} bayt, katalogda ${d.boyut})`);
+    return false;
+  };
+}
 
 export function modelFile(modelDir: string, m: KatalogModel, rol: KatalogDosya['rol'] = 'model'): string | null {
   const d = m.dosyalar.find((x) => x.rol === rol);
@@ -406,11 +449,37 @@ export function motorPlani(k: Katalog, katmanAdi: string, o: PlanSecenekleri): M
   ]);
   for (const [key, v] of Object.entries(o.yerel?.genel ?? {})) genel.set(key, iniDeger(v));
   const lines: string[] = ['version = 1', '', '[*]', ...[...genel].map(([key, v]) => `${key} = ${v}`)];
-  const chatRoles: { rol: SohbetRolu; ra: RolAyari }[] = [];
+  // --- dosyası olmayan modeller plana girmez
+  const eksik: EksikModel[] = [];
+  const notlar: string[] = [];
+  const dosyaOf = (m: KatalogModel, d: KatalogDosya): PlanDosyasi => ({ modelId: m.id, ad: d.ad, yol: path.join(o.modelDir, m.id, d.ad), boyut: d.boyut, sha256: d.sha256 });
+  /** Modelin çalışması için gereken (model + parça) dosyalardan bulunmayanlar. */
+  const yoklar = (m: KatalogModel, roller: KatalogDosya['rol'][] = ['model', 'parca']) =>
+    o.dosyaVar ? m.dosyalar.filter((d) => roller.includes(d.rol) && !o.dosyaVar!(dosyaOf(m, d), m)).map((d) => `${m.id}\\${d.ad}`) : [];
+  const varMi = (rol: RolAdi, id: string): boolean => {
+    const m = findModel(k, id);
+    const y = yoklar(m);
+    if (y.length) eksik.push({ rol, modelId: m.id, modelAdi: m.ad, dosyalar: y, kaynak: m.kaynak });
+    return !y.length;
+  };
+
+  let chatRoles: { rol: SohbetRolu; ra: RolAyari }[] = [];
   for (const rol of SOHBET_ROLLERI) {
-    const ra = t.roller[rol];
-    if (ra && !('ayni' in ra)) chatRoles.push({ rol, ra });
+    let ra = t.roller[rol];
+    if (!ra || 'ayni' in ra || !varMi(rol, ra.model)) continue;
+    if (ra.gorsel && yoklar(findModel(k, ra.model), ['mmproj']).length) {
+      notlar.push(`${rol}: görsel girdi kapalı (${ra.model} için mmproj dosyası yok)`);
+      ra = { ...ra, gorsel: false };
+    }
+    chatRoles.push({ rol, ra });
   }
+  if (chatRoles.length && !chatRoles.some((c) => c.rol === 'ana')) {
+    // Ana modelin dosyası yok: eldeki en güçlü sohbet modeli ana olur (efor zincirleri ana'ya düşer).
+    const yerine = ANA_YEDEK_SIRASI.map((r) => chatRoles.find((c) => c.rol === r)).find((c) => c)!;
+    chatRoles = [{ rol: 'ana', ra: yerine.ra }, ...chatRoles];
+    notlar.push(`ana: kendi modeli yok; yerine ${yerine.rol} rolünün modeli (${findModel(k, yerine.ra.model).ad}) kullanılıyor`);
+  }
+  if (!chatRoles.length) notlar.push('Hiç sohbet modeli yok: sohbet ve ajan çalışmaz (Gateway, web ve belgeler açılır). Model ekleyince modeller-kur çalıştırın.');
 
   const roller: Partial<Record<RolAdi, PlanRolu>> = {};
   /** Ön ayara yazılan bölümler: aynı model ikinci kez yüklenmesin (router'da model değişimi = diskten yeniden yükleme). */
@@ -459,7 +528,7 @@ export function motorPlani(k: Katalog, katmanAdi: string, o: PlanSecenekleri): M
       motor: 'router',
     };
   }
-  if (!roller.derin) roller.derin = { ...roller.ana!, rol: 'derin' };
+  if (!roller.derin && roller.ana) roller.derin = { ...roller.ana, rol: 'derin' };
 
   const routerArgs = [
     '--models-preset', o.iniYolu ?? '{sunucu}\\motor\\modeller.ini',
@@ -470,8 +539,12 @@ export function motorPlani(k: Katalog, katmanAdi: string, o: PlanSecenekleri): M
   ];
 
   // --- embedding / rerank: ayrı küçük süreçler (RAG araması GPU'daki sohbet modelini boşaltmasın)
-  const aux = (rol: 'embedding' | 'rerank', port: number): Partial<MotorTanimi> => {
+  const aux = (rol: 'embedding' | 'rerank', port: number): Partial<MotorTanimi> | null => {
     const ra = t.roller[rol];
+    if (!varMi(rol, ra.model)) {
+      notlar.push(`${rol} modeli yok: ${rol === 'embedding' ? 'belge araması (RAG) çalışmaz' : 'belge sonuçları yeniden sıralanmaz'}`);
+      return null;
+    }
     const m = take(ra.model);
     if (ra.baglam > m.yerelBaglam) throw new PackageError(`${rol}: bağlam ${ra.baglam}, ${m.ad} en çok ${m.yerelBaglam} destekler.`);
     const cpu = ra.yerlesim === 'cpu';
@@ -509,9 +582,8 @@ export function motorPlani(k: Katalog, katmanAdi: string, o: PlanSecenekleri): M
   };
 
   const motorlar: Partial<MotorTanimi>[] = [
-    { ad: 'router', exe: '{motor}\\llama-server.exe', args: routerArgs, port: ports.router, router: true, baslatmaSuresiSn: 120 },
-    aux('embedding', ports.embedding),
-    aux('rerank', ports.rerank),
+    ...(bolumler.length ? [{ ad: 'router', exe: '{motor}\\llama-server.exe', args: routerArgs, port: ports.router, router: true, baslatmaSuresiSn: 120 }] : []),
+    ...[aux('embedding', ports.embedding), aux('rerank', ports.rerank)].filter((x): x is Partial<MotorTanimi> => x !== null),
   ];
 
   const dosyalar: PlanDosyasi[] = [];
@@ -526,7 +598,9 @@ export function motorPlani(k: Katalog, katmanAdi: string, o: PlanSecenekleri): M
     katman: t,
     ini: lines.join('\n') + '\n',
     motorDosyasi: { bicim: 1, motorlar },
-    roller: roller as MotorPlani['roller'],
+    roller,
+    eksik,
+    notlar,
     dosyalar,
     toplamBoyut: dosyalar.reduce((s, d) => s + d.boyut, 0),
   };
@@ -537,18 +611,21 @@ export function motorPlani(k: Katalog, katmanAdi: string, o: PlanSecenekleri): M
  * (hızlıda düşünme kapalı: Gateway profil ayarı). Kendi modeli yanıt vermezse ana'ya düşer. Yedek farklı aileden,
  * sohbet/ajan/yüksek zincirinin sonunda. Aynı sunucu bir zincirde bir kez geçer (kurulum tekilleştirir).
  */
-export function profileChains(p: MotorPlani): Record<string, RolAdi[]> {
-  const fallback: RolAdi[] = p.roller.yedek ? ['yedek'] : [];
-  const kendi = (rol: 'hizli' | 'yuksek' | 'derin'): RolAdi[] => (p.roller[rol] && p.roller[rol]!.sunucuAdi !== p.roller.ana.sunucuAdi ? [rol] : []);
-  const deep: RolAdi[] = kendi('derin').length ? ['derin', 'ana'] : ['ana', ...fallback];
+export function profileChains(p: Pick<MotorPlani, 'roller'>): Record<string, RolAdi[]> {
+  const r = p.roller;
+  const ana: RolAdi[] = r.ana ? ['ana'] : [];
+  // Yedek ana'nın yerine geçtiyse (aynı sunucu) zincirde ikinci kez yer almaz
+  const fallback: RolAdi[] = r.yedek && r.yedek.sunucuAdi !== r.ana?.sunucuAdi ? ['yedek'] : [];
+  const kendi = (rol: 'hizli' | 'yuksek' | 'derin'): RolAdi[] => (r[rol] && r[rol]!.sunucuAdi !== r.ana?.sunucuAdi ? [rol] : []);
+  const deep: RolAdi[] = kendi('derin').length ? ['derin', ...ana] : [...ana, ...fallback];
   return {
-    hizli: [...kendi('hizli'), 'ana'],
-    sohbet: ['ana', ...fallback],
-    ajan: ['ana', ...fallback],
-    yuksek: [...kendi('yuksek'), 'ana', ...fallback],
+    hizli: [...kendi('hizli'), ...ana],
+    sohbet: [...ana, ...fallback],
+    ajan: [...ana, ...fallback],
+    yuksek: [...kendi('yuksek'), ...ana, ...fallback],
     derin: deep,
-    embedding: ['embedding'],
-    rerank: ['rerank'],
+    embedding: r.embedding ? ['embedding'] : [],
+    rerank: r.rerank ? ['rerank'] : [],
   };
 }
 

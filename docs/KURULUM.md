@@ -154,7 +154,9 @@ npm run paket -- model-paketi --katman K1.5 D:\hazirlik\gguf
 
 - Katalogdaki (`packages/kurulum/src/katalog.json`) katmanın istediği dosyalar verilen klasörlerde
   `<klasör>\<model kimliği>\<dosya>` ya da `<klasör>\<dosya>` olarak aranır. Aynı adlı dosyaları (ör. iki modelin
-  `mmproj-F16.gguf`'u) model kimliği adlı alt klasörlere koyun. Eksik dosyalar kaynak adresleriyle listelenir.
+  `mmproj-F16.gguf`'u) model kimliği adlı alt klasörlere koyun.
+- Kaynakta bulunmayan model pakete girmez; uyarıda kaynak adresiyle yazılır ve paketin `BENIOKU.txt`'sine eklenir.
+  Hiç dosya bulunmazsa paket üretilmez. Bütün modellerin olması gerekmez (§3.1 "Eksik modeller").
 - Boyutları denetlenir. Katalogda SHA-256 varsa o da denetlenir; yoksa dosyadan hesaplanıp manifeste yazılır.
 - Paket kataloğun kendisini de taşır. Sunucu, kurulu model setini ve ayarlarını bu katalogdan okur.
 - Katmanlar ve modeller: [MODELLER.md §2](MODELLER.md#2-donanım-katmanına-göre).
@@ -334,6 +336,27 @@ C:\Ajan\ajan-kurulum motor-kur D:\TESLIM\ajan-motor-b13100-cuda12.4-win32-x64
 - Ana model yeniden yüklenirken birkaç dakika yanıt gelmeyebilir. Gateway istekleri kuyrukta bekletir.
 - Hız, bağlam ve bellek ayarı: [MODEL-AYARI.md](MODEL-AYARI.md). Kalıcı yerel ayar `sunucu\motor\yerel-ayar.json`
   dosyasındadır ve güncellemede korunur.
+
+**Eksik modeller.** Katmandaki her modelin bu bilgisayarda olması gerekmez. Motor planı yalnızca dosyası olan
+(ve boyutu tutan) modellerle üretilir; sistem eldekilerle çalışır:
+
+| Olmayan | Sonuç |
+|---|---|
+| hızlı, yüksek, derin modeli | O efor ana modele düşer (hızlıda düşünme kapalı, derinde sınırsız). |
+| ana model | Eldeki en güçlü sohbet modeli ana olur: yüksek → derin → hızlı → yedek sırasıyla. |
+| yedek | Zincirde yedek olmaz; ana yanıt vermezse istek hata döner. |
+| görsel kodlayıcı (`mmproj`) | Model çalışır, yalnızca resim girdisi kapanır. |
+| embedding | Belge araması anahtar kelimeyle sürer (anlamsal arama yok). |
+| rerank | Belge sonuçları yeniden sıralanmaz. |
+| hiç sohbet modeli | Gateway, web ve belgeler açılır; sohbet ve ajan model eklenince çalışır. |
+
+- Bölünmüş bir GGUF'un parçası eksikse o model hiç yok sayılır. Boyutu tutmayan dosya (yarım kopya) uyarıyla atlanır.
+- `ajan-kurulum durum` ve `bagimliliklar` olmayan modelleri `YOK` diye yazar. Bu durum kurulumu durdurmaz
+  (yalnızca hiç sohbet modeli yoksa zorunlu eksik sayılır).
+- Modeli sonradan eklemek için dosyalarını model klasörüne koyup `modeller-kur` çalıştırın. Plan yeniden üretilir;
+  Gateway'de modeli olmayan `yerel-*` sunucular kapatılır, model gelince yeniden açılır.
+- Elle `--katman` ile seçilen katmanın hiçbir sohbet modeli yoksa plan değiştirilmez (yanlış yazılmış katman
+  çalışan sistemi boşaltmasın).
 
 ### 3.2 Bağımlılıklar
 

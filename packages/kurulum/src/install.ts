@@ -37,9 +37,9 @@ import {
 } from './sunucu.ts';
 import { denetle, durumSatirlari, eksikleriKur, eksikZorunlular, type Ortam } from './bagimlilik.ts';
 import { detectHardware } from './donanim.ts';
-import { findPackages } from './paketler.ts';
+import { findPackages, readSavedPlan } from './paketler.ts';
 import { localNetworks } from './saglama.ts';
-import { setupServer } from './sunucu-kur.ts';
+import { planSatirlari, setupServer } from './sunucu-kur.ts';
 import { createShortcut, isAdmin, isWindows, removeShortcut, taskExists, userPath } from './win.ts';
 
 type Log = (s: string) => void;
@@ -533,6 +533,11 @@ export function statusText(inst: Install): string {
     if (alive && (st.motorlar.length || st.motorHatasi)) {
       lines.push('Motorlar:');
       for (const l of engineStatusLines(st)) lines.push(`  ${l}`);
+    }
+    const plan = readSavedPlan(inst);
+    if (plan) {
+      lines.push(`Modeller:    ${plan.katman} (katalog ${plan.katalog}) · ${plan.modelDir}`);
+      for (const l of planSatirlari(plan)) lines.push(`  ${l}`);
     }
     if (isWindows) lines.push(`Görev:       ${taskExists() ? 'kurulu' : 'kurulu değil'}`);
     lines.push(`Veri:        ${gs.dataDir}  (şema ${dbSchemaVersion(gs.db) ?? '-'})`);

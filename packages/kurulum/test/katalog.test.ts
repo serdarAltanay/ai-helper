@@ -62,8 +62,8 @@ test('K0 planı: tek sohbet modeli, derin = ana, CPU\'da embedding/rerank', () =
     'reasoning-budget': '-1',
     'load-on-startup': 'true',
   });
-  assert.equal(p.roller.derin.model, 'ana');
-  assert.equal(p.roller.derin.rol, 'derin');
+  assert.equal(p.roller.derin!.model, 'ana');
+  assert.equal(p.roller.derin!.rol, 'derin');
   assert.equal(p.roller.yedek, undefined);
   assert.deepEqual(profileChains(p), {
     hizli: ['ana'],
@@ -82,8 +82,8 @@ test('K0 planı: tek sohbet modeli, derin = ana, CPU\'da embedding/rerank', () =
   assert.deepEqual(emb!.args!.slice(0, 6), ['-m', path.join(MD, 'qwen3-embedding-0.6b-q8', 'Qwen3-Embedding-0.6B-Q8_0.gguf'), '--alias', 'embedding', '--embedding', '--pooling']);
   assert.ok(emb!.args!.includes('-ngl') && emb!.args!.join(' ').includes('-t 5'), 'CPU: 20 çekirdek / 4 = 5 iş parçacığı');
   assert.ok(rr!.args!.includes('--reranking'));
-  assert.equal(p.roller.embedding.baseUrl, 'http://127.0.0.1:8801/v1');
-  assert.equal(p.roller.rerank.baseUrl, 'http://127.0.0.1:8802/v1');
+  assert.equal(p.roller.embedding!.baseUrl, 'http://127.0.0.1:8801/v1');
+  assert.equal(p.roller.rerank!.baseUrl, 'http://127.0.0.1:8802/v1');
   assert.equal(p.dosyalar.length, 4);
   assert.equal(p.toplamBoyut, 5680522464 + 918166080 + 639150592 + 639153184);
 });
@@ -139,7 +139,7 @@ test('K2 ve K4 planları: ayrı derin model, paralel slot, bellek payı', () => 
   assert.equal(ini2.derin!['reasoning-budget'], undefined, 'Coder-Next düşünmesiz');
   assert.equal(ini2.derin!['ctx-size'], '262144');
   assert.equal(ini2.yedek!.mmproj, undefined);
-  assert.equal(k2.roller.ana.baseUrl, 'http://127.0.0.1:9800/v1');
+  assert.equal(k2.roller.ana!.baseUrl, 'http://127.0.0.1:9800/v1');
   assert.deepEqual(profileChains(k2).derin, ['derin', 'ana']);
   assert.deepEqual(profileChains(k2).ajan, ['ana', 'yedek']);
   // Aynı mmproj adı iki kez sayılmaz; görselsiz modellerin mmproj'u indirilmez
@@ -150,8 +150,8 @@ test('K2 ve K4 planları: ayrı derin model, paralel slot, bellek payı', () => 
   assert.equal(ini4.ana!['ctx-size'], String(262144 * 2));
   assert.equal(ini4.ana!.parallel, '2');
   assert.equal(ini4.ana!['kv-unified'], 'false');
-  assert.equal(k4.roller.ana.baglam, 262144);
-  assert.equal(k4.roller.ana.paralel, 2);
+  assert.equal(k4.roller.ana!.baglam, 262144);
+  assert.equal(k4.roller.ana!.paralel, 2);
   const args = k4.motorDosyasi.motorlar[0]!.args!;
   assert.deepEqual(args.slice(args.indexOf('--models-max'), args.indexOf('--models-max') + 4), ['--models-max', '2', '--models-memory-margin', '2048']);
   // K4'te embedding GPU'da (yerleşim otomatik): -ngl yok
@@ -165,11 +165,11 @@ test('hatalı katalog reddedilir', () => {
     f(k);
     return JSON.stringify(k);
   };
-  assert.throws(() => parseKatalog(mutate((k) => (k.katmanlar[0]!.roller.ana.model = 'qwen3-embedding-0.6b-q8'))), /sohbet ister/);
-  assert.throws(() => parseKatalog(mutate((k) => (k.katmanlar[0]!.roller.ana.baglam = 10_000_000))), /baglam/);
+  assert.throws(() => parseKatalog(mutate((k) => (k.katmanlar[0]!.roller.ana!.model = 'qwen3-embedding-0.6b-q8'))), /sohbet ister/);
+  assert.throws(() => parseKatalog(mutate((k) => (k.katmanlar[0]!.roller.ana!.baglam = 10_000_000))), /baglam/);
   assert.throws(() => parseKatalog(mutate((k) => (k.katmanlar[2]!.roller.yedek!.gorsel = true))), /mmproj/);
   assert.throws(() => parseKatalog(mutate((k) => ((k.katmanlar[1]!.roller as Record<string, unknown>).yedek = { ayni: 'ana' }))), /ayni/);
-  assert.throws(() => parseKatalog(mutate((k) => (k.katmanlar[0]!.roller.ana.model = 'yok'))), /olmayan model/);
+  assert.throws(() => parseKatalog(mutate((k) => (k.katmanlar[0]!.roller.ana!.model = 'yok'))), /olmayan model/);
   assert.throws(() => parseKatalog(mutate((k) => k.modeller.push(structuredClone(k.modeller[0]!)))), /iki kez/);
   assert.throws(() => parseKatalog(mutate((k) => (k.modeller[0]!.dosyalar[0]!.ad = '../x.gguf'))), /dosya adı/);
   assert.throws(() => parseKatalog(mutate((k) => (k.modeller[0]!.dosyalar[0]!.sha256 = 'abc'))), /sha256/);
@@ -267,14 +267,14 @@ test('yerel motor ayarı (yerel-ayar.json): katmanın üstüne bağlam, KV, fit 
   assert.equal(ini.derin!['ctx-size'], '65536');
   assert.equal(ini.derin!['cache-type-k'], 'q4_0');
   // Gateway'e bildirilen bağlam da değişir
-  assert.equal(p.roller.ana.baglam, 98304);
-  assert.equal(p.roller.derin.baglam, 65536);
+  assert.equal(p.roller.ana!.baglam, 98304);
+  assert.equal(p.roller.derin!.baglam, 65536);
   const emb = p.motorDosyasi.motorlar[1]!.args!;
   assert.deepEqual(emb.slice(emb.indexOf('--threads'), emb.indexOf('--threads') + 3), ['--threads', '8', '--cont-batching']);
   assert.ok(!emb.includes('--no-x'), 'false: bayrak eklenmez');
   // Katalog değişmedi
   assert.equal(findTier(k, 'K1.5').fitPayiMiB, 512);
-  assert.equal(findTier(k, 'K1.5').roller.ana.baglam, 131072);
+  assert.equal(findTier(k, 'K1.5').roller.ana!.baglam, 131072);
 
   // Hatalı ayarlar açık mesajla reddedilir
   const bad = (y: unknown) => () => parseYerelAyar(JSON.stringify(y));
@@ -292,11 +292,11 @@ test('yerel motor ayarı (yerel-ayar.json): katmanın üstüne bağlam, KV, fit 
   const ini2 = iniOf(p2.ini);
   assert.match(ini2.ana!.model!, /qwen3\.6-27b-q4km/);
   assert.equal(ini2.ana!.mmproj, undefined);
-  assert.equal(p2.roller.ana.modelId, 'qwen3.6-27b-q4km');
+  assert.equal(p2.roller.ana!.modelId, 'qwen3.6-27b-q4km');
   assert.ok(!p2.dosyalar.some((d) => d.modelId === 'qwen3.6-35b-a3b-q4km'), '35B dosyaları artık gerekmez');
   // derin de 27B: aynı model ikinci kez yüklenmez, derin ana'nın bölümünü kullanır
   assert.equal(ini2.derin, undefined);
-  assert.equal(p2.roller.derin.sunucuAdi, 'yerel-ana');
+  assert.equal(p2.roller.derin!.sunucuAdi, 'yerel-ana');
   assert.deepEqual(profileChains(p2).derin, ['ana', 'yedek']);
 
   // Eforun modeli yerel ayarla: yüksek = ana modeli (bölüm yok, zincir ana) · K2'ye hızlı eforun kendi modeli eklenir
@@ -317,4 +317,59 @@ test('yerel motor ayarı (yerel-ayar.json): katmanın üstüne bağlam, KV, fit 
   assert.throws(() => motorPlani(k, 'K1.5', { modelDir: MD, yerel: parseYerelAyar('{"bicim":1,"roller":{"yedek":{"baglam":262144}}}') }), /en çok 131072/);
   assert.throws(() => motorPlani(k, 'K0', { modelDir: MD, yerel: parseYerelAyar('{"bicim":1,"roller":{"yedek":{"baglam":8192}}}') }), /K0 katmanında "yedek" rolü yok/);
   assert.throws(() => motorPlani(k, 'K0', { modelDir: MD, yerel: parseYerelAyar('{"bicim":1,"roller":{"derin":{"baglam":8192}}}') }), /"ana" altına yazın/);
+});
+
+test('eksik modeller: dosyası olmayan rol atlanır, ana yerine eldeki en güçlü model geçer, zincirler eldekilere düşer', () => {
+  const k = bundledKatalog();
+  const varOlan = (ids: string[], mmprojYok = false) => (d: { modelId: string; ad: string }) => ids.includes(d.modelId) && !(mmprojYok && d.ad.startsWith('mmproj'));
+
+  // Hepsi var: dosyaVar verilmemiş gibi
+  const tam = motorPlani(k, 'K1.5', { modelDir: MD, dosyaVar: () => true });
+  assert.deepEqual([tam.eksik, tam.notlar], [[], []]);
+  assert.equal(tam.ini, motorPlani(k, 'K1.5', { modelDir: MD }).ini);
+
+  // K1.5'te yalnızca Qwen4 (yüksek) var: ana olur, bütün eforlar ona düşer; embedding/rerank yok → motorlar yalnızca router
+  const q4 = motorPlani(k, 'K1.5', { modelDir: MD, dosyaVar: varOlan(['qwen4-35b-a3b-q4km']) });
+  assert.equal(q4.roller.ana!.modelId, 'qwen4-35b-a3b-q4km');
+  assert.equal(q4.roller.yuksek!.sunucuAdi, 'yerel-ana', 'aynı model ikinci kez yüklenmez');
+  assert.deepEqual(q4.eksik.map((e) => e.rol).sort(), ['ana', 'derin', 'embedding', 'hizli', 'rerank', 'yedek']);
+  assert.ok(q4.eksik.find((e) => e.rol === 'ana')!.dosyalar[0]!.startsWith('qwen3.6-35b-a3b-q4km\\'));
+  assert.ok(q4.notlar.some((n) => n.includes('ana: kendi modeli yok; yerine yuksek')));
+  assert.ok(q4.notlar.some((n) => n.includes('belge araması (RAG) çalışmaz')));
+  assert.deepEqual(q4.motorDosyasi.motorlar.map((m) => m.ad), ['router']);
+  assert.deepEqual(Object.keys(iniOf(q4.ini)).filter((s) => s && s !== '*'), ['ana']);
+  assert.deepEqual(profileChains(q4), { hizli: ['ana'], sohbet: ['ana'], ajan: ['ana'], yuksek: ['ana'], derin: ['ana'], embedding: [], rerank: [] });
+  assert.deepEqual([...new Set(q4.dosyalar.map((d) => d.modelId))], ['qwen4-35b-a3b-q4km']);
+
+  // Parçası eksik model yok sayılır (yarım bölünmüş GGUF yüklenemez)
+  const parcasiz = motorPlani(k, 'K1.5', { modelDir: MD, dosyaVar: (d) => !d.ad.includes('00002-of-00002') });
+  assert.ok(!parcasiz.roller.yuksek, 'Qwen4 ikinci parçası olmadan plana girmez');
+  assert.deepEqual(profileChains(parcasiz).yuksek, ['ana', 'yedek']);
+
+  // mmproj yoksa model çalışır, yalnızca görsel girdi kapanır
+  const gorselsiz = motorPlani(k, 'K1.5', { modelDir: MD, dosyaVar: (d) => !d.ad.startsWith('mmproj') });
+  assert.equal(iniOf(gorselsiz.ini).ana!.mmproj, undefined);
+  assert.ok(gorselsiz.notlar.some((n) => n.startsWith('ana: görsel girdi kapalı')));
+  assert.ok(!gorselsiz.dosyalar.some((d) => d.ad.startsWith('mmproj')));
+  assert.equal(gorselsiz.eksik.length, 0);
+
+  // Hiç sohbet modeli yok: router çalışmaz, embedding/rerank çalışır; sohbet zincirleri boş
+  const yalnizRag = motorPlani(k, 'K0', { modelDir: MD, dosyaVar: varOlan(['qwen3-embedding-0.6b-q8', 'qwen3-reranker-0.6b-q8']) });
+  assert.equal(yalnizRag.roller.ana, undefined);
+  assert.deepEqual(yalnizRag.motorDosyasi.motorlar.map((m) => m.ad), ['embedding', 'rerank']);
+  assert.ok(yalnizRag.notlar.some((n) => n.startsWith('Hiç sohbet modeli yok')));
+  assert.deepEqual(profileChains(yalnizRag), { hizli: [], sohbet: [], ajan: [], yuksek: [], derin: [], embedding: ['embedding'], rerank: ['rerank'] });
+
+  // Hiçbiri yok: boş motor listesi (Gateway, web ve belgeler yine açılır)
+  const bos = motorPlani(k, 'K0', { modelDir: MD, dosyaVar: () => false });
+  assert.deepEqual([bos.motorDosyasi.motorlar, bos.dosyalar, Object.keys(bos.roller)], [[], [], []]);
+
+  // Ana yoksa yedek sırası: yüksek → derin → hızlı → yedek
+  const derinVar = motorPlani(k, 'K1.5', { modelDir: MD, dosyaVar: varOlan(['qwen3.6-27b-q4km', 'qwen3.5-9b-q4km', 'gpt-oss-20b']) });
+  assert.equal(derinVar.roller.ana!.modelId, 'qwen3.6-27b-q4km');
+  assert.deepEqual(profileChains(derinVar).hizli, ['hizli', 'ana']);
+  assert.deepEqual(profileChains(derinVar).sohbet, ['ana', 'yedek']);
+  const yalnizYedek = motorPlani(k, 'K1.5', { modelDir: MD, dosyaVar: varOlan(['gpt-oss-20b']) });
+  assert.equal(yalnizYedek.roller.ana!.modelId, 'gpt-oss-20b');
+  assert.deepEqual(profileChains(yalnizYedek).sohbet, ['ana'], 'yedek ana olduysa zincirde iki kez geçmez');
 });

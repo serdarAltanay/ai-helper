@@ -4,7 +4,8 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { detectHardware, hardwareLines } from './donanim.ts';
-import { dosyaDiskte, findTier, motorPlani, readKatalog, readYerelAyar, ROLLER, yerelAyarYolu } from './katalog.ts';
+import { dosyaDiskte, findTier, motorPlani, readYerelAyar, ROLLER, yerelAyarYolu } from './katalog.ts';
+import { kuruluKatalog, modelleriYerlestir, type ModelAtamasi } from './model-yerlestir.ts';
 import type { Install } from './layout.ts';
 import { PackageError } from './manifest.ts';
 import { installEngine, installModels, readInstalledModels, readSavedPlan, writeEnginePlan, type SavedPlan } from './paketler.ts';
@@ -34,6 +35,12 @@ export interface ServerSetupOptions {
   modelDir?: string | null;
   /** Kurulu modellerden başka bir katman seçmek için (dosyaları model klasöründe olmalı). */
   tier?: string | null;
+  /** Bu bilgisayarda hazır model dosyaları: klasör ya da GGUF yolları (model-yerlestir.ts). */
+  modelYollari?: string[];
+  /** Elle rol verilen dosyalar (katalogda olmasa da alınır). */
+  modelAtamalari?: ModelAtamasi[];
+  /** Hazır model dosyaları kopyalanmak yerine taşınsın (aynı diskte anında). */
+  tasi?: boolean;
   service?: boolean;
   account?: ServiceAccount;
   adminPassword?: string | null;
@@ -52,9 +59,8 @@ export interface ServerSetupOptions {
  */
 export function regeneratePlan(inst: Install, tier: string | null | undefined, log: Log): SavedPlan | null {
   const installed = readInstalledModels(inst);
-  const katFile = path.join(inst.modelsDir, 'katalog.json');
-  if (!installed || !existsSync(katFile)) return null;
-  const katalog = readKatalog(katFile);
+  const katalog = installed ? kuruluKatalog(inst) : null;
+  if (!installed || !katalog) return null;
   const katman = findTier(katalog, tier ?? installed.katman).ad;
   const yerel = readYerelAyar(inst);
   const bozuk: string[] = [];
@@ -157,6 +163,12 @@ export async function setupServer(inst: Install, o: ServerSetupOptions): Promise
     log('');
     const r = await installModels({ inst, packageDir: o.modelsPackage, modelDir: o.modelDir ?? undefined, log });
     inst.addHistory({ islem: 'modeller', surum: `${r.katman}-${r.katalog.surum}` });
+  }
+  if (o.modelYollari?.length || o.modelAtamalari?.length) {
+    log('');
+    log('Hazır model dosyaları:');
+    const r = await modelleriYerlestir({ inst, kaynaklar: o.modelYollari ?? [], atamalar: o.modelAtamalari ?? [], modelDir: o.modelDir, tasi: o.tasi, katman: o.tier, log });
+    inst.addHistory({ islem: 'modeller', surum: `elle-${r.katman}` });
   }
   let plan: SavedPlan | null = null;
   if (inst.engineDir()) {

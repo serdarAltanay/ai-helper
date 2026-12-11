@@ -373,3 +373,13 @@ test('eksik modeller: dosyası olmayan rol atlanır, ana yerine eldeki en güçl
   assert.equal(yalnizYedek.roller.ana!.modelId, 'gpt-oss-20b');
   assert.deepEqual(profileChains(yalnizYedek).sohbet, ['ana'], 'yedek ana olduysa zincirde iki kez geçmez');
 });
+
+test('yerel ayar: K0\'da derin (ayni: ana) ve yedek rolüne model verilebilir', () => {
+  const k = bundledKatalog();
+  const p = motorPlani(k, 'K0', { modelDir: MD, yerel: parseYerelAyar('{"bicim":1,"roller":{"derin":{"model":"qwen3.6-27b-q4km","baglam":32768},"yedek":{"model":"gpt-oss-20b"}}}') });
+  assert.equal(p.roller.derin!.modelId, 'qwen3.6-27b-q4km');
+  assert.equal(iniOf(p.ini).derin!['ctx-size'], '32768');
+  assert.deepEqual(profileChains(p).derin, ['derin', 'ana']);
+  assert.deepEqual(profileChains(p).sohbet, ['ana', 'yedek']);
+  assert.throws(() => motorPlani(k, 'K0', { modelDir: MD, yerel: parseYerelAyar('{"bicim":1,"roller":{"derin":{"baglam":8192}}}') }), /ayrı model için "model" verin/);
+});

@@ -40,6 +40,7 @@ import { detectHardware } from './donanim.ts';
 import { findPackages, readSavedPlan } from './paketler.ts';
 import { localNetworks } from './saglama.ts';
 import { planSatirlari, setupServer } from './sunucu-kur.ts';
+import type { ModelAtamasi } from './model-yerlestir.ts';
 import { createShortcut, isAdmin, isWindows, removeShortcut, taskExists, userPath } from './win.ts';
 
 type Log = (s: string) => void;
@@ -226,6 +227,10 @@ export interface InstallOptions {
   modelsPackage?: string | null;
   modelDir?: string | null;
   tier?: string | null;
+  /** Sunucu/tek: bu bilgisayarda hazır model dosyaları (klasör/GGUF) ve elle rol atamaları. */
+  modelYollari?: string[];
+  modelAtamalari?: ModelAtamasi[];
+  tasi?: boolean;
   /** Sunucu/tek (hizmetle): Gateway yönetici parolası; verilirse model sunucuları ve zincirler de tanımlanır. */
   adminPassword?: string | null;
   networks?: string[];
@@ -296,6 +301,9 @@ export async function install(o: InstallOptions): Promise<Install> {
       modelsPackage: o.modelsPackage,
       modelDir: o.modelDir,
       tier: o.tier,
+      modelYollari: o.modelYollari,
+      modelAtamalari: o.modelAtamalari,
+      tasi: o.tasi,
       service: o.service,
       account: o.account,
       adminPassword: o.adminPassword,

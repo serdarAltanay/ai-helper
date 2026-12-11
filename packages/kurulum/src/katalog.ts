@@ -92,8 +92,8 @@ export interface Katalog {
   katmanlar: Katman[];
 }
 
-const TUR: Record<RolAdi, ModelTuru> = { ana: 'sohbet', hizli: 'sohbet', yuksek: 'sohbet', derin: 'sohbet', yedek: 'sohbet', embedding: 'embedding', rerank: 'rerank' };
-const ID = /^[a-z0-9][a-z0-9.-]{0,63}$/;
+export const TUR: Record<RolAdi, ModelTuru> = { ana: 'sohbet', hizli: 'sohbet', yuksek: 'sohbet', derin: 'sohbet', yedek: 'sohbet', embedding: 'embedding', rerank: 'rerank' };
+export const ID = /^[a-z0-9][a-z0-9.-]{0,63}$/;
 
 export function parseKatalog(text: string, kaynak = 'katalog.json'): Katalog {
   let k: Katalog;
@@ -388,14 +388,15 @@ function yereliUygula(k: Katalog, t0: Katman, y: YerelAyar | undefined): Katman 
   const roller = { ...t0.roller };
   for (const [r, yr] of Object.entries(y.roller ?? {}) as [RolAdi, YerelRolAyari][]) {
     let ra = roller[r];
-    if (!ra && (r === 'hizli' || r === 'yuksek') && yr.model) {
-      // Katmanda yok: bu bilgisayarda eforun kendi modeli olsun (dosyaları kurulu olmalı)
+    const eklenebilir = r === 'hizli' || r === 'yuksek' || r === 'derin' || r === 'yedek';
+    if ((!ra || 'ayni' in ra) && eklenebilir && yr.model) {
+      // Katmanda yok (ya da derin = ana): bu bilgisayarda rolün kendi modeli olsun (dosyaları kurulu olmalı)
       const m = k.modeller.find((x) => x.id === yr.model);
       if (!m) throw bad(`roller.${r}.model: katalogda olmayan model ${yr.model}.`);
       ra = { model: m.id, baglam: Math.min(65536, m.yerelBaglam), kv: 'q8_0' };
     }
-    if (!ra) throw bad(`${t0.ad} katmanında "${r}" rolü yok${r === 'hizli' || r === 'yuksek' ? ' (eklemek için "model" verin)' : ''}.`);
-    if ('ayni' in ra) throw bad(`${t0.ad} katmanında derin ayrı model değil (ana ile aynı); ayarları "ana" altına yazın.`);
+    if (!ra) throw bad(`${t0.ad} katmanında "${r}" rolü yok${eklenebilir ? ' (eklemek için "model" verin)' : ''}.`);
+    if ('ayni' in ra) throw bad(`${t0.ad} katmanında derin ayrı model değil (ana ile aynı); ayarları "ana" altına yazın (ayrı model için "model" verin).`);
     let gorsel = ra.gorsel;
     if (yr.model !== undefined && yr.model !== ra.model) {
       const m = k.modeller.find((x) => x.id === yr.model);

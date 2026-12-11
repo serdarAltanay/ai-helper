@@ -440,7 +440,7 @@ test('sihirbaz, sessiz tek bilgisayar kurulumu (hizmetsiz): teslim diskindeki mo
     const logs: string[] = [];
     const root = path.join(base, 'Ajan');
     const flags: Record<string, string | true> = { rol: 'tek', hedef: root, 'hizmet-yok': true, evet: true, 'path-yok': true, 'kisayol-yok': true };
-    const args = { str: (k: string) => (typeof flags[k] === 'string' ? (flags[k] as string) : null), has: (k: string) => k in flags };
+    const args = { str: (k: string) => (typeof flags[k] === 'string' ? (flags[k] as string) : null), has: (k: string) => k in flags, all: (k: string) => (typeof flags[k] === 'string' ? [flags[k] as string] : []) };
     assert.equal(await installWizard(args, app, (s) => logs.push(s)), 0);
     const inst = new Install(root);
     assert.ok(logs.some((l) => l.includes(`Motor paketi: ${path.basename(eng.dir)}`)), logs.join('\n'));
@@ -458,6 +458,61 @@ test('sihirbaz, sessiz tek bilgisayar kurulumu (hizmetsiz): teslim diskindeki mo
     // Ajan aynı bilgisayardaki Gateway'e bağlanır
     assert.equal(JSON.parse(readFileSync(path.join(base, 'home', 'config.json'), 'utf8')).sunucu, 'http://127.0.0.1:8780');
     assert.ok(logs.some((l) => /ajan-sunucu\.cmd/.test(l)), 'hizmetsiz kurulumda nasıl başlatılacağı yazılmalı');
+  } finally {
+    if (prevHome === undefined) delete process.env.AJAN_HOME;
+    else process.env.AJAN_HOME = prevHome;
+  }
+});
+
+test('sihirbaz, model paketi olmadan: hazır GGUF --model ile bir role verilir ve taşınır, plan onu kullanır', async () => {
+  const base = tmp();
+  const { keys, keyFile } = setup(base);
+  const disk = path.join(base, 'teslim');
+  const app = await appPackage(path.join(disk, `ajan-1.0.0-${process.platform}-${process.arch}`), keys);
+  await buildEnginePackage({ source: fakeLlama(path.join(base, 'llama'), false), llamaCpp: 'b13007', outDir: disk, keyFile, overwrite: false, log: quiet });
+  // Katalogda olmayan küçük bir GGUF (başlık: llama, bağlam 8192)
+  const kv = (k: string, t: number, v: Buffer) => {
+    const kb = Buffer.from(k);
+    const n = Buffer.alloc(8);
+    n.writeBigUInt64LE(BigInt(kb.length));
+    const tb = Buffer.alloc(4);
+    tb.writeUInt32LE(t);
+    return Buffer.concat([n, kb, tb, v]);
+  };
+  const str = (s: string) => {
+    const b = Buffer.from(s);
+    const n = Buffer.alloc(8);
+    n.writeBigUInt64LE(BigInt(b.length));
+    return Buffer.concat([n, b]);
+  };
+  const ctx = Buffer.alloc(4);
+  ctx.writeUInt32LE(8192);
+  const head = Buffer.alloc(24);
+  head.write('GGUF', 0, 'latin1');
+  head.writeUInt32LE(3, 4);
+  head.writeBigUInt64LE(0n, 8);
+  head.writeBigUInt64LE(2n, 16);
+  const gguf = path.join(base, 'hazir', 'Kucuk-Model.gguf');
+  write(gguf, Buffer.concat([head, kv('general.architecture', 8, str('llama')), kv('llama.context_length', 4, ctx), randomBytes(2048)]));
+
+  const prevHome = process.env.AJAN_HOME;
+  process.env.AJAN_HOME = path.join(base, 'home');
+  try {
+    const logs: string[] = [];
+    const root = path.join(base, 'Ajan');
+    const flags: Record<string, string | true> = { rol: 'tek', hedef: root, katman: 'K0', model: `ana=${gguf}`, tasi: true, 'hizmet-yok': true, evet: true, 'path-yok': true, 'kisayol-yok': true };
+    const args = { str: (k: string) => (typeof flags[k] === 'string' ? (flags[k] as string) : null), has: (k: string) => k in flags, all: (k: string) => (typeof flags[k] === 'string' ? [flags[k] as string] : []) };
+    assert.equal(await installWizard(args, app, (s) => logs.push(s)), 0);
+    const inst = new Install(root);
+    assert.ok(logs.some((l) => l.includes('Hazır modeller: Kucuk-Model taşınacak')), logs.join('\n'));
+    assert.ok(logs.some((l) => l.includes('Modeli olmayan roller: embedding')), logs.join('\n'));
+    assert.deepEqual(inst.info().gecmis.map((g) => g.islem), ['kur', 'motor', 'modeller']);
+    assert.equal(existsSync(gguf), false, 'taşındı');
+    assert.ok(existsSync(path.join(root, 'modeller', 'yerel-kucuk-model', 'Kucuk-Model.gguf')));
+    const plan = readSavedPlan(inst)!;
+    assert.deepEqual([plan.katman, plan.roller.ana!.modelId, plan.roller.ana!.baglam], ['K0', 'yerel-kucuk-model', 8192]);
+    assert.deepEqual(plan.zincirler.embedding, []);
+    assert.deepEqual(JSON.parse(readFileSync(path.join(root, 'sunucu', 'motor', 'motor.json'), 'utf8')).motorlar.map((m: { ad: string }) => m.ad), ['router']);
   } finally {
     if (prevHome === undefined) delete process.env.AJAN_HOME;
     else process.env.AJAN_HOME = prevHome;

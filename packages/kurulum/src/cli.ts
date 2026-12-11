@@ -10,6 +10,7 @@ import { buildEnginePackage, buildModelPackage, findPackages, installEngine, rea
 import { provisionGateway } from './saglama.ts';
 import { installWizard, parseNetworks, readPassword, WIZARD_VALUE_FLAGS } from './sihirbaz.ts';
 import { printHardware, regeneratePlan, setupServer } from './sunucu-kur.ts';
+import { modelleriYerlestir, parseAtamalar } from './model-yerlestir.ts';
 import { detectHardware } from './donanim.ts';
 import { buildDepsPackage, denetle, durumSatirlari, eksikleriKur, eksikZorunlular, NVIDIA_SESSIZ } from './bagimlilik.ts';
 import { isAdmin, isWindows } from './win.ts';
@@ -57,6 +58,12 @@ Sunucu (Gateway + model motorları):
                                       Model paketini kurar ve/veya katmanı değiştirir; motorları yeni plana
                                       geçirir ve Gateway'deki model sunucularını günceller. Paketsiz:
                                       planı sunucu\\motor\\yerel-ayar.json ile yeniden üretir (docs\\MODEL-AYARI.md)
+  modeller-ekle <klasör|dosya>... [--model <rol>=<dosya>]... [--tasi] [--dene] [--katman K1.5]
+                [--model-klasoru <klasör>] [--parola-dosyasi <dosya>]
+                                      Bu bilgisayarda hazır model dosyalarını (GGUF) paketsiz alır: katalogdaki
+                                      modelleri tanır, model klasörüne kopyalar (--tasi: taşır), planı yeniler.
+                                      Katalogda olmayan dosya --model ile bir role verilir. Bütün rollerin
+                                      modeli olması gerekmez; --dene yalnızca ne yapılacağını yazar
   motor-kur <paket>                  llama.cpp motorunu günceller (eski sürüm diskte kalır)
   modelleri-tanimla [--parola-dosyasi <dosya>] [--ag 192.168.1.0/24]
                                       Model sunucularını, zincirleri ve efor ayarlarını Gateway'e yeniden yazar
@@ -64,6 +71,7 @@ Sunucu (Gateway + model motorları):
 Teslim diskinden ilk kurulum (KUR.cmd ya da paket klasöründeki kur.cmd; çift tıklayınca sihirbaz açılır):
   kur [--rol tek|sunucu|istemci] [--hedef <klasör>] [--sunucu <adres>] [--port <n>]
       [--motor <paket>] [--modeller <paket>] [--katman K2] [--model-klasoru <klasör>]
+      [--model-yolu <klasör|dosya>]... [--model <rol>=<dosya>]... [--tasi]
       [--parola-dosyasi <dosya>] [--ag <cidr,...>] [--hesap ag-hizmeti|sistem]
       [--hizmet-yok] [--uyku-acik] [--motor-bekleme-yok] [--path-yok] [--kisayol-yok] [--evet]
 
@@ -81,6 +89,8 @@ const VALUE_FLAGS = new Set([...WIZARD_VALUE_FLAGS, 'cikti', 'anahtar', 'surum',
 
 function parse(argv: string[]) {
   const flags = new Map<string, string | true>();
+  /** Tekrarlanabilen bayrakların bütün değerleri (--model ana=… --model yuksek=…) */
+  const coklu = new Map<string, string[]>();
   const pos: string[] = [];
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]!;
@@ -89,10 +99,12 @@ function parse(argv: string[]) {
       if (v !== undefined) flags.set(k, v);
       else if (VALUE_FLAGS.has(k) && argv[i + 1] !== undefined && !argv[i + 1]!.startsWith('--')) flags.set(k, argv[++i]!);
       else flags.set(k, true);
+      const deger = flags.get(k);
+      if (typeof deger === 'string') coklu.set(k, [...(coklu.get(k) ?? []), deger]);
     } else pos.push(a);
   }
   const str = (k: string) => (typeof flags.get(k) === 'string' ? (flags.get(k) as string) : null);
-  return { flags, pos, str, has: (k: string) => flags.has(k) };
+  return { flags, pos, str, has: (k: string) => flags.has(k), all: (k: string) => coklu.get(k) ?? [] };
 }
 
 const log = (s: string) => console.log(s);
@@ -231,6 +243,28 @@ async function main(): Promise<number> {
       } else if (!regeneratePlan(inst, a.str('katman'), log)) {
         throw new PackageError('Kurulu model paketi yok. Kullanım: ajan-kurulum modeller-kur <model paketi klasörü>');
       }
+      if (supervisorAlive(readState(inst))) {
+        sendCommand(inst, 'motorlar-yeniden-yukle');
+        log('Motorlar yeni plana geçiriliyor (ana model yüklenirken birkaç dakika yanıt gelmeyebilir).');
+      }
+      await reprovision(inst, a, a.str('ag') ? parseNetworks(a.str('ag')!) : []);
+      return 0;
+    }
+    case 'modeller-ekle': {
+      const inst = serverInstall();
+      const kaynaklar = [...a.pos.slice(1), ...a.all('model-yolu')];
+      const atamalar = parseAtamalar(a.all('model'));
+      if (!kaynaklar.length && !atamalar.length) {
+        throw new PackageError('Model klasörü ya da dosyası verin: ajan-kurulum modeller-ekle E:\\modeller [--model yuksek=E:\\x\\model.gguf] [--tasi]');
+      }
+      const dene = a.has('dene');
+      const r = await modelleriYerlestir({ inst, kaynaklar, atamalar, modelDir: a.str('model-klasoru'), tasi: a.has('tasi'), katman: a.str('katman'), deneme: dene, log });
+      if (dene) {
+        log(`\nDeneme: dosyalara dokunulmadı. ${a.has('tasi') ? 'Taşınacak' : 'Kopyalanacak'}: ${r.dosyalar.filter((d) => d.durum === 'yeni').length} dosya.`);
+        return 0;
+      }
+      log('');
+      if (!regeneratePlan(inst, null, log)) throw new PackageError('Motor planı üretilemedi.');
       if (supervisorAlive(readState(inst))) {
         sendCommand(inst, 'motorlar-yeniden-yukle');
         log('Motorlar yeni plana geçiriliyor (ana model yüklenirken birkaç dakika yanıt gelmeyebilir).');

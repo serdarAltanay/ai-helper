@@ -136,8 +136,9 @@ const killQuiet = (pid: number | null | undefined) => {
 
 test('--json: satır başına JSON olay, son satır sözleşmedeki özet; çıkış kodu', async () => {
   const srv = await fakeModel((r, res) => {
-    if (stepOf(r) === 0) return sse(res, { tool: { name: 'write_file', args: { path: 'src/yeni.c', content: 'int x;\n' } }, usage: [100, 7] });
-    sse(res, { text: 'Tamam, src/yeni.c yazıldı.', usage: [140, 9] });
+    // Kod dışı dosya: C/C++ dosyası yazılsaydı tur sonu derleme denetimi modeli bir kez daha çağırırdı (verify.test.ts).
+    if (stepOf(r) === 0) return sse(res, { tool: { name: 'write_file', args: { path: 'notlar.md', content: 'not\n' } }, usage: [100, 7] });
+    sse(res, { text: 'Tamam, notlar.md yazıldı.', usage: [140, 9] });
   });
   const { base, home, proj } = setup();
   try {
@@ -154,7 +155,7 @@ test('--json: satır başına JSON olay, son satır sözleşmedeki özet; çık�
     assert.equal(last.basari, true);
     assert.equal(last.adim, 2);
     assert.deepEqual(last.token, { istem: 240, uretim: 16 });
-    assert.deepEqual(last.degisenDosyalar, ['src/yeni.c']);
+    assert.deepEqual(last.degisenDosyalar, ['notlar.md']);
     assert.match(String(last.oturum), /^\d{8}-\d{6}-[0-9a-f]{6}$/);
     assert.equal(typeof last.sureMs, 'number');
     assert.equal(srv.reqs[0]!.body.model, 'hizli', '--efor hizli → hizli profili');

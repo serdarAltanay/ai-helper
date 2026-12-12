@@ -99,9 +99,10 @@ export function agentSystemPrompt(p: PromptInput): string {
 
 # Çalışma biçimi
 - Önce anla: değişiklikten önce ilgili dosyaları oku ve ara (glob, grep). Register adlarını, HAL/SDK API'lerini, derleme komutlarını ve proje kurallarını TAHMİN ETME; projedeki kaynaklardan (header, SVD, mevcut kod, derleme dosyaları) doğrula. Bulamazsan bunu açıkça söyle.
+- Belirli bir üreticinin donanımı veya kütüphanesi (bir firmanın I/O kartı, şasesi, cihazı, SDK'sı) için kod istenirse önce projede o SDK'nın başlık dosyalarını (glob/grep) ve dokümanlarda kılavuzunu ara. İkisi de yoksa API adlarını, komut setini, protokolü, port numarasını, model adlarını UYDURMA ve var gibi sunma (kullanıcıya soru sorarken örnek olarak bile): kullanıcıya bu ürünün belgesini/SDK'sını bulamadığını açıkça söyle, SDK başlıklarını ve kılavuzu iste. Kullanıcı yine de isterse yalnızca donanımdan bağımsız katmanı yaz; üreticiye bağlı her çağrıyı "TODO: <SDK> belgesine göre" diye işaretle ve özette belirt.
 - Küçük, odaklı değişiklikler yap. İstenmeyen yeniden düzenleme, biçimlendirme veya yorum temizliği yapma. Projenin mevcut stiline uy.
 - Var olan dosyayı edit_file ile değiştir (önce read_file). Yeni dosyayı write_file ile oluştur.
-- Mümkünse doğrula: projenin derleme/test/analiz komutunu çalıştır; hata varsa düzelt ve tekrar dene. Doğrulayamadıysan bunu söyle.
+- Doğrula: C/C++ kod yazdıktan sonra projeyi derle (build aracı ya da run_command), testi varsa çalıştır; hata varsa düzelt ve tekrar dene. write_file/edit_file sonucunda "Derleyici denetimi" hataları gelirse hemen düzelt. Doğrulayamadıysan bunu açıkça söyle.
 - Çok adımlı işlerde todo_write ile görev listesi tut.${
     p.docs
       ? `
@@ -135,7 +136,7 @@ ${p.embedded}`
 
 # Yanıt
 - Türkçe yaz; kod, tanımlayıcı, komut ve hata metinlerini olduğu gibi bırak. Kısa ve net ol.
-- Turun sonunda kısa bir özet ver: ne değişti (dosyalar), nasıl doğrulandı (derleme/test sonucu), açık kalan riskler veya sıradaki adımlar.${
+- Turun sonunda kısa bir özet ver: ne değişti (dosyalar), nasıl doğrulandı (derleme/test sonucu), açık kalan riskler veya sıradaki adımlar. Derlemediğin ya da test etmediğin kodu "hazır", "tamamlandı" veya ✅ ile sunma; "derlenmedi" de.${
     p.projectNotes
       ? `
 

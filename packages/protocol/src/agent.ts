@@ -61,6 +61,18 @@ export interface TurnSummary {
   /** Model bağlantısı kaç kez koptu/yeniden denendi. */
   retries?: number;
   effort?: AgentEffort;
+  /** Turda C/C++ kodu ya da derleme dosyası değiştiyse doğrulama durumu (yoksa alan yok). */
+  dogrulama?: TurnVerification;
+}
+
+/**
+ * derlendi: son değişiklikten sonra başarılı derleme var ve derleyici hatası kalmadı.
+ * hatali: değişen dosyalarda derleyici hataları duruyor. derlenmedi: değişiklikten sonra başarılı derleme yok.
+ */
+export interface TurnVerification {
+  durum: 'derlendi' | 'hatali' | 'derlenmedi';
+  /** Derleyici hatası kalan dosyalar (göreli yol → hata sayısı). */
+  hatalar?: Record<string, number>;
 }
 
 export type PermissionKind = 'dosya' | 'komut' | 'okuma';

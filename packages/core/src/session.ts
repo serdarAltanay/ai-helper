@@ -2,6 +2,7 @@
 // Tüm durum değişiklikleri olay (AgentEvent) olarak kaydedilir ve AYNI `apply` fonksiyonundan geçer;
 // böylece diskten yüklenen oturum, canlı oturumla birebir aynı geçmişi (bağlamı) kurar.
 import { randomBytes } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 import type {
   AgentEffort,
@@ -14,6 +15,7 @@ import type {
   PermissionDecision,
   PermissionRequest,
   TodoItem,
+  ToolchainEntry,
   TurnSummary,
   UndoResult,
 } from '@ajan/protocol';
@@ -24,7 +26,8 @@ import { Checkpoints } from './checkpoint.ts';
 import { decide, type ActionKind, type Grants } from './permissions.ts';
 import { isInputError, type DocsHooks, type EmbeddedEnv, type GateRequest, type GateResult, type ToolContext, type ToolOutcome } from './tools.ts';
 import { findTool, toolsFor, type Caps } from './registry.ts';
-import { detectProject, discoverTools, isCProject, toolPath, toolPathDirs } from '@ajan/embedded';
+import { C_SOURCE_RE, detectProject, discoverTools, inferCommands, isCProject, quickCheck, toolPath, toolPathDirs, type QuickCheckResult } from '@ajan/embedded';
+import { checkNote, isCodePath, nudgeText, TurnVerify } from './verify.ts';
 import { agentSystemPrompt, embeddedPromptInfo, readProjectNotes } from './prompt.ts';
 import { auditAppend, newSessionId, readSessionEvents, SessionLog, titleFrom } from './store.ts';
 import { clip, decodeText } from './text.ts';
@@ -140,6 +143,7 @@ interface TurnStats {
   tokens: { prompt: number; completion: number };
   stepLimit: boolean;
   retries: number;
+  verify: TurnVerify;
 }
 
 interface ModelReply {
@@ -197,7 +201,7 @@ export class AgentSession {
   private highMissing = false;
   private updatedAt: string;
   /** Araç zinciri ve proje (oturumun ilk turunda bir kez; sistem istemi sabit kalsın diye). */
-  private env: { embedded: EmbeddedEnv | null; extraPath: string[]; promptInfo: string | null; caps: Caps } | null = null;
+  private env: { embedded: EmbeddedEnv | null; tools: ToolchainEntry[]; extraPath: string[]; promptInfo: string | null; caps: Caps } | null = null;
 
   private constructor(root: string, id: string, cfg: AgentConfig, host: AgentHost, created: string, mode: AgentMode) {
     this.guard = new PathGuard(root);
@@ -439,12 +443,13 @@ export class AgentSession {
     this.abort = ac;
     const started = Date.now();
     const turn = this.turn + 1;
-    const stats: TurnStats = { toolCalls: 0, denied: 0, commands: [], steps: 0, tokens: { prompt: 0, completion: 0 }, stepLimit: false, retries: 0 };
+    const stats: TurnStats = { toolCalls: 0, denied: 0, commands: [], steps: 0, tokens: { prompt: 0, completion: 0 }, stepLimit: false, retries: 0, verify: new TurnVerify() };
     let error: string | undefined;
     this.updatedAt = new Date().toISOString();
     try {
       this.record({ t: 'user', turn, text, at: this.updatedAt });
       await this.prepareEnv();
+      await this.upgradeEnv();
       await this.resolveContext();
       let lengthContinues = 0;
       for (let step = 0; ; step++) {
@@ -470,6 +475,17 @@ export class AgentSession {
             this.record({ t: 'notice', text: 'Model yanıtı uzunluk sınırında kesildi; devam etmesi isteniyor.' });
             this.record({ t: 'steer', turn, text: LENGTH_TEXT_NOTE });
             continue;
+          }
+          // Kod değişti ama derlenmedi / derleyici hatası kaldı: bir kez uyar, devam ettir.
+          if (!ac.signal.aborted && stats.verify.lastChange) {
+            await stats.verify.refresh((rel) => this.recheck(rel, ac.signal));
+            if (this.mode !== 'plan' && !stats.verify.nudged && stats.verify.pending()) {
+              stats.verify.nudged = true;
+              await this.upgradeEnv();
+              this.record({ t: 'notice', text: 'Değiştirilen kod doğrulanmadı; modelden derleyip hataları düzeltmesi istendi.' });
+              this.record({ t: 'steer', turn, text: nudgeText(stats.verify, this.buildHint()) });
+              continue;
+            }
           }
           break;
         }
@@ -498,6 +514,72 @@ export class AgentSession {
     }
   }
 
+  // ------------------------------------------------------------ doğrulama (derleyici denetimi)
+
+  /** Yazılan C/C++ dosyasını derleyiciyle denetler; derleme komutlarını ve derleme aracını izler. */
+  private async afterTool(name: string, args: Record<string, unknown>, out: ToolOutcome, stats: TurnStats, commandsBefore: number, signal: AbortSignal): Promise<ToolOutcome> {
+    const v = stats.verify;
+    v.commands(stats.commands.slice(commandsBefore));
+    if (name === 'build' && out.ok) v.built();
+    if ((name !== 'write_file' && name !== 'edit_file') || !out.ok || typeof args.path !== 'string') return out;
+    let abs: string;
+    try {
+      abs = this.guard.resolve(args.path);
+    } catch {
+      return out;
+    }
+    const rel = this.guard.rel(abs);
+    if (!isCodePath(rel)) return out;
+    v.codeChanged();
+    if (!C_SOURCE_RE.test(rel)) return out;
+    const r = await this.quickCheckFile(abs, signal);
+    if (!r) return out;
+    if (!r.timedOut) v.checked(rel, r.errors);
+    return { ...out, output: out.output + checkNote(r, v.shown) };
+  }
+
+  private async quickCheckFile(abs: string, signal: AbortSignal): Promise<QuickCheckResult | null> {
+    if (!this.env?.tools.length || signal.aborted) return null;
+    try {
+      return await quickCheck({ root: this.root, file: abs, project: detectProject(this.root), tools: this.env.tools, extraPath: this.env.extraPath, signal, timeoutMs: 30_000 });
+    } catch {
+      return null;
+    }
+  }
+
+  /** Hata kaydı olan dosyanın güncel hata sayısı (dosya silindiyse 0, denetlenemezse null). */
+  private async recheck(rel: string, signal: AbortSignal): Promise<number | null> {
+    const abs = path.join(this.root, ...rel.split('/'));
+    if (!existsSync(abs)) return 0;
+    const r = await this.quickCheckFile(abs, signal);
+    return r && !r.timedOut ? r.errors : null;
+  }
+
+  /** Uyarıda modele önerilen derleme yolu. */
+  private buildHint(): string {
+    try {
+      const p = detectProject(this.root);
+      const cmd = p.commands.derleme ?? inferCommands(p, this.env?.tools ?? []).derleme;
+      if (this.env?.caps.cpp) return `build aracıyla derle${cmd ? ` (komut: ${cmd})` : ''}`;
+      if (cmd) return `run_command ile derle: \`${cmd}\``;
+    } catch {
+      /* proje okunamadı */
+    }
+    return 'değişen dosyaları run_command ile derleyiciyle derle (proje çok dosyalıysa bir CMakeLists.txt de yaz ve onunla derle)';
+  }
+
+  /** Oturum boş/C dışı bir klasörde başladıysa ve sonradan C/C++ projesi olduysa derleme araçlarını aç. */
+  private async upgradeEnv(): Promise<void> {
+    if (!this.env || this.env.caps.cpp) return;
+    try {
+      if (!isCProject(detectProject(this.root))) return;
+    } catch {
+      return;
+    }
+    this.env = null;
+    await this.prepareEnv();
+  }
+
   // ------------------------------------------------------------ ortam (araç zinciri, proje)
 
   private async prepareEnv(): Promise<void> {
@@ -507,6 +589,7 @@ export class AgentSession {
       const p = detectProject(this.root);
       const cpp = isCProject(p);
       this.env = {
+        tools,
         extraPath: toolPathDirs(tools),
         embedded: cpp ? { tools, changedFiles: () => this.checkpoints.paths() } : null,
         promptInfo: cpp ? embeddedPromptInfo(p, tools) : null,
@@ -518,7 +601,7 @@ export class AgentSession {
         },
       };
     } catch {
-      this.env = { extraPath: [], embedded: null, promptInfo: null, caps: {} };
+      this.env = { tools: [], extraPath: [], embedded: null, promptInfo: null, caps: {} };
     }
   }
 
@@ -775,6 +858,7 @@ export class AgentSession {
       extraPath: this.env?.extraPath ?? [],
     };
 
+    const commandsBefore = stats.commands.length;
     let out: ToolOutcome;
     if (!def) out = { ok: false, output: `Bilinmeyen veya bu modda kullanılamayan araç: ${call.name}` };
     else if (argError) out = { ok: false, output: argError };
@@ -786,6 +870,7 @@ export class AgentSession {
       }
     }
     if (out.denied) stats.denied++;
+    out = await this.afterTool(call.name, args, out, stats, commandsBefore, signal);
     this.record({
       t: 'tool_result',
       id: call.id,
@@ -929,6 +1014,7 @@ export class AgentSession {
       tokens: stats.tokens,
       stepLimit: stats.stepLimit,
       retries: stats.retries,
+      dogrulama: stats.verify.status(),
       effort: this.effort,
     };
   }

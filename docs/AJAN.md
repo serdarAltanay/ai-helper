@@ -95,7 +95,8 @@ ajan
 | `ajan "görev" --mod otomatik --json` | Başsız çalışma: satır başına bir JSON olay, son satır özet (§2.4) |
 
 Oturum içinde: `/mod sor|otomatik|plan`, `/efor hizli|normal|yuksek|derin`, `/model [ad|otomatik]`, `/geri-al [tur] [--zorla]`, `/baglam`,
-`/oturumlar`, `/devam`, `/yeni`, `/yardim`, `/cikis`. **Ctrl+C** çalışan görevi durdurur; iki kez basılırsa çıkar.
+`/oturumlar`, `/devam`, `/yeni`, `/yardim`, `/cikis`. Türkçe klavyede `/` yerine `\` basılırsa (`\efor yuksek`) de komut sayılır.
+**Ctrl+C** çalışan görevi durdurur; iki kez basılırsa çıkar.
 İzin sorusunda: `[e]` evet, `[o]` oturum boyunca, `[t]` tümüne onay (otomatik), `[h]` hayır (ardından isteğe bağlı not).
 
 ### 2.1 Efor
@@ -250,7 +251,10 @@ konuşmada "Bağlam özetlendi" çizgisi görünür.
 - "Bu turdaki değişiklikler için docs/inceleme-raporu.docx olarak bir inceleme raporu yaz."
 
 Ajan register adı, adres veya zamanlama değeri gerektiğinde önce koleksiyonlarda arar ve bulduğu bilgiyi kaynak
-göstererek kullanır. Koleksiyonlara doküman eklemek yöneticinin işidir: [DOKUMANLAR.md](DOKUMANLAR.md).
+göstererek kullanır. Aramada en yakın parçalar bile ilgisizse (yeniden sıralama puanı 0,05'in altında) ajana parçalar
+gösterilmez; "bu konuda belge yok, uydurma" denir. Böylece ör. bir üreticinin kartı için kılavuz yokken alakasız bir
+register tablosu bağlam sanılmaz. Ajanın bir ürün için doğru kod yazması isteniyorsa o ürünün kılavuzu koleksiyona,
+SDK başlık dosyaları projeye eklenmelidir. Koleksiyonlara doküman eklemek yöneticinin işidir: [DOKUMANLAR.md](DOKUMANLAR.md).
 
 Oluşturulan .docx dosyası Word ile açılıp kontrol edilmelidir. Görseller belgeye eklenmez, yerlerine "[Görsel: …]"
 yazılır.
@@ -270,6 +274,23 @@ Klasörde C/C++ projesi algılanırsa (CMake, Makefile, CubeMX, kaynak dosyalar)
 
 Arayüzde sonuçlar bulgu listesi, bellek çubukları, test özeti ve dosyaya göre gruplanmış konum listesi olarak
 görünür. Bir bölge %90'ı aşarsa ajan uyarır.
+
+### Derleyici denetimi ve tur doğrulaması
+
+Küçük modeller "derle ve doğrula" talimatını sık atlar; bu yüzden denetim modelden bağımsız yapılır:
+
+- **Anında denetim:** ajan bir C/C++ dosyası yazdığında ya da düzenlediğinde dosya derleyiciyle sözdizimi/tip
+  denetiminden geçirilir (`-fsyntax-only`; bayraklar `compile_commands.json`'dan, yoksa clang/gcc ile dosyanın
+  klasörü, proje kökü ve include klasörlerinden). Hatalar araç sonucuna eklenir, model hemen düzeltir. Bulunamayan
+  bir üretici başlığı (ör. `UeiDaq.h`) bildirilir; model o API'yi uydurmamalı, SDK'yı istemelidir.
+- **Tur sonu denetimi:** turda C/C++ ya da CMake/Make dosyası değiştiyse ve model, son değişiklikten sonra başarılı
+  bir derleme yapmadan (`build` aracı ya da `cmake --build`, `make`, `ninja`, `clang`, `gcc`… komutu) ya da
+  derleyici hataları dururken turu bitirmek isterse bir kez uyarılır ve devam eder. Klasör oturum başında boş
+  olup tur içinde C/C++ projesine döndüyse `build` aracı o anda açılır.
+- **Tur özeti:** kod değişen turda "Doğrulama: derlendi / derlenmedi / derleyici hataları var" satırı (arayüzde
+  rozet) görünür. "derlenmedi" yazan turun kodu çalıştırılmadan önce derlenmelidir.
+
+Anında denetim bağlama (link) hatalarını yakalamaz; onları tur sonu derlemesi yakalar.
 
 ### Kod gezinme (clangd)
 

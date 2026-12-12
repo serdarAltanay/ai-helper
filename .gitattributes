@@ -1,0 +1,3 @@
+# Windows toplu dosyaları CRLF olmalı (LF ile cmd.exe satırları yanlış okur)
+*.cmd text eol=crlf
+*.bat text eol=crlf

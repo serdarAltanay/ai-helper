@@ -172,6 +172,7 @@ function printSummary(s: TurnSummary, canUndo: boolean): void {
       console.log(`   Komut             ${cmd.command.length > 70 ? `${cmd.command.slice(0, 69)}…` : cmd.command} → ${code}`);
     }
   }
+  if (s.dogrulama) console.log(`   Doğrulama         ${verifyText(s.dogrulama, c)}`);
   if (s.context) {
     const pct = Math.round((s.context.used / s.context.limit) * 100);
     console.log(c.dim(`   Bağlam            %${pct} (${fmtTokens(s.context.used)} / ${fmtTokens(s.context.limit)} token)`));
@@ -180,6 +181,12 @@ function printSummary(s: TurnSummary, canUndo: boolean): void {
     console.log(c.dim(`   Token             istem ${fmtTokens(s.tokens.prompt)} · üretim ${fmtTokens(s.tokens.completion)} · ${s.steps ?? 0} adım · efor ${s.effort ? EFFORT_LABEL[s.effort] : '—'}`));
   }
   if (s.files.length && canUndo) console.log(c.dim('   Geri almak için   /geri-al'));
+}
+
+function verifyText(v: NonNullable<TurnSummary['dogrulama']>, col: { green: (x: string) => string; red: (x: string) => string }): string {
+  if (v.durum === 'derlendi') return col.green('derlendi');
+  if (v.durum === 'hatali') return col.red(`derleyici hataları var: ${Object.entries(v.hatalar ?? {}).map(([f, n]) => `${f} (${n})`).join(', ')}`);
+  return col.red('derlenmedi: kod doğrulanmadı');
 }
 
 export interface CliOptions {
@@ -450,7 +457,7 @@ export async function runCli(o: CliOptions): Promise<number> {
         break;
       }
     }
-    const text = line.trim();
+    const text = komutYazimi(line.trim());
     if (!text) continue;
 
     if (text.startsWith('/')) {
@@ -608,4 +615,16 @@ async function runJson(o: CliOptions): Promise<number> {
     }),
   );
   return s?.error ? 1 : 0;
+}
+
+/** Oturum komutlarının adları (cli içindeki switch ile aynı). */
+const KOMUTLAR = new Set(['cikis', 'çıkış', 'exit', 'yardim', 'yardım', 'help', 'mod', 'efor', 'model', 'geri-al', 'baglam', 'bağlam', 'oturumlar', 'devam', 'yeni']);
+
+/**
+ * Türkçe klavyede "/" yerine sık sık "\" basılır: "\efor yuksek" de komut sayılır. Yalnızca bilinen komut adlarında;
+ * "\n" gibi başka metinler olduğu gibi modele gider.
+ */
+export function komutYazimi(text: string): string {
+  const m = /^\\([^\s\\/]+)(\s|$)/.exec(text);
+  return m && KOMUTLAR.has(m[1]!.toLocaleLowerCase('tr')) ? `/${text.slice(1)}` : text;
 }

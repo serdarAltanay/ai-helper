@@ -296,6 +296,20 @@ export function SummaryCard({
           {s.tokens && s.tokens.prompt + s.tokens.completion > 0 ? ` · ${fmtTok(s.tokens.prompt)}/${fmtTok(s.tokens.completion)} token` : ''}
         </span>
         <span className="grow" />
+        {s.dogrulama && (
+          <span
+            className={`badge ${s.dogrulama.durum === 'derlendi' ? 'plain' : 'err'}`}
+            title={
+              s.dogrulama.durum === 'derlendi'
+                ? 'Son değişiklikten sonra proje başarıyla derlendi'
+                : s.dogrulama.durum === 'hatali'
+                  ? `Derleyici hataları: ${Object.entries(s.dogrulama.hatalar ?? {}).map(([f, n]) => `${f} (${n})`).join(', ')}`
+                  : 'Bu turda değişen kod derlenmedi; doğrulanmadı'
+            }
+          >
+            {s.dogrulama.durum === 'derlendi' ? 'derlendi' : s.dogrulama.durum === 'hatali' ? 'derleyici hatası var' : 'derlenmedi'}
+          </span>
+        )}
         {s.files.length > 0 &&
           (undone ? (
             <span className="badge plain">geri alındı</span>

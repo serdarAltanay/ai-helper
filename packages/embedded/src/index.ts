@@ -6,6 +6,7 @@ export { discoverTools, clearToolCache, knownToolDirs, toolPathDirs, toolPath, t
 export { detectProject, isCProject, pickLinkerScript, summarizeProject } from './project.ts';
 export { parseCommands, readCommands, inferCommands, draftAjanMd, andThen, type InferredCommands } from './ajanmd.ts';
 export { prepareTidyDb, cdbFiles, splitCommand } from './compiledb.ts';
+export { quickCheck, isBuildCommand, missingInclude, C_SOURCE_RE, BUILD_FILE_RE, type QuickCheckResult, type QuickCheckOptions } from './quick-check.ts';
 export { Clangd, clangdFor, closeAllClangd, cleanHover, findSymbolColumn, readSource, fromUri, symbolKind, LspError, type ClangdOptions, type CodeLoc, type SymbolHit, type OutlineItem, type CallHit, type ClangdDiag } from './clangd.ts';
 export { FrameReader, frame, LspConnection } from './lsp.ts';
 export { parseMisraRuleTexts, loadMisraRuleTexts, decodeRuleTexts, annotateMisra, misraSummary, misraRuleId, describeRuleSet, type MisraRule, type MisraRuleSet, type MisraCategory } from './misra.ts';

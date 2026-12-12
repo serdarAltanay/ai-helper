@@ -823,6 +823,33 @@ const readDocumentTool: ToolDef = {
   },
 };
 
+/**
+ * Yeniden sıralama (reranker) puanı bu eşiğin altındaki parçalar ilgisiz sayılır. Qwen3-Reranker puanı 0–1 olasılıktır:
+ * ölçümde ilgili parçalar 0,45–0,999, ilgisiz olanlar 0,001–0,004 aldı.
+ */
+export const RERANK_RELEVANCE_MIN = 0.05;
+
+export const NO_RELEVANT_DOCS =
+  'Bu soruyla ilgili belge bulunamadı: kurumun doküman koleksiyonlarında bu konu yok (en yakın parçalar bile ilgisiz). ' +
+  'Bilgiyi belgeden aldığını söyleme; API, komut, register ya da değer uydurma. Kullanıcıya bu konuda belge olmadığını söyle ' +
+  've gerekiyorsa ilgili kılavuzu/datasheet\'i Yönetim → Belgeler\'e eklemesini öner.';
+
+/**
+ * İlgisiz sonuçları ayırır (yeniden sıralama puanı eşiğin altında). Yeniden sıralama yoksa hiçbir parça elenmez;
+ * hepsi yalnızca vektör benzerliğiyle bulunduysa (anahtar kelime eşleşmesi yok) "caution" döner: farklı dilde
+ * yazılmış ilgili bir belge de olabilir, ilgisiz bir parça da.
+ */
+export function splitWeakHits(res: RagSearchResult): { hits: RagSearchResult['hits']; weak: RagSearchResult['hits']; caution: boolean } {
+  if (res.modes.rerank) {
+    return { hits: res.hits.filter((h) => h.score >= RERANK_RELEVANCE_MIN), weak: res.hits.filter((h) => h.score < RERANK_RELEVANCE_MIN), caution: false };
+  }
+  return { hits: res.hits, weak: [], caution: res.hits.every((h) => !h.via.includes('kelime')) };
+}
+
+const VECTOR_ONLY_NOTE =
+  '[Dikkat: bu parçaların hiçbiri aranan kelimeleri içermiyor, yalnızca anlam benzerliğiyle bulundu. Soruyla gerçekten ' +
+  'ilgili olup olmadığını kontrol et; ilgisizse kullanıcıya bu konuda belge bulunamadığını söyle ve bilgi uydurma.]\n\n';
+
 const searchDocsTool: ToolDef = {
   readonly: true,
   requires: 'docs',
@@ -856,13 +883,17 @@ const searchDocsTool: ToolDef = {
     }
     const notes = res.notes.length ? `[not: ${res.notes.join(' ')}]\n\n` : '';
     if (!res.hits.length) return { ok: true, output: `${notes}Sonuç yok. Farklı terimlerle (register/alan adı, İngilizce karşılık) yeniden dene.` };
-    const body = res.hits
+    const { hits, weak, caution } = splitWeakHits(res);
+    const weakList = weak.map((h) => `${h.documentName}${h.heading ? ` — ${short(h.heading, 60)}` : ''}`).join('; ');
+    if (!hits.length) return { ok: true, output: `${notes}${NO_RELEVANT_DOCS}\n(En yakın ama ilgisiz parçalar: ${weakList})` };
+    const weakNote = weak.length ? `\n\n(${weak.length} parça daha bulundu ama ilgisiz görünüyor, gösterilmedi: ${weakList})` : '';
+    const body = hits
       .map((h, i) => {
         const pages = h.pageFrom ? `, s. ${h.pageFrom}${h.pageTo && h.pageTo !== h.pageFrom ? `–${h.pageTo}` : ''}` : '';
         return `[${i + 1}] ${h.documentName}${pages} (${h.collectionId})${h.heading ? ` — ${h.heading}` : ''}\n${h.text}`;
       })
       .join('\n\n---\n\n');
-    return { ok: true, output: clip(`${notes}${body}\n\n(Kullanıcıya aktarırken doküman adı ve sayfa ile kaynak göster.)`, 60_000) };
+    return { ok: true, output: clip(`${notes}${caution ? VECTOR_ONLY_NOTE : ''}${body}${weakNote}\n\n(Kullanıcıya aktarırken doküman adı ve sayfa ile kaynak göster.)`, 60_000) };
   },
 };
 

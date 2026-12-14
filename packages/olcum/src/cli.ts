@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// ajan-olcum: ölçüm düzeneği komut satırı.  node packages/olcum/src/cli.ts <komut> [seçenekler]
+// yonga-olcum: ölçüm düzeneği komut satırı.  node packages/olcum/src/cli.ts <komut> [seçenekler]
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,9 +14,9 @@ import { jsonAl, modelUcu } from './http.ts';
 import { karsilastirMarkdown, kosuOku } from './rapor.ts';
 import { sahteModelBaslat, type SahteYanit } from './sahte.ts';
 
-const YARDIM = `ajan-olcum — ölçüm düzeneği
+const YARDIM = `yonga-olcum — ölçüm düzeneği
 
-Kullanım: ajan-olcum <komut> [seçenekler]     (depoda: npm run olcum -- <komut> …)
+Kullanım: yonga-olcum <komut> [seçenekler]     (depoda: npm run olcum -- <komut> …)
 
 Komutlar
   hiz           OpenAI uyumlu bir ucun hızını ölçer (ilk token, istem işleme, üretim, eşzamanlı verim)
@@ -53,7 +53,7 @@ gorev
   --ollama-url <url>         [http://127.0.0.1:11434/v1]
   --ollama-num-ctx <n>       Ollama isteğine options.num_ctx ekler (bkz. uyarı: sunucu tarafı ayar gerekir)
   --claude-yedek             Anthropic sunucu tarafı yedek modeli aç (fallbacks:"default"; varsayılan kapalı)
-  --ajan <dosya>             ajan giriş dosyası  [OLCUM_AJAN → kurulu paketteki ajan → apps/agent/src/main.ts]
+  --yonga <dosya>             ajan giriş dosyası  [OLCUM_YONGA → kurulu paketteki ajan → apps/agent/src/main.ts]
   --maks-adim <n>            ajanın tur başına model çağrısı sınırı
   --sure-carpani 1           görev sureSn değerlerini çarp (yavaş donanım için)
   --sakla                    geçici çalışma klasörlerini silme
@@ -70,7 +70,7 @@ sahte-model [--port 8899] [--senaryo dosya.json] [--llama] [--gecikme-ms 0] [--i
 
 Araçlar (gorev, dogrula-set)
   --arac <kimlik>=<yol>      ör. --arac cppcheck=D:/araclar/cppcheck/cppcheck.exe (tekrarlanabilir)
-  --ajan-ayar <config.json>  araç yollarını bu ajan ayarından al (varsayılan: AJAN_HOME/.ajan config.json)
+  --ajan-ayar <config.json>  araç yollarını bu ajan ayarından al (varsayılan: YONGA_HOME/.yonga config.json)
   Yer tutucular: {clang} {clang++} {cppcheck} {qemu-system-arm} {cmake} {ninja} {python} {node} {exe} {ortak}
 
 Çıkış kodları: 0 tamam · 1 hata/bozuk görev · 2 kullanım hatası · 3 onay gerekli (ücretli hedef, --onay yok)`;
@@ -255,7 +255,7 @@ async function dogrulaKomutu(a: Argumanlar): Promise<number> {
   const cikti = a.str('cikti');
   if (cikti) {
     mkdirSync(path.dirname(path.resolve(cikti)), { recursive: true });
-    writeFileSync(path.resolve(cikti), JSON.stringify({ arac: 'ajan-olcum dogrula-set', tarih: new Date().toISOString(), set, araclar: arac.surumler, sonuclar }, null, 2));
+    writeFileSync(path.resolve(cikti), JSON.stringify({ arac: 'yonga-olcum dogrula-set', tarih: new Date().toISOString(), set, araclar: arac.surumler, sonuclar }, null, 2));
     log(`Yazıldı: ${path.resolve(cikti)}`);
   }
   return bozuk.length ? 1 : 0;

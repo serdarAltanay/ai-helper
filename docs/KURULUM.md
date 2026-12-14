@@ -1,4 +1,4 @@
-# Ajan — Kurulum, Güncelleme ve Bakım
+# Yonga — Kurulum, Güncelleme ve Bakım
 
 Bu belge sahaya kurulumu anlatır:
 
@@ -27,21 +27,21 @@ Bütün paketler tek bir klasöre (USB disk, harici disk ya da ağ paylaşımı)
 
 ```
 TESLIM\
-  ajan-0.5.0-win32-x64\                    uygulama: kur.cmd, node\, app\  (kurulum buradan başlar)
-  ajan-motor-b13007-cuda12.4-win32-x64\    model motoru: llama-server.exe, CUDA kitaplıkları, VC++ DLL'leri
-  ajan-modeller-K1.5-2026.12.10\           K1.5 model seti: katalog.json + modeller\<kimlik>\*.gguf
-  ajan-modeller-K0-2026.12.10\             (isteğe bağlı) başka katmanlar
-  ajan-araclar-2026.12.1-win32-x64\        clang, cmake, ninja, cppcheck, python, qemu …
-  ajan-bagimliliklar-2026.12.10-win32-x64\ vc_redist.x64.exe, (isteğe bağlı) NVIDIA sürücüsü
+  yonga-0.5.0-win32-x64\                    uygulama: kur.cmd, node\, app\  (kurulum buradan başlar)
+  yonga-motor-b13007-cuda12.4-win32-x64\    model motoru: llama-server.exe, CUDA kitaplıkları, VC++ DLL'leri
+  yonga-modeller-K1.5-2026.12.10\           K1.5 model seti: katalog.json + modeller\<kimlik>\*.gguf
+  yonga-modeller-K0-2026.12.10\             (isteğe bağlı) başka katmanlar
+  yonga-araclar-2026.12.1-win32-x64\        clang, cmake, ninja, cppcheck, python, qemu …
+  yonga-bagimliliklar-2026.12.10-win32-x64\ vc_redist.x64.exe, (isteğe bağlı) NVIDIA sürücüsü
 ```
 
 | Paket | İçerik | Gerekli mi |
 |-------|--------|------------|
-| `ajan-<sürüm>` | Uygulama, taşınabilir Node.js, web arayüzü, belgeler, ölçüm düzeneği | Her rolde |
-| `ajan-motor-…` | llama.cpp `llama-server` + CUDA kitaplıkları + VC++ çalışma zamanı (yerel kopya) | Sunucu / tek bilgisayar |
-| `ajan-modeller-<katman>-…` | Katmanın modelleri (GGUF) ve kataloğu | Sunucu / tek bilgisayar |
-| `ajan-araclar-…` | Ajanın derleme/analiz/test araçları | Geliştirici / tek bilgisayar |
-| `ajan-bagimliliklar-…` | Sistem bileşenleri için kurulum dosyaları | Önerilir (bkz. §3.2) |
+| `yonga-<sürüm>` | Uygulama, taşınabilir Node.js, web arayüzü, belgeler, ölçüm düzeneği | Her rolde |
+| `yonga-motor-…` | llama.cpp `llama-server` + CUDA kitaplıkları + VC++ çalışma zamanı (yerel kopya) | Sunucu / tek bilgisayar |
+| `yonga-modeller-<katman>-…` | Katmanın modelleri (GGUF) ve kataloğu | Sunucu / tek bilgisayar |
+| `yonga-araclar-…` | Ajanın derleme/analiz/test araçları | Geliştirici / tek bilgisayar |
+| `yonga-bagimliliklar-…` | Sistem bileşenleri için kurulum dosyaları | Önerilir (bkz. §3.2) |
 
 Her paket klasöründe şunlar bulunur:
 
@@ -58,7 +58,7 @@ Node'un tek dosya uygulaması (SEA) için iki şey gerekir: kodun bir paketleyic
 `postject` ile exe'ye gömülmesi. Bu, iki ek araç ve her sürümde ayrı bir derleme adımı demektir. PDF okuyucu (pdfjs) da
 çalışırken diskte dosya ister.
 
-Bunun yerine paket taşınabilir `node.exe`, kaynak ve bağımlılıklardan oluşur; `app\baslat.mjs`, `@ajan/*` adlarını paket
+Bunun yerine paket taşınabilir `node.exe`, kaynak ve bağımlılıklardan oluşur; `app\baslat.mjs`, `@yonga/*` adlarını paket
 içindeki klasörlere çözer. Sonuç: derleme adımı yok, hata yığınları kaynak satırlarını gösterir, tek kişi bakabilir.
 
 ## 2. Paketleri hazırlama (geliştirme bilgisayarında)
@@ -69,8 +69,8 @@ içindeki klasörlere çözer. Sonuç: derleme adımı yok, hata yığınları k
 npm run paket:anahtar
 ```
 
-- Özel anahtar `%USERPROFILE%\.ajan-imza\imza-ozel.pem` dosyasına yazılır. Başka bir yer için
-  `AJAN_IMZA_ANAHTARI` ortam değişkenini ya da `-- --anahtar <dosya>` seçeneğini kullanın.
+- Özel anahtar `%USERPROFILE%\.yonga-imza\imza-ozel.pem` dosyasına yazılır. Başka bir yer için
+  `YONGA_IMZA_ANAHTARI` ortam değişkenini ya da `-- --anahtar <dosya>` seçeneğini kullanın.
 - Komut bir **parmak izi** yazdırır (ör. `049D F464 54B3 C962 …`). Bunu kâğıda yazın. Kurulum yapan kişi
   `BENIOKU.txt` içindeki değerle karşılaştırır.
 - **Özel anahtarı en az iki ayrı ortama yedekleyin** (ör. iki USB bellek, biri kilitli dolapta).
@@ -91,7 +91,7 @@ npm run paket
 ```
 
 Sırasıyla `typecheck`, `npm test` ve `npm run build` çalışır. Biri başarısız olursa paket üretilmez.
-Çıktı: `dist\paket\ajan-<sürüm>-win32-x64\`. Seçenekler (`npm run paket -- …`):
+Çıktı: `dist\paket\yonga-<sürüm>-win32-x64\`. Seçenekler (`npm run paket -- …`):
 
 | Seçenek | Anlamı |
 |---------|--------|
@@ -125,7 +125,7 @@ araclar\
 npm run paket:araclar -- D:\hazirlik\araclar --surum 2026.12.1
 ```
 
-Ajan bu klasörde kökü, `*\bin` ve `*` alt klasörlerini arar ([AJAN.md §7](AJAN.md#araçların-bulunması)).
+Ajan bu klasörde kökü, `*\bin` ve `*` alt klasörlerini arar ([YONGA.md §7](YONGA.md#araçların-bulunması)).
 Bağımlılık denetimi **clang, cmake, ninja ve cppcheck**'i zorunlu, python, git ve qemu-system-arm'ı isteğe bağlı sayar.
 
 ### 2.5 Motor paketi
@@ -186,11 +186,11 @@ npm run paket:bagimliliklar -- --surum 2026.12.10 --nvidia D:\hazirlik\nvidia\58
 1. Bütün paketleri (§1) aynı anahtarla üretin ve tek bir klasöre kopyalayın.
 2. Teslim diskinin bir kopyasını arşivde saklayın. Aynı disk sonradan onarım ve yeniden kurulum için de kullanılır.
 
-Kurulum `ajan-<sürüm>-win32-x64\kur.cmd` ile başlar. Sihirbaz yanındaki diğer paketleri kendisi bulur.
+Kurulum `yonga-<sürüm>-win32-x64\kur.cmd` ile başlar. Sihirbaz yanındaki diğer paketleri kendisi bulur.
 
 ## 3. İlk kurulum: sihirbaz ve roller
 
-`ajan-<sürüm>-win32-x64\kur.cmd` çift tıklanır. Sihirbaz önce rolü sorar:
+`yonga-<sürüm>-win32-x64\kur.cmd` çift tıklanır. Sihirbaz önce rolü sorar:
 
 | Rol | Ne kurulur | Yönetici izni |
 |-----|------------|---------------|
@@ -213,7 +213,7 @@ siz onaylarsınız. Sonra sırasıyla:
    olarak özete yazılır.
 6. **Yönetici parolası** (gizli giriş, iki kez).
 7. **Özet ve onay.** Ardından kurulum:
-   1. Uygulama dosyalarını doğrulayıp kurulum klasörüne (varsayılan `C:\Ajan`) kopyalar.
+   1. Uygulama dosyalarını doğrulayıp kurulum klasörüne (varsayılan `C:\Yonga`) kopyalar.
    2. Eksik sistem bileşenlerini kurar (§3.2).
    3. Motoru ve modelleri doğrulayarak kopyalar ve motor planını üretir.
    4. Açılışta oturum açmadan başlayan hizmeti kurar ve hazır olmasını bekler.
@@ -225,13 +225,13 @@ siz onaylarsınız. Sonra sırasıyla:
 **Sessiz kurulum** (bütün sorular bayrakla; `--evet` hiç soru sormaz). Yönetici komut isteminde:
 
 ```powershell
-.\kur.cmd --rol sunucu --hedef C:\Ajan --katman K1.5 --parola-dosyasi D:\parola.txt --ag 192.168.1.0/24 --evet
+.\kur.cmd --rol sunucu --hedef C:\Yonga --katman K1.5 --parola-dosyasi D:\parola.txt --ag 192.168.1.0/24 --evet
 ```
 
 | Seçenek | Anlamı |
 |---------|--------|
 | `--rol tek\|sunucu\|istemci` | Rol |
-| `--hedef <klasör>` | Kurulum klasörü (sunucu `C:\Ajan`, istemci `%LOCALAPPDATA%\Programs\Ajan`) |
+| `--hedef <klasör>` | Kurulum klasörü (sunucu `C:\Yonga`, istemci `%LOCALAPPDATA%\Programs\Yonga`) |
 | `--motor <paket>`, `--modeller <paket>` | Paketi elle seçer (varsayılan: teslim diskinden) |
 | `--katman K1.5` | Katmanı elle seçer (model paketinde o katman olmalı) |
 | `--model-klasoru <klasör>` | Modeller başka bir diske |
@@ -261,8 +261,8 @@ Kurulumdan sonra:
 ### Kurulum klasörü
 
 ```
-C:\Ajan\
-  ajan.cmd  ajan-kurulum.cmd  ajan-sunucu.cmd  ajan-olcum.cmd   başlatıcılar (etkin sürümü "aktif"ten okur)
+C:\Yonga\
+  yonga.cmd  yonga-kurulum.cmd  yonga-sunucu.cmd  yonga-olcum.cmd   başlatıcılar (etkin sürümü "aktif"ten okur)
   aktif                    etkin uygulama sürümü (tek satır)
   surumler\0.5.0\          uygulama paketi (node\, app\, MANIFEST.*)
   guvenilir-anahtar.pem    güncellemeler bu anahtarla doğrulanır
@@ -275,7 +275,7 @@ C:\Ajan\
   modeller\<kimlik>\*.gguf model dosyaları (başka diske alındıysa orada)
   sunucu\
     gateway.config.json    Gateway ayarları
-    veri\ajan.db           veritabanı
+    veri\yonga.db           veritabanı
     veri\documents\        yüklenen dokümanların özgünleri
     veri\yedekler\         veritabanı yedekleri
     motor\modeller.ini     llama.cpp router ön ayarı      ┐ kurulum üretir,
@@ -288,7 +288,7 @@ C:\Ajan\
 
 ### Denetleyici
 
-Zamanlanmış görev ("Ajan Gateway") **denetleyiciyi** (`ajan-sunucu.cmd`) çalıştırır. Denetleyici:
+Zamanlanmış görev ("Yonga Gateway") **denetleyiciyi** (`yonga-sunucu.cmd`) çalıştırır. Denetleyici:
 
 - Önce model motorlarını başlatır:
 
@@ -303,7 +303,7 @@ Zamanlanmış görev ("Ajan Gateway") **denetleyiciyi** (`ajan-sunucu.cmd`) çal
   motoru da yeniden başlatır.
 - Çıktıları günlük dosyalarına yazar; güncellemede Gateway'i durdurup yeni sürümle başlatır.
 
-| Komut (yönetici olarak, `C:\Ajan\ajan-kurulum …`) | İş |
+| Komut (yönetici olarak, `C:\Yonga\yonga-kurulum …`) | İş |
 |-----------------------------------------------------|----|
 | `durum` | Sürümler, Gateway ve motor durumu, son işlemler |
 | `hizmet-baslat` / `hizmet-durdur` | Görevi başlatır / her şeyi düzgünce kapatır |
@@ -318,7 +318,7 @@ Zamanlanmış görev ("Ajan Gateway") **denetleyiciyi** (`ajan-sunucu.cmd`) çal
 | `modelleri-tanimla` | Model sunucularını, zincirleri ve efor ayarlarını Gateway'e yeniden yazar |
 | `bagimliliklar [--kur --teslim <klasör>]` | Sistem bileşenlerini denetler / kurar (§3.2) |
 
-Görevsiz denemek için `C:\Ajan\ajan-sunucu.cmd` ön planda çalıştırılır (Ctrl+C ile kapanır).
+Görevsiz denemek için `C:\Yonga\yonga-sunucu.cmd` ön planda çalıştırılır (Ctrl+C ile kapanır).
 
 ### 3.1 Model motoru ve modeller
 
@@ -326,10 +326,10 @@ Görevsiz denemek için `C:\Ajan\ajan-sunucu.cmd` ön planda çalıştırılır 
 [MODELLER.md §2](MODELLER.md#2-donanım-katmanına-göre). Kurulumdan sonra:
 
 ```powershell
-C:\Ajan\ajan-kurulum donanim
-C:\Ajan\ajan-kurulum modeller-kur D:\TESLIM\ajan-modeller-K2-2026.12.10
-C:\Ajan\ajan-kurulum modeller-kur --katman K0
-C:\Ajan\ajan-kurulum motor-kur D:\TESLIM\ajan-motor-b13100-cuda12.4-win32-x64
+C:\Yonga\yonga-kurulum donanim
+C:\Yonga\yonga-kurulum modeller-kur D:\TESLIM\yonga-modeller-K2-2026.12.10
+C:\Yonga\yonga-kurulum modeller-kur --katman K0
+C:\Yonga\yonga-kurulum motor-kur D:\TESLIM\yonga-motor-b13100-cuda12.4-win32-x64
 ```
 
 1. Önerilen katmanı gösterir.
@@ -357,7 +357,7 @@ C:\Ajan\ajan-kurulum motor-kur D:\TESLIM\ajan-motor-b13100-cuda12.4-win32-x64
 | hiç sohbet modeli | Gateway, web ve belgeler açılır; sohbet ve ajan model eklenince çalışır. |
 
 - Bölünmüş bir GGUF'un parçası eksikse o model hiç yok sayılır. Boyutu tutmayan dosya (yarım kopya) uyarıyla atlanır.
-- `ajan-kurulum durum` ve `bagimliliklar` olmayan modelleri `YOK` diye yazar. Bu durum kurulumu durdurmaz
+- `yonga-kurulum durum` ve `bagimliliklar` olmayan modelleri `YOK` diye yazar. Bu durum kurulumu durdurmaz
   (yalnızca hiç sohbet modeli yoksa zorunlu eksik sayılır).
 - Modeli sonradan eklemek için dosyalarını model klasörüne koyup `modeller-kur` çalıştırın. Plan yeniden üretilir;
   Gateway'de modeli olmayan `yerel-*` sunucular kapatılır, model gelince yeniden açılır.
@@ -370,9 +370,9 @@ Modeller bu bilgisayarda zaten duruyorsa (USB diskten kopyalanmış, başka bir 
 gerekmez. Yolu kurulumda (`--model-yolu` ya da sihirbazın sorusu) ya da sonradan verin:
 
 ```powershell
-C:\Ajan\ajan-kurulum modeller-ekle E:\modeller --dene
-C:\Ajan\ajan-kurulum modeller-ekle E:\modeller --tasi
-C:\Ajan\ajan-kurulum modeller-ekle --model ana="E:\baska\Benim-Model-Q4_K_M.gguf"
+C:\Yonga\yonga-kurulum modeller-ekle E:\modeller --dene
+C:\Yonga\yonga-kurulum modeller-ekle E:\modeller --tasi
+C:\Yonga\yonga-kurulum modeller-ekle --model ana="E:\baska\Benim-Model-Q4_K_M.gguf"
 ```
 
 1. Ne yapılacağını yazar, dosyalara dokunmaz.
@@ -404,8 +404,8 @@ Kurulum, çalışması için gereken her şeyi denetler. Eksik olanı teslim dis
 kurar. Aynı denetim sonradan da çalıştırılabilir:
 
 ```powershell
-C:\Ajan\ajan-kurulum bagimliliklar
-C:\Ajan\ajan-kurulum bagimliliklar --kur --teslim D:\TESLIM
+C:\Yonga\yonga-kurulum bagimliliklar
+C:\Yonga\yonga-kurulum bagimliliklar --kur --teslim D:\TESLIM
 ```
 
 İlki yalnızca denetler. İkincisi eksikleri teslim diskinden kurar ve yönetici izni ister.
@@ -459,7 +459,7 @@ Komutlar denetleyiciye iletilir ve denetim kaydına düşer.
 Teslim diskini ya da paket klasörünü bir ağ paylaşımına koyun. Her bilgisayarda (yönetici hakkı gerekmez):
 
 ```powershell
-\\sunucu\paylasim\TESLIM\ajan-0.5.0-win32-x64\kur.cmd
+\\sunucu\paylasim\TESLIM\yonga-0.5.0-win32-x64\kur.cmd
 ```
 
 Çift tıklanırsa rol ve Gateway adresi sorulur. Komut satırından tek seferde:
@@ -470,19 +470,19 @@ Teslim diskini ya da paket klasörünü bir ağ paylaşımına koyun. Her bilgis
 
 Kurulum şunları yapar:
 
-- `%LOCALAPPDATA%\Programs\Ajan` altına kurar (`--hedef` ile değişir).
+- `%LOCALAPPDATA%\Programs\Yonga` altına kurar (`--hedef` ile değişir).
 - **Araç paketi** teslim diskinde varsa onu da kurar. Kurulum sonunda bağımlılık tablosu yazılır; eksik zorunlu araç
   varsa uyarı verir.
 - Kurulum klasörünü kullanıcı `PATH`'ine ekler. Yalnızca **yeni açılan** pencerelerde geçerlidir; istemiyorsanız
   `--path-yok`.
-- Başlat menüsüne "Ajan" kısayolu (`ajan ui`) ekler; istemiyorsanız `--kisayol-yok`.
-- Gateway adresini `%USERPROFILE%\.ajan\config.json` → `sunucu` alanına yazar. Diğer ayarlara dokunmaz.
+- Başlat menüsüne "Yonga" kısayolu (`yonga ui`) ekler; istemiyorsanız `--kisayol-yok`.
+- Gateway adresini `%USERPROFILE%\.yonga\config.json` → `sunucu` alanına yazar. Diğer ayarlara dokunmaz.
 
 VC++ çalışma zamanı eksikse yönetici izni olmadan kurulamaz. O zaman bir yönetici
-`ajan-kurulum bagimliliklar --kur --teslim <teslim diski>` çalıştırır.
+`yonga-kurulum bagimliliklar --kur --teslim <teslim diski>` çalıştırır.
 
-Kontrol: yeni bir komut isteminde `ajan --surum`, `ajan araclar` ve `ajan-kurulum bagimliliklar`. Kullanım için
-[AJAN.md](AJAN.md).
+Kontrol: yeni bir komut isteminde `yonga --surum`, `yonga araclar` ve `yonga-kurulum bagimliliklar`. Kullanım için
+[YONGA.md](YONGA.md).
 
 ## 5. Güncelleme
 
@@ -491,7 +491,7 @@ Kontrol: yeni bir komut isteminde `ajan --surum`, `ajan araclar` ve `ajan-kurulu
 Yeni paketi sunucuya kopyalayın, yönetici olarak:
 
 ```powershell
-C:\Ajan\ajan-kurulum guncelle D:\paketler\ajan-0.5.1-win32-x64
+C:\Yonga\yonga-kurulum guncelle D:\paketler\yonga-0.5.1-win32-x64
 ```
 
 Adımlar:
@@ -507,7 +507,7 @@ Adımlar:
 
 - `aktif` eski sürüme döner.
 - Şema değiştiyse veritabanı güncelleme öncesi yedekten geri yüklenir. Yükseltilmiş kopya
-  `ajan.db.geri-yukleme-oncesi-<tarih>` adıyla saklanır.
+  `yonga.db.geri-yukleme-oncesi-<tarih>` adıyla saklanır.
 - Eski sürüm başlatılır ve başlamayan sürümün klasörü silinir.
 
 Komut hata koduyla biter; nedeni `sunucu\gunluk\` altındadır.
@@ -520,9 +520,9 @@ Denetleyici çalışmıyorsa (görev kurulmamışsa) yeni sürüm önce kendini 
 Uygulama güncellemesi motora ve modellere dokunmaz; onlar ayrı güncellenir:
 
 ```powershell
-C:\Ajan\ajan-kurulum motor-kur D:\paketler\ajan-motor-b13100-cuda12.4-win32-x64
-C:\Ajan\ajan-kurulum modeller-kur D:\paketler\ajan-modeller-K1.5-2027.01.15
-C:\Ajan\ajan-kurulum bagimliliklar --kur --teslim D:\paketler
+C:\Yonga\yonga-kurulum motor-kur D:\paketler\yonga-motor-b13100-cuda12.4-win32-x64
+C:\Yonga\yonga-kurulum modeller-kur D:\paketler\yonga-modeller-K1.5-2027.01.15
+C:\Yonga\yonga-kurulum bagimliliklar --kur --teslim D:\paketler
 ```
 
 - Yeni motor eski motorun yanına kurulur ve `motor\aktif` değişir. Çalışan motorlar yeni sürümle yeniden başlatılır.
@@ -535,20 +535,20 @@ C:\Ajan\ajan-kurulum bagimliliklar --kur --teslim D:\paketler
 Sunucu güncellendikten sonra istemciler yeni sürümü **Gateway'den** alır:
 
 ```powershell
-ajan guncelle
+yonga guncelle
 ```
 
 - Yalnızca değişen dosyalar indirilir. İmza ve özetler yine istemcinin kendi anahtarıyla doğrulanır. Gateway'deki bir
   dosya değiştirilmişse istemci reddeder ve etkin sürüme dokunmaz.
-- `ajan ui` ana sayfası ve `ajan` açılışı, Gateway daha yeni bir sürümdeyse "Yeni sürüm var" uyarısı gösterir.
-- Açık `ajan ui` pencereleri eski sürümle çalışmaya devam eder; kapatıp yeniden açın.
-- Gateway yerine paket klasörü de verilebilir: `ajan guncelle \\sunucu\paylasim\ajan-0.5.1-win32-x64`.
-- Araç paketi güncellemesi: `ajan-kurulum araclar-kur <paket>` (§9).
+- `yonga ui` ana sayfası ve `yonga` açılışı, Gateway daha yeni bir sürümdeyse "Yeni sürüm var" uyarısı gösterir.
+- Açık `yonga ui` pencereleri eski sürümle çalışmaya devam eder; kapatıp yeniden açın.
+- Gateway yerine paket klasörü de verilebilir: `yonga guncelle \\sunucu\paylasim\yonga-0.5.1-win32-x64`.
+- Araç paketi güncellemesi: `yonga-kurulum araclar-kur <paket>` (§9).
 
 ## 6. Geri alma
 
 ```powershell
-C:\Ajan\ajan-kurulum geri-al
+C:\Yonga\yonga-kurulum geri-al
 ```
 
 - Bir önceki sürüme döner. Belirli bir sürüm için: `geri-al 0.5.0`. İleri dönmek de aynı komutla olur: `geri-al 0.5.1`.
@@ -559,33 +559,33 @@ C:\Ajan\ajan-kurulum geri-al
 Bu durumda güncelleme öncesi yedeğe dönmek gerekir:
 
 ```powershell
-C:\Ajan\ajan-kurulum geri-al --veri-geri-yukle
+C:\Yonga\yonga-kurulum geri-al --veri-geri-yukle
 ```
 
 Güncellemeden sonra yazılan sohbetler, denetim kayıtları ve doküman değişiklikleri geri yüklenen veritabanında
-**olmaz**. Mevcut veritabanı silinmez; `ajan.db.geri-yukleme-oncesi-<tarih>` olarak saklanır.
+**olmaz**. Mevcut veritabanı silinmez; `yonga.db.geri-yukleme-oncesi-<tarih>` olarak saklanır.
 
 **Motoru geri almak:**
 
-1. `C:\Ajan\motor\` altındaki eski sürüm klasörünün adını `C:\Ajan\motor\aktif` dosyasına yazın (ör. `13007.124`).
-2. `ajan-kurulum motor yeniden-baslat` çalıştırın.
+1. `C:\Yonga\motor\` altındaki eski sürüm klasörünün adını `C:\Yonga\motor\aktif` dosyasına yazın (ör. `13007.124`).
+2. `yonga-kurulum motor yeniden-baslat` çalıştırın.
 
-**Model ayarını geri almak:** `sunucu\motor\yerel-ayar.json`'ı silin, `ajan-kurulum modeller-kur`.
+**Model ayarını geri almak:** `sunucu\motor\yerel-ayar.json`'ı silin, `yonga-kurulum modeller-kur`.
 
-İstemcide geri alma `%LOCALAPPDATA%\Programs\Ajan\ajan-kurulum geri-al` ile yapılır. Veritabanı olmadığı için
+İstemcide geri alma `%LOCALAPPDATA%\Programs\Yonga\yonga-kurulum geri-al` ile yapılır. Veritabanı olmadığı için
 seçenek gerekmez.
 
 ## 7. Doğrulama ve onarım
 
 ```powershell
-C:\Ajan\ajan-kurulum dogrula
+C:\Yonga\yonga-kurulum dogrula
 ```
 
 Etkin sürümün tüm dosyalarını imzalı listeyle karşılaştırır, eksik ve değişmiş dosyaları yazar.
 Disk hatası, virüs tarayıcısının karantinası veya elle yapılan değişiklikleri bulur.
 
 ```powershell
-C:\Ajan\ajan-kurulum onar D:\paketler\ajan-0.5.1-win32-x64
+C:\Yonga\yonga-kurulum onar D:\paketler\yonga-0.5.1-win32-x64
 ```
 
 Aynı sürümün paketinden yalnızca bozuk/eksik dosyaları yeniden yazar. İstemcide kaynak olarak Gateway adresi
@@ -603,7 +603,7 @@ Gateway veritabanını **servis durmadan** yedekler (SQLite çevrimiçi yedek; t
 |-------|----------|---------|
 | `gunluk-YYYY-MM-DD.db` | Her gün bir kez (açılıştan 30 sn sonra ve saatte bir kontrol) | `backupKeepDays` gün (varsayılan 14) |
 | `elle-YYYYMMDD-HHMMSS.db` | Yönetim → Sistem → *Şimdi yedekle* | silinmez |
-| `guncelleme-oncesi-*.db`, `geri-alma-oncesi-*.db` | `ajan-kurulum` sürüm değiştirmeden önce | silinmez |
+| `guncelleme-oncesi-*.db`, `geri-alma-oncesi-*.db` | `yonga-kurulum` sürüm değiştirmeden önce | silinmez |
 
 - Yedek klasörü varsayılan olarak `sunucu\veri\yedekler`. `gateway.config.json` → `backupDir` ile başka bir diske
   alınabilir; `backupKeepDays: 0` günlük yedeği kapatır.
@@ -616,10 +616,10 @@ Gateway veritabanını **servis durmadan** yedekler (SQLite çevrimiçi yedek; t
 
 **Geri yükleme (elle):**
 
-1. `ajan-kurulum hizmet-durdur`
-2. `veri\ajan.db` dosyasını başka bir ada taşıyın. Yanında `ajan.db-wal` / `ajan.db-shm` varsa onları da taşıyın.
-3. Yedeği `veri\ajan.db` olarak kopyalayın.
-4. `ajan-kurulum hizmet-baslat`
+1. `yonga-kurulum hizmet-durdur`
+2. `veri\yonga.db` dosyasını başka bir ada taşıyın. Yanında `yonga.db-wal` / `yonga.db-shm` varsa onları da taşıyın.
+3. Yedeği `veri\yonga.db` olarak kopyalayın.
+4. `yonga-kurulum hizmet-baslat`
 
 Yedek daha eski bir şemadaysa Gateway açılışta yükseltir. Daha yeni bir şemadaysa açılmaz; uygun sürüme
 `geri-al` yapın.
@@ -627,12 +627,12 @@ Yedek daha eski bir şemadaysa Gateway açılışta yükseltir. Daha yeni bir ş
 ## 9. Araç paketi kurulumu
 
 ```powershell
-ajan-kurulum araclar-kur \\sunucu\paylasim\ajan-araclar-2026.12.1-win32-x64
+yonga-kurulum araclar-kur \\sunucu\paylasim\yonga-araclar-2026.12.1-win32-x64
 ```
 
 İmza ve özetleri doğrulayıp `<kurulum>\araclar\` klasörüne yazar; önceki araç klasörünün yerini alır.
-Ajan sürümünden bağımsızdır; uygulama güncellemesi araçlara dokunmaz. Kontrol: `ajan araclar` ya da
-`ajan-kurulum bagimliliklar`.
+Ajan sürümünden bağımsızdır; uygulama güncellemesi araçlara dokunmaz. Kontrol: `yonga araclar` ya da
+`yonga-kurulum bagimliliklar`.
 
 ## 10. Güven ve imza anahtarı
 
@@ -645,7 +645,7 @@ Ajan sürümünden bağımsızdır; uygulama güncellemesi araçlara dokunmaz. K
   Değiştirilmiş bir `vc_redist` çalıştırılmaz.
 - **Anahtar değişikliği desteklenmez.** Anahtar kaybolursa ya da ele geçirildiyse:
   1. Yeni anahtar üretin.
-  2. Her bilgisayarda `ajan-kurulum kaldir` çalıştırın, ardından kurulum klasörünü silip yeni paketle kurun.
+  2. Her bilgisayarda `yonga-kurulum kaldir` çalıştırın, ardından kurulum klasörünü silip yeni paketle kurun.
 
   Sunucuda `sunucu\` klasörünü (veri ve ayarlar) önce başka bir yere alın, kurulumdan sonra geri koyun.
 - İmza değişikliği, bozulmayı ve yetkisiz değişikliği yakalar. Anahtarı ele geçiren birine karşı korumaz;
@@ -654,38 +654,38 @@ Ajan sürümünden bağımsızdır; uygulama güncellemesi araçlara dokunmaz. K
 ## 11. Kaldırma
 
 ```powershell
-C:\Ajan\ajan-kurulum kaldir
+C:\Yonga\yonga-kurulum kaldir
 ```
 
 - Zamanlanmış görevi, güvenlik duvarı kuralını, PATH kaydını ve Başlat menüsü kısayolunu siler.
 - Klasörü silmez; çalışan kopya kendi dosyalarını silemediği için son adımı siz yaparsınız.
 - Sunucuda `sunucu\veri\` korunur. Modeller başka bir diskteyse oradaki klasörü de elle silin.
-- İstemcide `%USERPROFILE%\.ajan` (ayarlar) ve proje klasörlerindeki `.ajan` (oturumlar) korunur.
+- İstemcide `%USERPROFILE%\.yonga` (ayarlar) ve proje klasörlerindeki `.yonga` (oturumlar) korunur.
 - Bağımlılık paketinin kurduğu VC++ çalışma zamanı ve NVIDIA sürücüsü sistemde kalır.
 
 ## 12. Linux sunucu (denenmedi)
 
 Kod Linux'u hedefler ama bu sürümde **denenmemiştir**. Bilinen farklar:
 
-- Paket Linux'ta, Linux için Node 24 ile üretilmelidir (`ajan-<sürüm>-linux-x64`). Motor paketi de Linux derlemesi olmalıdır.
+- Paket Linux'ta, Linux için Node 24 ile üretilmelidir (`yonga-<sürüm>-linux-x64`). Motor paketi de Linux derlemesi olmalıdır.
 - `.cmd` başlatıcılar, `hizmet-kur` ve bağımlılık paketi yalnızca Windows içindir.
 
 Kurulum ve systemd birimi:
 
 ```sh
-/paket/node/node /paket/app/baslat.mjs kurulum kur --rol sunucu --hedef /opt/ajan --evet
+/paket/node/node /paket/app/baslat.mjs kurulum kur --rol sunucu --hedef /opt/yonga --evet
 ```
 
 ```ini
-# /etc/systemd/system/ajan-gateway.service
+# /etc/systemd/system/yonga-gateway.service
 [Unit]
 Description=Ajan Gateway
 After=network-online.target
 
 [Service]
 User=ajan
-WorkingDirectory=/opt/ajan/sunucu
-ExecStart=/bin/sh -c 'v=$(cat /opt/ajan/aktif); exec /opt/ajan/surumler/$v/node/node --disable-warning=ExperimentalWarning /opt/ajan/surumler/$v/app/baslat.mjs kurulum denetleyici'
+WorkingDirectory=/opt/yonga/sunucu
+ExecStart=/bin/sh -c 'v=$(cat /opt/yonga/aktif); exec /opt/yonga/surumler/$v/node/node --disable-warning=ExperimentalWarning /opt/yonga/surumler/$v/app/baslat.mjs kurulum denetleyici'
 Restart=always
 RestartSec=5
 
@@ -694,7 +694,7 @@ WantedBy=multi-user.target
 ```
 
 Diğer komutlar aynı biçimde çalışır, ör.
-`/opt/ajan/surumler/$(cat /opt/ajan/aktif)/node/node …/app/baslat.mjs kurulum durum`.
+`/opt/yonga/surumler/$(cat /opt/yonga/aktif)/node/node …/app/baslat.mjs kurulum durum`.
 
 ## 13. Sorun giderme
 
@@ -702,21 +702,21 @@ Diğer komutlar aynı biçimde çalışır, ör.
 |---------|---------------|
 | "Paket imzası doğrulanamadı" | Paket değiştirilmiş, bozuk kopyalanmış ya da başka anahtarla imzalanmış. Parmak izini karşılaştırın, paketi yeniden kopyalayın |
 | "özet tutmuyor" | Kopyalama sırasında bozulan dosya. Paketi yeniden kopyalayın; kurulu sürüm değişmez |
-| "zaten kurulum var" | `kur.cmd` yerine `ajan-kurulum guncelle <paket>` kullanın |
+| "zaten kurulum var" | `kur.cmd` yerine `yonga-kurulum guncelle <paket>` kullanın |
 | "Kaynaktaki sürüm … eski" | Eskiye dönmek için `geri-al`; yine de kurmak için `guncelle … --zorla` |
 | Geri alma "şemayı açamaz" diyor | `geri-al --veri-geri-yukle` (bkz. §6) |
 | Gateway günlüğünde "Veritabanı şeması (N) bu sürümün tanıdığından (M) yeni" | Veritabanı daha yeni bir sürümle yükseltilmiş; o sürüme `geri-al` yapın ya da uygun yedeği geri yükleyin |
-| Motor başlamıyor, "DLL bulunamadı (0xC0000135)" | VC++ çalışma zamanı ya da CUDA DLL'i eksik. `ajan-kurulum bagimliliklar`, sonra `--kur --teslim <disk>` |
+| Motor başlamıyor, "DLL bulunamadı (0xC0000135)" | VC++ çalışma zamanı ya da CUDA DLL'i eksik. `yonga-kurulum bagimliliklar`, sonra `--kur --teslim <disk>` |
 | Bağımlılık tablosunda NVIDIA sürücüsü `ESKİ` | Sürücü motorun CUDA sürümünü karşılamıyor. Bağımlılık paketindeki sürücüyü kurun (yeniden başlatma gerekebilir) ya da eski CUDA'lı motor paketi kullanın |
 | Bağımlılık tablosunda motor `BOZUK`: "CUDA arka ucu GPU'yu görmüyor" | Sürücü kurulu değil ya da CUDA DLL'leri eksik. `nvidia-smi`; sonra `bagimliliklar --kur --teslim <disk>` |
 | Model yüklenmiyor, motor günlüğünde "out of memory" | Bağlam ya da pay büyük. [MODEL-AYARI.md §8](MODEL-AYARI.md#8-belirti--ayar) |
 | `modeller-kur` "yerel-ayar.json: …" hatası veriyor | Dosyada hata; mesajdaki alanı düzeltin. Eski plan çalışmaya devam eder |
 | `modeller-kur` "model dosyaları eksik" diyor | Katmanın model paketi kurulu değil. `modeller-kur <paket>` ya da `bagimliliklar --kur --teslim <disk>` |
 | Efor değişince yanıt geç geliyor | Ana ↔ derin model geçişi (tek model sığan katmanlarda beklenir); MODEL-AYARI.md §3 |
-| `ajan` komutu bulunamıyor | Kurulumdan önce açılmış pencere; yeni pencere açın. PATH'e eklenmediyse tam yol: `%LOCALAPPDATA%\Programs\Ajan\ajan` |
-| Gateway başlamıyor | `ajan-kurulum durum`, sonra `sunucu\gunluk\gateway-<tarih>.log`. Port başka bir programdaysa `gateway.config.json` → `port`, sonra `hizmet-kur` (güvenlik duvarı kuralı yeni portla yenilenir) |
+| `yonga` komutu bulunamıyor | Kurulumdan önce açılmış pencere; yeni pencere açın. PATH'e eklenmediyse tam yol: `%LOCALAPPDATA%\Programs\Yonga\ajan` |
+| Gateway başlamıyor | `yonga-kurulum durum`, sonra `sunucu\gunluk\gateway-<tarih>.log`. Port başka bir programdaysa `gateway.config.json` → `port`, sonra `hizmet-kur` (güvenlik duvarı kuralı yeni portla yenilenir) |
 | Diğer bilgisayarlar Gateway'e ulaşamıyor | Güvenlik duvarı kuralı (`hizmet-kur`), Yönetim → Erişim'deki IP listesi |
 | Sunucu bir süre sonra yanıt vermiyor | Uyku açık kalmış olabilir: `powercfg /q`; §3.3 |
-| "Kullanımda olduğu için silinemedi" | Eski sürümü kullanan açık bir `ajan ui` var; bir sonraki güncellemede silinir |
-| `ajan guncelle` "kaynak klasöründen çalışıyor" diyor | Geliştirme deposundaki ajan güncellenmez; yalnızca paketle kurulmuş kopya güncellenir |
+| "Kullanımda olduğu için silinemedi" | Eski sürümü kullanan açık bir `yonga ui` var; bir sonraki güncellemede silinir |
+| `yonga guncelle` "kaynak klasöründen çalışıyor" diyor | Geliştirme deposundaki ajan güncellenmez; yalnızca paketle kurulmuş kopya güncellenir |
 | Antivirüs `node.exe`'yi ya da `llama-server.exe`'yi engelliyor | Kurulum klasörünü istisnaya ekleyin; sonra `dogrula` ve `bagimliliklar` |

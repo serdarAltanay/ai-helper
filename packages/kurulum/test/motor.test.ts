@@ -14,7 +14,7 @@ import { pidAlive } from '../src/win.ts';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const FAKE = path.join(HERE, 'yardimci', 'sahte-motor.mjs');
-const tmp = () => mkdtempSync(path.join(tmpdir(), 'ajan-motor-'));
+const tmp = () => mkdtempSync(path.join(tmpdir(), 'yonga-motor-'));
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 async function freePort(): Promise<number> {
@@ -105,7 +105,7 @@ test('motor.json doğrulama, varsayılanlar ve yer tutucular', () => {
   assert.throws(() => parseMotorDosyasi('{"bicim":2,"motorlar":[]}'), /bicim/);
   assert.throws(() => parseMotorDosyasi('{bozuk'), /okunamadı/);
 
-  assert.equal(expandVars('{motor}\\llama-server.exe', { motor: 'C:\\Ajan\\motor\\b13007' }), 'C:\\Ajan\\motor\\b13007\\llama-server.exe');
+  assert.equal(expandVars('{motor}\\llama-server.exe', { motor: 'C:\\Yonga\\motor\\b13007' }), 'C:\\Yonga\\motor\\b13007\\llama-server.exe');
   // Bilinmeyen yer tutucu ve JSON argümanı bozulmaz.
   assert.equal(expandVars('{"enable_thinking":false} {yok}', { motor: 'm' }), '{"enable_thinking":false} {yok}');
 });

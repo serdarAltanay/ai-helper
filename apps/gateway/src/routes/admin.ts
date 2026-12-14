@@ -1,8 +1,8 @@
 import { statSync } from 'node:fs';
 import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
-import type { AllowedIp, AllowedIpInput, AuditEntry, BackendInput, BackupItem, ProfileId, Role, SystemInfo } from '@ajan/protocol';
-import { Install } from '@ajan/kurulum';
+import type { AllowedIp, AllowedIpInput, AuditEntry, BackendInput, BackupItem, ProfileId, Role, SystemInfo } from '@yonga/protocol';
+import { Install } from '@yonga/kurulum';
 import type { Deps } from '../deps.ts';
 import { nowIso, SCHEMA_VERSION } from '../db.ts';
 import { audit } from '../audit.ts';
@@ -368,7 +368,7 @@ export function adminRoutes(app: FastifyInstance, deps: Deps): void {
   app.get('/api/admin/system', guard, async (): Promise<SystemInfo> => {
     const count = (sql: string) => (db.prepare(sql).get() as { n: number }).n;
     let dbSizeBytes = 0;
-    for (const f of ['ajan.db', 'ajan.db-wal']) {
+    for (const f of ['yonga.db', 'yonga.db-wal']) {
       try {
         dbSizeBytes += statSync(join(cfg.dataDir, f)).size;
       } catch {

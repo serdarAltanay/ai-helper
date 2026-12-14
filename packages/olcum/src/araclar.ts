@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
-import { discoverTools } from '@ajan/embedded';
+import { discoverTools } from '@yonga/embedded';
 import { KABUK_ISLECLERI, komutBol } from './calistir.ts';
 
 const WIN = process.platform === 'win32';
@@ -21,9 +21,17 @@ export interface AracSeti {
   pathOnu: string[];
 }
 
+/** Ajan ayar dosyası: YONGA_HOME, eski AJAN_HOME, ~/.yonga (yoksa ve eski ~/.ajan varsa o). */
+function varsayilanAyar(): string {
+  const env = process.env.YONGA_HOME ?? process.env.AJAN_HOME;
+  const yeni = path.join(os.homedir(), '.yonga');
+  const eski = path.join(os.homedir(), '.ajan');
+  return path.join(env ?? (!existsSync(yeni) && existsSync(eski) ? eski : yeni), 'config.json');
+}
+
 /** Ajan ayar dosyasındaki "araclar" bölümü (yalnızca okunur). */
 export function ajanAyariAraclari(ayarDosyasi?: string): Record<string, string> {
-  const file = ayarDosyasi ?? path.join(process.env.AJAN_HOME ?? path.join(os.homedir(), '.ajan'), 'config.json');
+  const file = ayarDosyasi ?? varsayilanAyar();
   try {
     const j = JSON.parse(readFileSync(file, 'utf8')) as { araclar?: Record<string, unknown> };
     const out: Record<string, string> = {};
@@ -36,7 +44,7 @@ export function ajanAyariAraclari(ayarDosyasi?: string): Record<string, string> 
 
 /** Ajan ayar dosyasındaki Gateway adresi. */
 export function ajanAyariSunucu(ayarDosyasi?: string): string | null {
-  const file = ayarDosyasi ?? path.join(process.env.AJAN_HOME ?? path.join(os.homedir(), '.ajan'), 'config.json');
+  const file = ayarDosyasi ?? varsayilanAyar();
   try {
     const j = JSON.parse(readFileSync(file, 'utf8')) as { sunucu?: unknown };
     return typeof j.sunucu === 'string' && j.sunucu ? j.sunucu : null;
@@ -45,9 +53,9 @@ export function ajanAyariSunucu(ayarDosyasi?: string): string | null {
   }
 }
 
-/** Kurulum paketiyle gelen araç klasörü (ajan ile aynı kural: AJAN_ARACLAR ya da depo kökündeki tools/). */
+/** Kurulum paketiyle gelen araç klasörü (ajan ile aynı kural: YONGA_ARACLAR ya da depo kökündeki tools/). */
 export function paketAracKlasorleri(): string[] {
-  const d = process.env.AJAN_ARACLAR ?? path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'tools');
+  const d = process.env.YONGA_ARACLAR ?? path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'tools');
   return existsSync(d) ? [d] : [];
 }
 

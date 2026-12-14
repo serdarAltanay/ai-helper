@@ -3,7 +3,7 @@ export { classifyCommand, decide } from './permissions.ts';
 export { diffLines, unifiedDiff } from './diff.ts';
 export { decodeText, encodeText, clip } from './text.ts';
 export { PathGuard, isSubpath } from './paths.ts';
-export { listSessionIds, sessionInfoFromDisk, deleteSessionFiles, isSessionId, readSessionEvents, newSessionId, ajanDir } from './store.ts';
+export { listSessionIds, sessionInfoFromDisk, deleteSessionFiles, isSessionId, readSessionEvents, newSessionId, ajanDir, migrateStateDir } from './store.ts';
 export { runShell, runProcess, type DocsHooks } from './tools.ts';
 export { TOOLS, toolsFor, findTool } from './registry.ts';
 export { ModelError, profileMeta, selectableModels, usableContext, streamChat, completeChat, type ModelEndpoint, type RetryPolicy, type StreamPart, type SelectableModel } from './model.ts';

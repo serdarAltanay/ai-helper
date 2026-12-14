@@ -2,7 +2,7 @@
 // birim testleri ve ELF bellek raporu. Harici araçlar oturum başında keşfedilir (EmbeddedEnv); PATH'te olmasalar da çalışır.
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import type { Diagnostic, MemoryReport, ProjectSummary, TestReport, ToolDisplay } from '@ajan/protocol';
+import type { Diagnostic, MemoryReport, ProjectSummary, TestReport, ToolDisplay } from '@yonga/protocol';
 import {
   annotateMisra,
   buildMemoryReport,
@@ -25,7 +25,7 @@ import {
   toolPath,
   usageSnapshot,
   type PreviousUsage,
-} from '@ajan/embedded';
+} from '@yonga/embedded';
 import { navTool } from './nav-tool.ts';
 import { simTool } from './sim-tool.ts';
 import { clip, decodeText } from './text.ts';
@@ -39,7 +39,7 @@ function project(ctx: ToolContext): ProjectSummary {
   return detectProject(ctx.guard.root);
 }
 
-// ---------------------------------------------------------------- bellek tabanı (.ajan/bellek.json)
+// ---------------------------------------------------------------- bellek tabanı (.yonga/bellek.json)
 
 interface Baseline {
   mtime: number;
@@ -48,7 +48,7 @@ interface Baseline {
 }
 
 function baselineFile(root: string): string {
-  return path.join(root, '.ajan', 'bellek.json');
+  return path.join(root, '.yonga', 'bellek.json');
 }
 
 /** ELF değiştiyse önceki ölçüm "önceki" olur; fark hep son iki farklı ELF arasındadır. */
@@ -86,7 +86,7 @@ function withDelta(r: MemoryReport, prev: PreviousUsage): MemoryReport {
 
 function memoryReport(ctx: ToolContext, p: ProjectSummary, elfArg?: string, linkerArg?: string): { report: MemoryReport } | { error: string } {
   const elfRel = elfArg ?? p.commands.elf ?? p.elf;
-  if (!elfRel) return { error: 'ELF dosyası bulunamadı. AJAN.md "Komutlar" bölümüne "elf: build/firmware.elf" ekleyin ya da elf parametresi verin.' };
+  if (!elfRel) return { error: 'ELF dosyası bulunamadı. YONGA.md "Komutlar" bölümüne "elf: build/firmware.elf" ekleyin ya da elf parametresi verin.' };
   const elfAbs = ctx.guard.resolve(elfRel);
   if (!existsSync(elfAbs)) return { error: `ELF dosyası yok: ${ctx.guard.rel(elfAbs)} (önce derleyin)` };
   let elf;
@@ -172,7 +172,7 @@ const buildTool: ToolDef = {
     function: {
       name: 'build',
       description:
-        'Projeyi derler (AJAN.md "derleme:" komutu; yoksa CMakePresets / derleme klasörü / CMakeLists / Makefile\'dan tahmin). ' +
+        'Projeyi derler (YONGA.md "derleme:" komutu; yoksa CMakePresets / derleme klasörü / CMakeLists / Makefile\'dan tahmin). ' +
         'Derleyici ve bağlayıcı hatalarını dosya:satır ile yapılandırılmış döndürür; başarılı derlemede ELF\'ten flash/RAM kullanımını ve önceki derlemeye göre farkı raporlar. ' +
         'Kod değiştirdikten sonra run_command yerine bunu kullan.',
       parameters: {
@@ -180,7 +180,7 @@ const buildTool: ToolDef = {
         properties: {
           target: { type: 'string', description: 'Yalnızca bu hedef (cmake --target / make hedefi)' },
           clean: { type: 'boolean', description: 'Temiz derleme (cmake --clean-first)' },
-          command: { type: 'string', description: 'Derleme komutunu açıkça ver (AJAN.md\'yi geçersiz kılar)' },
+          command: { type: 'string', description: 'Derleme komutunu açıkça ver (YONGA.md\'yi geçersiz kılar)' },
           timeout_sec: { type: 'integer', description: 'Varsayılan: ayardaki komut zaman aşımı' },
         },
       },
@@ -194,7 +194,7 @@ const buildTool: ToolDef = {
     let cmd = str(a, 'command') ?? p.commands.derleme ?? inferred.derleme;
     if (!cmd) {
       throw new ToolInputError(
-        'Derleme komutu bulunamadı (CMakeLists.txt, CMakePresets.json veya Makefile yok). AJAN.md "## Komutlar" bölümüne "- derleme: <komut>" ekleyin ya da command parametresi verin.',
+        'Derleme komutu bulunamadı (CMakeLists.txt, CMakePresets.json veya Makefile yok). YONGA.md "## Komutlar" bölümüne "- derleme: <komut>" ekleyin ya da command parametresi verin.',
       );
     }
     const target = str(a, 'target');
@@ -226,7 +226,7 @@ const buildTool: ToolDef = {
       } else if (after.elf || after.commands.elf) memText = `\n\n[bellek raporu yok: ${m.error}]`;
     }
     const status = r.timedOut ? `ZAMAN AŞIMI (${timeout} sn)` : ok ? 'BAŞARILI' : `BAŞARISIZ (çıkış ${r.exitCode ?? '—'})`;
-    const head = `Derleme ${status} · ${secs(r.durationMs)} · ${errors} hata, ${warnings} uyarı\nKomut: ${cmd}${!p.commands.derleme && !str(a, 'command') ? ` (tahmin: ${inferred.why}; kalıcı yapmak için AJAN.md "derleme:" satırına yazın)` : ''}`;
+    const head = `Derleme ${status} · ${secs(r.durationMs)} · ${errors} hata, ${warnings} uyarı\nKomut: ${cmd}${!p.commands.derleme && !str(a, 'command') ? ` (tahmin: ${inferred.why}; kalıcı yapmak için YONGA.md "derleme:" satırına yazın)` : ''}`;
     let body = ds.length ? `\n\n${formatDiagnostics(ds)}` : '';
     if (!ok && !errors) body += `\n\nÇıktının sonu (hata biçimi tanınmadı):\n${tail(r.output.trimEnd(), 4000)}`;
     return {
@@ -258,7 +258,7 @@ function resolveFiles(ctx: ToolContext, p: ProjectSummary, a: Record<string, unk
   return changed.map((f) => ctx.guard.resolve(f)).filter((f) => existsSync(f));
 }
 
-/** AJAN.md "misra-kurallari:" dosyası ayrıştırılmış hâliyle (lisanslı belgeden hazırlanır; proje dışında olabilir). */
+/** YONGA.md "misra-kurallari:" dosyası ayrıştırılmış hâliyle (lisanslı belgeden hazırlanır; proje dışında olabilir). */
 function misraRules(ctx: ToolContext, p: ProjectSummary, required: boolean): { rel: string; set: MisraRuleSet } | null {
   const rel = p.commands['misra-kurallari'];
   if (!rel) return null;
@@ -267,7 +267,7 @@ function misraRules(ctx: ToolContext, p: ProjectSummary, required: boolean): { r
   try {
     mtime = statSync(abs).mtimeMs;
   } catch {
-    if (required) throw new ToolInputError(`AJAN.md "misra-kurallari:" dosyası yok: ${rel}`);
+    if (required) throw new ToolInputError(`YONGA.md "misra-kurallari:" dosyası yok: ${rel}`);
     return null;
   }
   return { rel: ctx.guard.rel(abs), set: loadMisraRuleTexts(abs, mtime) };
@@ -282,8 +282,8 @@ const analyzeTool: ToolDef = {
       name: 'analyze',
       description:
         'Statik analiz: cppcheck ve/veya clang-tidy (bulunanlar). Varsayılan olarak bu oturumda değiştirdiğin dosyaları inceler; files ile dosya, all=true ile tüm proje (üretici kodu hariç). ' +
-        'misra=true cppcheck MISRA C:2012 eklentisini açar; AJAN.md "misra-kurallari:" dosyası varsa bulgular kural metni ve kategorisiyle (Mandatory → hata, Required → uyarı, Advisory → not) döner, "misra-sapmalar:" dosyasındaki onaylı sapmalar bastırılır. ' +
-        'AJAN.md "analiz:" komutu tanımlıysa o çalışır. Bulgular dosya:satır ve kural kimliğiyle döner.',
+        'misra=true cppcheck MISRA C:2012 eklentisini açar; YONGA.md "misra-kurallari:" dosyası varsa bulgular kural metni ve kategorisiyle (Mandatory → hata, Required → uyarı, Advisory → not) döner, "misra-sapmalar:" dosyasındaki onaylı sapmalar bastırılır. ' +
+        'YONGA.md "analiz:" komutu tanımlıysa o çalışır. Bulgular dosya:satır ve kural kimliğiyle döner.',
       parameters: {
         type: 'object',
         properties: {
@@ -305,10 +305,10 @@ const analyzeTool: ToolDef = {
     const misra = bool(a, 'misra');
     const ruleTexts = misraRules(ctx, p, misra);
 
-    // Kullanıcının kendi analiz komutu (AJAN.md) — her komut gibi izin motorundan geçer. MISRA istenirse cppcheck çalışır.
+    // Kullanıcının kendi analiz komutu (YONGA.md) — her komut gibi izin motorundan geçer. MISRA istenirse cppcheck çalışır.
     if (p.commands.analiz && which === 'otomatik' && !misra) {
       const cmd = p.commands.analiz;
-      const g = await gated(ctx, cmd, 'Statik analiz (AJAN.md)');
+      const g = await gated(ctx, cmd, 'Statik analiz (YONGA.md)');
       if (!('ok' in g && g.ok === true)) return g as ToolOutcome;
       const r = await runShell(cmd, ctx.guard.root, ctx.commandTimeoutSec, ctx.signal, ctx.extraPath);
       ctx.onCommand({ command: cmd, exitCode: r.exitCode, durationMs: r.durationMs, timedOut: r.timedOut });
@@ -331,7 +331,7 @@ const analyzeTool: ToolDef = {
     const useCppcheck = !!cppcheck && (which === 'otomatik' || which === 'cppcheck');
     const useTidy = !!tidy && !!cdb && (which === 'otomatik' || which === 'clang-tidy') && !misra;
     const notes: string[] = [];
-    if (which === 'cppcheck' && !cppcheck) throw new ToolInputError('cppcheck bulunamadı. Kurun ya da ~/.ajan/config.json "araclar" ile yolunu verin.');
+    if (which === 'cppcheck' && !cppcheck) throw new ToolInputError('cppcheck bulunamadı. Kurun ya da ~/.yonga/config.json "araclar" ile yolunu verin.');
     if (which === 'clang-tidy' && !tidy) throw new ToolInputError('clang-tidy bulunamadı (LLVM ya da Visual Studio C++ araçlarıyla gelir).');
     if (which === 'clang-tidy' && !cdb) throw new ToolInputError('clang-tidy için compile_commands.json gerekli (CMake: -DCMAKE_EXPORT_COMPILE_COMMANDS=ON).');
     if (misra && !cppcheck) throw new ToolInputError('MISRA denetimi cppcheck ile yapılır; cppcheck bulunamadı.');
@@ -364,7 +364,7 @@ const analyzeTool: ToolDef = {
       const supp = p.commands['misra-sapmalar'];
       if (supp) {
         const abs = ctx.guard.resolve(supp);
-        if (!existsSync(abs)) throw new ToolInputError(`AJAN.md "misra-sapmalar:" dosyası yok: ${supp}`);
+        if (!existsSync(abs)) throw new ToolInputError(`YONGA.md "misra-sapmalar:" dosyası yok: ${supp}`);
         args.push(`--suppressions-list=${abs}`);
         notes.push(`Sapmalar ${supp} dosyasından bastırıldı.`);
       }
@@ -377,7 +377,7 @@ const analyzeTool: ToolDef = {
           notes.push(`Kural metinleri: ${ruleTexts.rel} — ${describeRuleSet(ruleTexts.set)}.`);
           if (ruleTexts.set.warnings.length) notes.push(`Kural metni dosyası: ${ruleTexts.set.warnings.join(' ')}`);
         } else {
-          notes.push('Kural metinleri yok: bulgular yalnızca kural numarasıyla gelir. Lisanslı MISRA belgesinden hazırlanan metin dosyasını AJAN.md "misra-kurallari:" satırıyla verin.');
+          notes.push('Kural metinleri yok: bulgular yalnızca kural numarasıyla gelir. Lisanslı MISRA belgesinden hazırlanan metin dosyasını YONGA.md "misra-kurallari:" satırıyla verin.');
         }
       }
       // compile_commands.json varsa doğru include/define'lar için onu kullan; dosyalar --file-filter ile süzülür.
@@ -398,7 +398,7 @@ const analyzeTool: ToolDef = {
         notes.push(
           python
             ? `MISRA eklentisi çalışmadı${line ? `: ${short(line, 200)}` : ''}.`
-            : 'MISRA eklentisi çalışmadı: cppcheck eklentileri Python 3 ister ve Python bulunamadı. Python\'u kurun ya da ~/.ajan/config.json "araclar": { "python": "<tam yol>" } ile yolunu verin.',
+            : 'MISRA eklentisi çalışmadı: cppcheck eklentileri Python 3 ister ve Python bulunamadı. Python\'u kurun ya da ~/.yonga/config.json "araclar": { "python": "<tam yol>" } ile yolunu verin.',
         );
       }
     }
@@ -406,7 +406,7 @@ const analyzeTool: ToolDef = {
     if (useTidy) {
       const sources = files.filter((f) => C_EXT.test(f));
       if (sources.length) {
-        const prepared = await prepareTidyDb(cdb!, path.join(ctx.guard.root, '.ajan', 'cdb'), toolPath(env.tools, 'arm-none-eabi-gcc'));
+        const prepared = await prepareTidyDb(cdb!, path.join(ctx.guard.root, '.yonga', 'cdb'), toolPath(env.tools, 'arm-none-eabi-gcc'));
         if (prepared.cross && !toolPath(env.tools, 'arm-none-eabi-gcc')) notes.push('arm-none-eabi-gcc bulunamadı: newlib başlıkları eklenemedi; clang-tidy bazı başlıkları bulamayabilir.');
         const args = ['-p', prepared.dir, '--quiet'];
         const own = existsSync(path.join(ctx.guard.root, '.clang-tidy'));
@@ -454,7 +454,7 @@ const testTool: ToolDef = {
     function: {
       name: 'run_tests',
       description:
-        'Birim testlerini çalıştırır (AJAN.md "test:" komutu; yoksa CTest). Sonucu geçen/başarısız/atlanan sayılarıyla ve başarısız testlerin ayrıntısıyla döndürür (CTest, Unity, GoogleTest, CppUTest).',
+        'Birim testlerini çalıştırır (YONGA.md "test:" komutu; yoksa CTest). Sonucu geçen/başarısız/atlanan sayılarıyla ve başarısız testlerin ayrıntısıyla döndürür (CTest, Unity, GoogleTest, CppUTest).',
       parameters: {
         type: 'object',
         properties: {
@@ -471,7 +471,7 @@ const testTool: ToolDef = {
     let cmd = str(a, 'command') ?? p.commands.test ?? inferCommands(p, ctx.embedded!.tools).test;
     if (!cmd) {
       throw new ToolInputError(
-        'Test komutu bulunamadı (CTest kaydı olan derleme klasörü yok). Host testleri için ayrı bir derleme klasörü kurup AJAN.md "## Komutlar" bölümüne "- test: <komut>" ekleyin.',
+        'Test komutu bulunamadı (CTest kaydı olan derleme klasörü yok). Host testleri için ayrı bir derleme klasörü kurup YONGA.md "## Komutlar" bölümüne "- test: <komut>" ekleyin.',
       );
     }
     const filter = str(a, 'filter');
@@ -515,8 +515,8 @@ const memoryTool: ToolDef = {
       parameters: {
         type: 'object',
         properties: {
-          elf: { type: 'string', description: 'Varsayılan: AJAN.md "elf:" ya da en yeni .elf' },
-          linker: { type: 'string', description: 'Varsayılan: AJAN.md "linker:" ya da projedeki linker script' },
+          elf: { type: 'string', description: 'Varsayılan: YONGA.md "elf:" ya da en yeni .elf' },
+          linker: { type: 'string', description: 'Varsayılan: YONGA.md "linker:" ya da projedeki linker script' },
         },
       },
     },

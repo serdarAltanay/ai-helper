@@ -1,9 +1,9 @@
 {
-  "name": "ajan",
+  "name": "yonga",
   "version": "0.5.0",
   "private": true,
   "type": "module",
-  "description": "Çevrimdışı gömülü C++ yapay zekâ asistanı — Gateway, Web arayüzü ve Ajan",
+  "description": "Çevrimdışı gömülü C++ yapay zekâ asistanı — Gateway, Web arayüzü ve kodlama ajanı",
   "workspaces": [
     "packages/*",
     "apps/*"
@@ -13,11 +13,11 @@
   },
   "scripts": {
     "dev": "node scripts/dev.ts",
-    "dev:mock": "npm run mock -w @ajan/gateway",
-    "dev:gateway": "npm run dev -w @ajan/gateway",
-    "dev:web": "npm run dev -w @ajan/web",
-    "build": "npm run build -w @ajan/web",
-    "start": "npm run start -w @ajan/gateway",
+    "dev:mock": "npm run mock -w @yonga/gateway",
+    "dev:gateway": "npm run dev -w @yonga/gateway",
+    "dev:web": "npm run dev -w @yonga/web",
+    "build": "npm run build -w @yonga/web",
+    "start": "npm run start -w @yonga/gateway",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
     "paket": "node packages/kurulum/src/cli.ts paket",

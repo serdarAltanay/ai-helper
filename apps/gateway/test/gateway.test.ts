@@ -3,7 +3,7 @@ import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import type { Backend, Profile, RouterBilgisi, SecilebilirModel, SunucuDurumu, V1Model } from '@ajan/protocol';
+import type { Backend, Profile, RouterBilgisi, SecilebilirModel, SunucuDurumu, V1Model } from '@yonga/protocol';
 import { startMockLlm, type MockLlm } from '../dev/mock-llm.ts';
 import { chatStream, sleep, startGateway, user, waitFor, type TestGateway } from './yardimci.ts';
 
@@ -82,10 +82,10 @@ describe('profil ayarları', () => {
     assert.equal(b.max_tokens, undefined);
   });
 
-  test('x-ajan-efor: yuksek → yüksek ayarları ve yüksek bütçe', async () => {
+  test('x-yonga-efor: yuksek → yüksek ayarları ve yüksek bütçe', async () => {
     const r = await fetch(`${gw.url}/v1/chat/completions`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-ajan-efor': 'yuksek' },
+      headers: { 'content-type': 'application/json', 'x-yonga-efor': 'yuksek' },
       body: JSON.stringify({ model: 'sohbet', messages: user('zor soru') }),
     });
     await r.json();
@@ -102,7 +102,7 @@ describe('profil ayarları', () => {
     assert.equal(conv.status, 201);
     const res = await fetch(`${gw.url}/api/conversations/${conv.json.id}/messages`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-ajan-efor': 'yuksek' },
+      headers: { 'content-type': 'application/json', 'x-yonga-efor': 'yuksek' },
       body: JSON.stringify({ content: 'efor denemesi', profileId: 'sohbet' }),
     });
     const text = await res.text();
@@ -187,7 +187,7 @@ describe('eşzamanlılık ve kuyruk', () => {
     const start = chatBodies().length;
     const a = chatStream(gw.url, { model: 'hizli', messages: user('[yavas] A') });
     await waitFor(() => chatBodies().length > start, 3000, 'A sunucuya ulaşmadı');
-    const b = chatStream(gw.url, { model: 'hizli', messages: user('[yavas] B') }, { 'x-ajan-oncelik': 'arka-plan' });
+    const b = chatStream(gw.url, { model: 'hizli', messages: user('[yavas] B') }, { 'x-yonga-oncelik': 'arka-plan' });
     await sleep(50);
     const c = chatStream(gw.url, { model: 'hizli', messages: user('[yavas] C') });
     await waitFor(
@@ -230,7 +230,7 @@ describe('eşzamanlılık ve kuyruk', () => {
     const buyukId = await gw.addBackend('mock-buyuk', `${mock.url}/v1`, { model: 'mock-buyuk' });
     await gw.setChain('derin', [buyukId]);
     const start = chatBodies().length;
-    const derin = chatStream(gw.url, { model: 'derin', messages: user('[yavas] DERİN') }, { 'x-ajan-oncelik': 'arka-plan' });
+    const derin = chatStream(gw.url, { model: 'derin', messages: user('[yavas] DERİN') }, { 'x-yonga-oncelik': 'arka-plan' });
     await waitFor(() => chatBodies().length > start, 3000, 'derin isteği sunucuya ulaşmadı');
 
     const conv = await gw.admin<{ id: string }>('POST', '/api/conversations', { profileId: 'sohbet' });
@@ -301,7 +301,7 @@ describe('/v1/models', () => {
 });
 
 describe('model seçimi', () => {
-  test('GET /api/modeller, x-ajan-model (önce seçilen, bilinmeyen 400) ve web sohbetinde model', async () => {
+  test('GET /api/modeller, x-yonga-model (önce seçilen, bilinmeyen 400) ve web sohbetinde model', async () => {
     const ikinci = await startMockLlm({ tokenDelayMs: 1, sessiz: true, mod: 'tek', nCtx: 8192 });
     const id2 = await gw.addBackend('mock-2', `${ikinci.url}/v1`, { etiket: '  İkinci model  ' });
     const ikinciSohbet = () => ikinci.istekler.filter((r) => r.yol === '/v1/chat/completions').length;
@@ -320,17 +320,17 @@ describe('model seçimi', () => {
       const be = (await gw.admin<Backend[]>('GET', '/api/admin/backends')).json.find((b) => b.id === backendId)!;
       assert.equal(be.etiket, 'Ana model');
 
-      // sohbet profili + x-ajan-model: mock-2 → istek mock-2'ye gider (zincirde olmasa da, efor ayarları sohbet profilinden)
-      const r1 = await chatStream(gw.url, { model: 'sohbet', messages: user('seçili model') }, { 'x-ajan-model': 'mock-2' });
+      // sohbet profili + x-yonga-model: mock-2 → istek mock-2'ye gider (zincirde olmasa da, efor ayarları sohbet profilinden)
+      const r1 = await chatStream(gw.url, { model: 'sohbet', messages: user('seçili model') }, { 'x-yonga-model': 'mock-2' });
       assert.equal(r1.status, 200);
       assert.equal(ikinciSohbet(), 1);
       // "otomatik" = seçim yok
-      await chatStream(gw.url, { model: 'sohbet', messages: user('otomatik') }, { 'x-ajan-model': 'otomatik' });
+      await chatStream(gw.url, { model: 'sohbet', messages: user('otomatik') }, { 'x-yonga-model': 'otomatik' });
       assert.equal(ikinciSohbet(), 1);
       // bilinmeyen model: 400, seçilebilenler listelenir
       const bad = await fetch(`${gw.url}/v1/chat/completions`, {
         method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-ajan-model': 'yok-boyle' },
+        headers: { 'content-type': 'application/json', 'x-yonga-model': 'yok-boyle' },
         body: JSON.stringify({ model: 'sohbet', messages: user('x') }),
       });
       assert.equal(bad.status, 400);

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import type { Collection, DocumentInfo, RagSearchResult } from '@ajan/protocol';
+import type { Collection, DocumentInfo, RagSearchResult } from '@yonga/protocol';
 import { api, uploadDocument, type ChunkPreview, type RagStatus } from '../api.ts';
 import { fmtBytes, fmtDateTime } from '../util.ts';
 import { IconRefresh, IconTrash, IconX } from '../icons.tsx';

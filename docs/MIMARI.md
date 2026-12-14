@@ -1,4 +1,4 @@
-# Çevrimdışı Gömülü C++ Yapay Zekâ Asistanı — Mimari Tasarım (v0.3)
+# Yonga — Çevrimdışı Gömülü C++ Yapay Zekâ Asistanı: Mimari Tasarım (v0.3)
 
 **v0.3 (Aralık 2026) — PC sınıfı donanım.** Hedef, veri merkezi yerine tek GPU'lu iş istasyonlarıdır. Gerçek hedef PC:
 RTX 4000 Ada, 20 GB. v0.2'deki Linux/vLLM düğümü çok GPU'lu bir bütçe için seçenek olarak kalır.
@@ -6,7 +6,7 @@ RTX 4000 Ada, 20 GB. v0.2'deki Linux/vLLM düğümü çok GPU'lu bir bütçe iç
 ```
  Tek PC                                   Sunucu PC (ekransız)                 Geliştirici PC'leri
 ┌──────────────────────────────┐        ┌──────────────────────────────┐      ┌──────────────────┐
-│ ajan / ajan ui  ──► Gateway  │        │ Zamanlanmış görev (açılışta) │◄─────│ ajan / ajan ui   │
+│ ajan / yonga ui  ──► Gateway  │        │ Zamanlanmış görev (açılışta) │◄─────│ ajan / yonga ui   │
 │                    │         │        │  └ denetleyici               │ LAN  │ web tarayıcı     │
 │        llama-server (router) │        │     ├ llama-server router    │      └──────────────────┘
 │        llama-server (embed)  │        │     ├ llama-server embed/rr  │
@@ -18,24 +18,24 @@ RTX 4000 Ada, 20 GB. v0.2'deki Linux/vLLM düğümü çok GPU'lu bir bütçe iç
 |------|-------|---------|
 | Motor | llama.cpp (b13007, CUDA) Windows'ta yerel. Sohbet modelleri tek **router** sürecinde; embedding ve rerank işlemcide ayrı küçük süreçler. Hepsi denetleyicinin alt süreci; çökeni ve yanıt vermeyeni yeniden başlatır | [KURULUM.md](KURULUM.md) §3, [MODELLER.md §4](MODELLER.md#4-çıkarım-motorları) |
 | Modeller | Donanıma göre **katman** (K0–K4, K1.5). Katalog veri olarak durur; kurulum GPU ve RAM'e bakıp önerir. Roller: ana, hizli, yuksek, derin, yedek, embedding, rerank (hizli/yuksek isteğe bağlı: eforun kendi modeli) | [MODELLER.md §2](MODELLER.md#2-donanım-katmanına-göre) |
-| Efor | hızlı / normal / yüksek / derin → Gateway profili (`hizli` / `ajan`·`sohbet` / `yuksek` / `derin`) + profil başına düşünme bütçesi ve zaman aşımları. Profilin zinciri eforun modelini belirler; `x-ajan-model` ile belirli bir model önce denenir | [AJAN.md §2.1](AJAN.md#21-efor) |
+| Efor | hızlı / normal / yüksek / derin → Gateway profili (`hizli` / `ajan`·`sohbet` / `yuksek` / `derin`) + profil başına düşünme bütçesi ve zaman aşımları. Profilin zinciri eforun modelini belirler; `x-yonga-model` ile belirli bir model önce denenir | [YONGA.md §2.1](YONGA.md#21-efor) |
 | Kuyruk | Aynı motora giden istekler tek kuyruk. Model başına eşzamanlılık sınırı, model değişimi koruması (derin iş sürerken gelen istek bekler), etkileşimli istek önceliği | Bu belge §3.2 |
-| Uzun işler | Ajan model çağrısını kopmalara karşı yeniden dener; `ajan is` ile 12 saate kadar arka plan işi | [AJAN.md §2.2](AJAN.md#22-uzun-işler-arka-planda) |
+| Uzun işler | Ajan model çağrısını kopmalara karşı yeniden dener; `yonga is` ile 12 saate kadar arka plan işi | [YONGA.md §2.2](YONGA.md#22-uzun-işler-arka-planda) |
 | Kurulum | Tek teslim diski, imzalı paketler, sihirbaz (tek / sunucu / geliştirici). Bağımlılıklar (VC++, NVIDIA, motor, modeller, araçlar) denetlenir, eksikler diskten kurulur | [KURULUM.md](KURULUM.md) |
 | Ekransız sunucu | Oturumsuz hizmet, uyku kapalı, Yönetim → Sunucu sekmesinden uzaktan yönetim | [KURULUM.md §3.3](KURULUM.md#33-ekransız-sunucu) |
-| Ölçüm | `ajan-olcum`: hız ve 44 görevlik C/C++ seti; Ollama ve Claude ile kıyas | [OLCUM.md](OLCUM.md) |
+| Ölçüm | `yonga-olcum`: hız ve 44 görevlik C/C++ seti; Ollama ve Claude ile kıyas | [OLCUM.md](OLCUM.md) |
 | Ayar | Bu PC'ye özel motor ayarı (`yerel-ayar.json`), katalog üstüne | [MODEL-AYARI.md](MODEL-AYARI.md) |
 
 Aşağıdaki v0.2 metni genel mimariyi (ajanın araçlarının geliştirici PC'sinde çalışması, izin motoru, RAG, gömülü
 araçlar) anlatmaya devam eder. GPU düğümü (§3.1) PC sınıfında llama.cpp'li sunucu PC'dir.
 
-> Durum: Faz 1 (Gateway + Web), Faz 2 (ajan çekirdeği, `ajan` terminal arayüzü, `ajan ui` yerel arayüzü), Faz 3
+> Durum: Faz 1 (Gateway + Web), Faz 2 (ajan çekirdeği, `yonga` terminal arayüzü, `yonga ui` yerel arayüzü), Faz 3
 > (doküman okuma/yazma, koleksiyonlar ve hibrit arama), Faz 4 (derleme, statik analiz, test, bellek raporu, araç
-> zinciri keşfi, AJAN.md taslağı) ve Faz 5 (imzalı kurulum paketi, güncelleme ve geri alma, Gateway denetleyicisi,
+> zinciri keşfi, YONGA.md taslağı) ve Faz 5 (imzalı kurulum paketi, güncelleme ve geri alma, Gateway denetleyicisi,
 > günlük yedek) uygulandı; isteğe bağlı LoRA ince ayarı yapılmadı. Model seçimi ve yedeklilik: [MODELLER.md](MODELLER.md).
-> Ajan kullanım kılavuzu: [AJAN.md](AJAN.md). Doküman koleksiyonları: [DOKUMANLAR.md](DOKUMANLAR.md).
+> Ajan kullanım kılavuzu: [YONGA.md](YONGA.md). Doküman koleksiyonları: [DOKUMANLAR.md](DOKUMANLAR.md).
 > Kurulum ve güncelleme: [KURULUM.md](KURULUM.md).
-> Komut adı `ajan` geçici bir yer tutucudur.
+> Ürünün adı **Yonga**, komutu `yonga`. Eski adla (`AJAN.md`, `.ajan`, `AJAN_HOME`, `ajan.db`) oluşturulmuş dosyalar okunmaya devam eder.
 
 **v0.2 ile netleşen kararlar (Aralık 2026 araştırmasına dayanır):**
 - **GPU sunucuları Linux (Ubuntu LTS) olmak zorunda.** NVIDIA'nın CUDA-on-WSL belgesine göre WSL2'de GPU hızlandırma WDDM modu ister;
@@ -60,7 +60,7 @@ araçlar) anlatmaya devam eder. GPU düğümü (§3.1) PC sınıfında llama.cpp
 | 2 | Sunucu–istemci: modeller ayrı makinede, servis diğer makinelere | GPU düğümü(leri) → Ağ Geçidi (Gateway) → istemciler |
 | 3 | Yetkilendirme: IP'ler web panelinden elle girilir | Gateway'de IP izin listesi (CIDR destekli), yönetim paneli |
 | 4 | Web arayüzü: Vite + React | Tek React kod tabanı: Sohbet, Ajan, Yönetim görünümleri |
-| 5 | Ajan modu: terminalden ve arayüzden | `ajan` CLI + `ajan ui` (aynı React uygulamasını yerelde sunar) |
+| 5 | Ajan modu: terminalden ve arayüzden | `yonga` CLI + `yonga ui` (aynı React uygulamasını yerelde sunar) |
 | 6 | Ajan açıldığı klasörde dosya değiştirebilir; kullanıcı isterse her değişiklikte onay, istemezse sonunda özet | İzin motoru: `sor` / `otomatik` / `plan` modları, checkpoint + geri alma |
 | 7 | Gömülü C++'ta uzman; mimari analiz; doküman okuma/yazma | Güçlü açık model + gömülü profil + gerçek araç zinciri geri beslemesi + doküman RAG |
 | 8 | Windows, kararlı, ücretsiz ve açık kaynak | Sürümler sabitlenmiş; MIT/Apache lisanslı bileşenler; servis olarak çalışma, otomatik yeniden başlatma |
@@ -70,7 +70,7 @@ araçlar) anlatmaya devam eder. GPU düğümü (§3.1) PC sınıfında llama.cpp
 ```
  GELİŞTİRİCİ PC (Windows)                  AĞ GEÇİDİ (Windows/Linux)                 GPU DÜĞÜMÜ (önerilen: Linux)
 ┌──────────────────────────────┐        ┌───────────────────────────────┐         ┌──────────────────────────────┐
-│ ajan CLI  /  ajan ui         │        │ Gateway (Node/TS)             │         │ Çıkarım motoru (vLLM/SGLang) │
+│ ajan CLI  /  yonga ui         │        │ Gateway (Node/TS)             │         │ Çıkarım motoru (vLLM/SGLang) │
 │  ├─ Ajan döngüsü (core)      │ HTTPS  │  ├─ IP izin listesi + roller  │  HTTP   │  ├─ Ajan modeli (büyük MoE)  │
 │  ├─ Araçlar: dosya, grep,    │───────►│  ├─ Model yönlendirme / LB    │────────►│  ├─ Sohbet/hızlı model       │
 │  │   kabuk, derleyici, ...   │◄───────│  ├─ OpenAI uyumlu /v1 proxy   │◄────────│  └─ Embedding + reranker     │
@@ -110,7 +110,7 @@ Sunucu yalnızca çıkarım yapar; kaynak koda dokunmaz. Bu hem güvenlik hem de
 
 ### 3.2 Gateway (merkezi servis)
 - **Teknoloji:** TypeScript + Fastify, SQLite (WAL).
-- **Çalıştırma (uygulandı):** Windows'ta açılışta başlayan zamanlanmış görev ("Ajan Gateway", NETWORK SERVICE) bir
+- **Çalıştırma (uygulandı):** Windows'ta açılışta başlayan zamanlanmış görev ("Yonga Gateway", NETWORK SERVICE) bir
   **denetleyici** çalıştırır. Denetleyici Gateway'i alt süreç olarak başlatır ve çökünce artan beklemeyle yeniden başlatır.
   Çıktıyı günlük dosyalarına yazar. Sürüm değişiminde Gateway'i durdurup yeni sürümle başlatır; yeni sürüm hazır olmazsa
   eski sürüme ve güncelleme öncesi veritabanına döner.
@@ -126,7 +126,7 @@ Sunucu yalnızca çıkarım yapar; kaynak koda dokunmaz. Bu hem güvenlik hem de
     - Aynı motor köküne giden istekler tek hattır; model başına eşzamanlılık sınırı vardır.
     - Router'da istenen model yüklü değilse çalışan istekler bitene kadar beklenir; böylece modeller boşuna boşaltılıp
       yüklenmez.
-    - Etkileşimli istekler arka plan işlerinin (`x-ajan-oncelik: arka-plan`) önüne geçer.
+    - Etkileşimli istekler arka plan işlerinin (`x-yonga-oncelik: arka-plan`) önüne geçer.
   - Yönetim → Sunucu sekmesi: GPU/RAM/disk, motorlar, yüklü modeller (yükle/boşalt), yeniden başlatma, günlükler.
   - `/v1/chat/completions`, `/v1/embeddings` — OpenAI uyumlu proxy (SSE akış). Yan fayda: VS Code'da Continue, OpenCode vb. açık kaynak araçlar da aynı uç noktaya bağlanabilir.
   - Sohbet geçmişi, kullanım istatistikleri, denetim günlüğü (hangi IP, hangi model, ne zaman).
@@ -136,36 +136,36 @@ Sunucu yalnızca çıkarım yapar; kaynak koda dokunmaz. Bu hem güvenlik hem de
 ### 3.3 Web arayüzü (Vite + React + TypeScript)
 Tek kod tabanı, üç görünüm:
 1. **Sohbet** — mimari tartışma, kod inceleme, doküman sorgulama (RAG koleksiyonu seçilebilir), dosya/görsel yükleme.
-2. **Ajan** — `ajan ui` ile açıldığında; Claude Code benzeri: oturum listesi, adım adım araç çağrıları, diff görüntüleyici, onay düğmeleri, sonda değişiklik özeti.
+2. **Ajan** — `yonga ui` ile açıldığında; Claude Code benzeri: oturum listesi, adım adım araç çağrıları, diff görüntüleyici, onay düğmeleri, sonda değişiklik özeti.
 3. **Yönetim paneli** — IP izin listesi, roller, model profilleri, düğüm durumu, kullanım ve denetim günlükleri, doküman koleksiyonları.
 
 Çevrimdışı kuralları: yazı tipleri, ikonlar, sözdizimi renklendirme (Shiki/highlight.js), Markdown, Mermaid — hepsi paket içinde; harici URL yok.
 
-### 3.4 Ajan (`ajan`)
+### 3.4 Ajan (`yonga`)
 - **Çalışma şekilleri:**
-  - `ajan` → proje klasöründe etkileşimli terminal oturumu.
-  - `ajan "görev metni"` → tek seferlik görev.
-  - `ajan ui` → `127.0.0.1:8781` üzerinde yerel sunucu başlatır, tarayıcıda Ajan görünümünü açar. Aynı React arayüzünü
+  - `yonga` → proje klasöründe etkileşimli terminal oturumu.
+  - `yonga "görev metni"` → tek seferlik görev.
+  - `yonga ui` → `127.0.0.1:8781` üzerinde yerel sunucu başlatır, tarayıcıda Ajan görünümünü açar. Aynı React arayüzünü
     sunar; `/api` ve `/v1` isteklerini Gateway'e aktarır, `/agent/api/*` uçlarını kendisi karşılar.
 - **Kod düzeni:** `packages/core` (döngü, araçlar, izinler, checkpoint, bağlam; çalışma anı bağımlılığı yok, yalnızca
   `node:` modülleri) + `apps/agent` (terminal arayüzü, yerel sunucu, klasör seçici). Terminal ve web aynı `AgentSession`
   sınıfını kullanır; davranış farkı yoktur.
 - **Paketleme (uygulandı):** taşınabilir `node.exe` + kaynak + üretim bağımlılıkları + derlenmiş arayüz, tek bir
   imzalı klasör. Her dosyanın SHA-256'sı `MANIFEST.json`'da tutulur ve dosya Ed25519 ile imzalanır. `app\baslat.mjs`,
-  `@ajan/*` adlarını `module.registerHooks` ile paket içindeki klasörlere çözer (bağlantı/junction yok).
+  `@yonga/*` adlarını `module.registerHooks` ile paket içindeki klasörlere çözer (bağlantı/junction yok).
 
   Tek `.exe` (Node SEA) bilinçli olarak yapılmadı: bir paketleyici ve `postject` gerektirir, pdfjs ise diskte dosya ister.
   Kurulu sistemde sürümler yan yana durur (`surumler\<v>`); `aktif` dosyası etkin sürümü seçer ve geri dönüş yalnızca
-  bu dosyayı değiştirir. İstemciler güncellemeyi Gateway'den alır (`ajan guncelle`), yalnızca değişen dosyaları indirir
+  bu dosyayı değiştirir. İstemciler güncellemeyi Gateway'den alır (`yonga guncelle`), yalnızca değişen dosyaları indirir
   ve imzayı kendi kurulu anahtarlarıyla doğrular. Ayrıntı: [KURULUM.md](KURULUM.md).
 - **Döngü:** model → araç çağrıları → sonuçlar → model … görev bitene, kullanıcı durdurana ya da adım sınırına kadar.
   Model akışı (SSE) Gateway'in `/v1/chat/completions` ucundan `model: <profil>` ile alınır; bağlantı hatasında 2 kez yeniden denenir.
-- **Proje belleği:** proje kökünde `AJAN.md` — hedef MCU, araç zinciri, derleme komutu, kodlama standardı, yasaklar (ör. "init sonrası dinamik bellek yok").
-- **Oturum kaydı:** `.ajan/sessions/<kimlik>.jsonl`. Kalıcı her olay (kullanıcı mesajı, model yanıtı, araç sonucu, izin
+- **Proje belleği:** proje kökünde `YONGA.md` — hedef MCU, araç zinciri, derleme komutu, kodlama standardı, yasaklar (ör. "init sonrası dinamik bellek yok").
+- **Oturum kaydı:** `.yonga/sessions/<kimlik>.jsonl`. Kalıcı her olay (kullanıcı mesajı, model yanıtı, araç sonucu, izin
   kararı, budama, özet, geri alma, mod değişikliği) satır satır yazılır. Canlı çalışma ve yeniden yükleme **aynı**
   olay işleyiciden geçer; devam edilen oturumun modele gönderilen bağlamı birebir aynıdır.
 
-#### Yerel klasör seçimi (`ajan ui`)
+#### Yerel klasör seçimi (`yonga ui`)
 - **Windows klasör penceresi:** PowerShell (`-Sta`) içinde C# COM birlikte çalışmasıyla `IFileOpenDialog` +
   `FOS_PICKFOLDERS`; görünmez, en üstte duran sahip pencere sayesinde tarayıcının önünde açılır.
 - **Yedek:** pencere açılamazsa (kısıtlı dil modu, grup ilkesi) uygulama içi klasör gezgini (sürücüler, Masaüstü,
@@ -175,7 +175,7 @@ Tek kod tabanı, üç görünüm:
 #### Yerel sunucunun güvenliği
 - Yalnızca loopback'e bağlanır (`127.0.0.1`).
 - **Host başlığı** izin listesi (DNS rebinding'e karşı) ve **Origin** kontrolü.
-- Tüm API isteklerinde `x-ajan-anahtar` başlığı (CSRF'e karşı): rastgele anahtar `~/.ajan/ui-anahtar` dosyasındadır,
+- Tüm API isteklerinde `x-yonga-anahtar` başlığı (CSRF'e karşı): rastgele anahtar `~/.yonga/ui-anahtar` dosyasındadır,
   tarayıcıya adresteki `?anahtar=` ile bir kez verilir, `localStorage`'a alınıp adres çubuğundan silinir.
   Başka bir sitenin sayfası bu başlığı gönderemez.
 
@@ -246,9 +246,9 @@ Ayrıntılı yönetici kılavuzu: [DOKUMANLAR.md](DOKUMANLAR.md).
 
 ### 3.6 Gömülü geliştirme araçları
 
-Kullanım: [AJAN.md](AJAN.md) §7–8.
+Kullanım: [YONGA.md](YONGA.md) §7–8.
 
-- **`packages/embedded`** — bağımlılık yok, yalnızca Node. Çekirdek ve `ajan` uygulaması kullanır.
+- **`packages/embedded`** — bağımlılık yok, yalnızca Node. Çekirdek ve `yonga` uygulaması kullanır.
   - **Keşif.** Sırayla ayar (`config.json` "araclar"), paket (`tools/`), PATH ve bilinen kurulum klasörleri aranır.
     Bilinen klasörler: Visual Studio'nun LLVM/CMake/Ninja'sı, LLVM, CMake, Cppcheck, Arm GNU Toolchain,
     STM32CubeCLT/IDE, MSYS2. Sürümler `--version` ile okunur ve 5 dakika önbelleklenir. Bulunan klasörler komutlar
@@ -263,23 +263,23 @@ Kullanım: [AJAN.md](AJAN.md) §7–8.
     sayılır. Sonuçlar `llvm-size` ile karşılaştırıldı ve birebir tuttu.
   - **Proje tanıma.** Derleme sistemi, derleme klasörleri, derleyici (`CMakeCache` / `compile_commands`), MCU
     (`.ioc` / tanımlar / startup dosyası), çekirdek, RTOS, SDK, linker script'ler ve en yeni ELF bulunur.
-  - **AJAN.md.** "## Komutlar" bölümü okunur (derleme, test, analiz, elf, linker, misra-kurallari, misra-sapmalar,
-    qemu-makine, renode-betik, simulasyon); `ajan init` taslağı üretir.
+  - **YONGA.md.** "## Komutlar" bölümü okunur (derleme, test, analiz, elf, linker, misra-kurallari, misra-sapmalar,
+    qemu-makine, renode-betik, simulasyon); `yonga init` taslağı üretir.
   - **clang-tidy uyarlaması.** arm-none-eabi-gcc projelerinde `compile_commands.json`'dan clang'ın tanımadığı
-    GCC bayrakları atılır, `--target=arm-none-eabi` ve GCC'nin newlib başlıkları eklenir. Sonuç `.ajan/cdb/`
+    GCC bayrakları atılır, `--target=arm-none-eabi` ve GCC'nin newlib başlıkları eklenir. Sonuç `.yonga/cdb/`
     altına yazılır.
   - **LSP istemcisi** (`lsp.ts`). JSON-RPC 2.0, Content-Length çerçeveleme (UTF-8 bayt sayımı), istek zaman aşımı ve
     iptalde `$/cancelRequest`, sunucudan gelen isteklere (`workspace/configuration`, ilerleme belirteci) boş yanıt.
   - **clangd** (`clangd.ts`). Proje kökü başına bir süreç; oturumlar paylaşır, 10 dakika boşta kalınca kapanır,
     clangd yolu / derleme veritabanı değişince yeniden başlar. Bayraklar: `--background-index`,
-    `--compile-commands-dir=.ajan/cdb` (clang-tidy ile aynı uyarlanmış kopya), `--pch-storage=memory`,
-    `--header-insertion=never`. Dizin `.ajan/cdb/.cache/clangd/` altında kalır. Dizinleme ilk dosya açılınca
+    `--compile-commands-dir=.yonga/cdb` (clang-tidy ile aynı uyarlanmış kopya), `--pch-storage=memory`,
+    `--header-insertion=never`. Dizin `.yonga/cdb/.cache/clangd/` altında kalır. Dizinleme ilk dosya açılınca
     başladığı için başlangıçta derleme veritabanından bir dosya açılır; `$/progress` ile bitişi izlenir. Belgeler
     mtime ile eşitlenir (en çok 40 açık belge). clangd tanım isteğini tanımda bildirime, bildirimde tanıma
     çevirdiğinden araç tanım ve bildirimi iki istekle ve konumdaki kaynağa bakarak ayırır.
   - **Simülasyon** (`sim.ts`). QEMU makine tablosu (STM32 kartları ve MPS2/MPS3; bellek haritalarıyla), MCU ve
     linker script'ten makine seçimi, ELF LOAD segmentlerinin makine belleğine sığma denetimi. QEMU'da altı seri
-    port ayrı dosyalara, semihosting ayrı dosyaya yazılır (`.ajan/sim/`, göreli yollarla: QEMU seçenekleri virgülde
+    port ayrı dosyalara, semihosting ayrı dosyaya yazılır (`.yonga/sim/`, göreli yollarla: QEMU seçenekleri virgülde
     bölünür); dosyalar 150 ms'de bir izlenir. Duruş nedenleri: çıkış (semihosting `SYS_EXIT`), beklenen çıktı,
     hata deseni (QEMU ölümcül hatası, HardFault, kullanıcı deseni), Unity/GoogleTest özeti, süre, iptal. Renode
     kullanıcının `.resc` betiğiyle başsız çalışır; başsız bayrağı (`--disable-xwt` / `--disable-gui`) yardım
@@ -289,16 +289,16 @@ Kullanım: [AJAN.md](AJAN.md) §7–8.
     kategoriden gelir (Mandatory → hata, Required → uyarı, Advisory → not). Böylece metin dosyasının biçimi tek
     yerde denetlenir ve kullanıcıya özetlenir.
 - **Çekirdek araçları** (`embedded-tools.ts`, `nav-tool.ts`, `sim-tool.ts`). Yalnızca C/C++ projesinde sunulur
-  (`registry.ts` yetenekleri); `code_nav` yalnızca clangd, `simulate` yalnızca emülatör (ya da AJAN.md
+  (`registry.ts` yetenekleri); `code_nav` yalnızca clangd, `simulate` yalnızca emülatör (ya da YONGA.md
   `simulasyon:`) bulunursa. Yetenekler oturum başında belirlenir ve araç listesi oturum boyunca sabit kalır.
   `build` ve `run_tests` komut izninden geçer. `analyze` yerleşik araçları kabuksuz (`runProcess`) çalıştırır ve
-  salt okunur sayılır; AJAN.md'deki özel analiz komutu ise izinden geçer. `memory_report` saf hesaptır. `code_nav`
+  salt okunur sayılır; YONGA.md'deki özel analiz komutu ise izinden geçer. `memory_report` saf hesaptır. `code_nav`
   salt okunurdur. `simulate` emülatörü kabuksuz başlatır ama her çalıştırma komut izninden geçer ve Plan modunda
   sunulmaz: semihosting (`target=native`) firmware'e bu makinede dosya açma imkânı verir.
-- **Sistem istemi.** Oturumun ilk turunda bir kez proje özeti, bulunan araçlar ve AJAN.md komutları eklenir; önek
+- **Sistem istemi.** Oturumun ilk turunda bir kez proje özeti, bulunan araçlar ve YONGA.md komutları eklenir; önek
   önbelleği bozulmasın diye oturum boyunca sabit kalır.
 - **Arayüz.** Araç sonuçları bulgu listesi, bölge doluluk çubukları (fark ile), en büyük semboller ve test özeti
-  olarak görünür. Ajan giriş ekranında seçili klasörün proje kartı ve *AJAN.md oluştur* düğmesi vardır.
+  olarak görünür. Ajan giriş ekranında seçili klasörün proje kartı ve *YONGA.md oluştur* düğmesi vardır.
 
 ## 4. İzin motoru (kullanıcının istediği davranış)
 
@@ -310,10 +310,10 @@ Kullanım: [AJAN.md](AJAN.md) §7–8.
 
 Güvenlik ağları (her modda):
 - **Proje kökü sınırı:** yazma yalnızca açıldığı klasör içinde; yol normalizasyonu, `..`, sembolik bağ ve **Windows junction** kaçışları engellenir.
-- **Checkpoint:** her turda bir dosya ilk kez değişmeden önce içeriği `.ajan/objects/` altına (içerik adresli) kopyalanır →
-  tur bazında geri alma (`ajan geri-al N`, arayüzde *Geri al*). Git gerektirmez. Ajan değişikliğinden sonra elle
+- **Checkpoint:** her turda bir dosya ilk kez değişmeden önce içeriği `.yonga/objects/` altına (içerik adresli) kopyalanır →
+  tur bazında geri alma (`yonga geri-al N`, arayüzde *Geri al*). Git gerektirmez. Ajan değişikliğinden sonra elle
   değiştirilmiş dosyalar çakışma olarak bildirilir ve yalnızca zorla geri alınır. Komut yan etkileri geri alınamaz.
-- **Yerel denetim kaydı:** her araç çağrısı `.ajan/audit.jsonl`'a yazılır.
+- **Yerel denetim kaydı:** her araç çağrısı `.yonga/audit.jsonl`'a yazılır.
 
 ## 5. Model stratejisi
 
@@ -358,7 +358,7 @@ yeni model indirmek mümkün olmayacağı için birden fazla adayın ağırlıkl
 - [ ] Araçlar: Node çalışma zamanı, ripgrep, LLVM (clangd, clang-tidy), cppcheck, CMake, Ninja, Arm GNU Toolchain, Pandoc, Doxygen, Graphviz, Renode/QEMU, Git.
 - [ ] Referans dokümanlar: cppreference çevrimdışı arşivi, AUTOSAR C++14 kuralları, üretici datasheet'leri ve kılavuzları. (MISRA dokümanları ücretli; kurum lisansıyla eklenir.)
 - [ ] Hiçbir bileşende telemetri / otomatik güncelleme / lisans çevrimiçi kontrolü yok.
-- [x] Güncelleme yolu: imzalı offline paket (USB) → sunucuda `ajan-kurulum guncelle` → imza ve özet doğrulama →
+- [x] Güncelleme yolu: imzalı offline paket (USB) → sunucuda `yonga-kurulum guncelle` → imza ve özet doğrulama →
   yedek → geçiş, başarısızsa otomatik geri dönüş. İstemciler Gateway'den günceller.
 - [x] Gateway çökünce otomatik yeniden başlar (denetleyici); günlük dosyaları 30 gün, veritabanı yedekleri 14 gün tutulur.
 - [ ] Disk doluluk uyarısı.
@@ -373,7 +373,7 @@ aiagent/
 ├─ apps/
 │  ├─ gateway/        Fastify, IP izin listesi, model proxy, RAG, yönetim API'si, SQLite
 │  ├─ web/            Vite + React: Sohbet, Ajan, Yönetim görünümleri
-│  └─ agent/          `ajan` CLI + `ajan ui` yerel sunucusu
+│  └─ agent/          `yonga` CLI + `yonga ui` yerel sunucusu
 ├─ packages/
 │  ├─ core/           ajan döngüsü, araçlar, izin motoru, bağlam yönetimi, checkpoint
 │  ├─ protocol/       paylaşılan tipler
@@ -390,10 +390,10 @@ aiagent/
 |-----|--------|-------|
 | 0 | Donanım netleşmesi, model bake-off, indirme listesi | Seçilmiş modeller + arşiv |
 | 1 | Monorepo iskeleti, Gateway (IP izin listesi, model proxy, SSE), Web UI: Sohbet + Yönetim | Çalışan sohbet sistemi |
-| 2 ✔ | `core` + `ajan` CLI: araçlar, izin modları, checkpoint/geri alma, özet raporu, bağlam yönetimi; `ajan ui` (yerel klasör seçimi) | Terminalden ve arayüzden çalışan ajan |
+| 2 ✔ | `core` + `yonga` CLI: araçlar, izin modları, checkpoint/geri alma, özet raporu, bağlam yönetimi; `yonga ui` (yerel klasör seçimi) | Terminalden ve arayüzden çalışan ajan |
 | 3 ✔ | Doküman okuma/yazma (PDF, DOCX, XLSX; Markdown → DOCX), RAG koleksiyonları, hibrit arama, kaynaklı sohbet, ajan doküman araçları | Dokümanlarla çalışan sohbet ve ajan |
 | 3b | Taranmış PDF için OCR (PaddleOCR-VL), sayfa görselini görsel modele okutma, PDF/diyagram üretimi | Görsel dokümanlar |
-| 4 ✔ | Gömülü araçlar: derleme + flash/RAM, statik analiz (clang-tidy, cppcheck, MISRA), birim testleri, bellek raporu, araç zinciri keşfi, `ajan init` | Gömülü C++ ajanı |
+| 4 ✔ | Gömülü araçlar: derleme + flash/RAM, statik analiz (clang-tidy, cppcheck, MISRA), birim testleri, bellek raporu, araç zinciri keşfi, `yonga init` | Gömülü C++ ajanı |
 | 4b ✔ | clangd ile kod gezinme, QEMU/Renode simülasyonu, cppcheck MISRA kural metinleriyle doğrulama | Daha derin C++ zekâsı |
 | 5 ✔ | İmzalı offline kurulum paketi, güncelleme ve geri alma, Gateway denetleyicisi ve açılış görevi, günlük yedek | Sahaya kurulabilir sürüm |
 | 5b | (İsteğe bağlı) kurum kod tabanı üzerinde LoRA ince ayarı | Kuruma uyarlanmış model |

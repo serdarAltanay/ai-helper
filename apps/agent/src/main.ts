@@ -2,60 +2,60 @@
 // ajan — çevrimdışı gömülü C++ yazılım ajanı
 //
 //   ajan                      bu klasörde etkileşimli oturum
-//   ajan "görev"              tek seferlik görev
-//   ajan ui                   yerel arayüzü tarayıcıda aç (klasör seçimi, oturumlar, onay düğmeleri)
-//   ajan geri-al [--zorla]    bu klasördeki son oturumun son değişikliklerini geri al
-//   ajan oturumlar            bu klasördeki oturumları listele
-//   ajan araclar              araç zinciri ve proje tespiti
-//   ajan init                 AJAN.md taslağı
-//   ajan guncelle             yeni sürümü Gateway'den kur (kurulum paketiyle kurulmuş kopyada)
-//   ajan is …                 uzun arka plan işleri (baslat, liste, durum, izle, durdur, devam)
-//   ajan incele […]           salt okunur kod inceleme (bulgu listesi)
+//   yonga "görev"              tek seferlik görev
+//   yonga ui                   yerel arayüzü tarayıcıda aç (klasör seçimi, oturumlar, onay düğmeleri)
+//   yonga geri-al [--zorla]    bu klasördeki son oturumun son değişikliklerini geri al
+//   yonga oturumlar            bu klasördeki oturumları listele
+//   yonga araclar              araç zinciri ve proje tespiti
+//   yonga init                 YONGA.md taslağı
+//   yonga guncelle             yeni sürümü Gateway'den kur (kurulum paketiyle kurulmuş kopyada)
+//   yonga is …                 uzun arka plan işleri (baslat, liste, durum, izle, durdur, devam)
+//   yonga incele […]           salt okunur kod inceleme (bulgu listesi)
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { AgentSession, EFFORT_LABEL, isEffort, listSessionIds, selectableModels, sessionInfoFromDisk } from '@ajan/core';
-import type { AgentMode } from '@ajan/protocol';
+import { AgentSession, EFFORT_LABEL, isEffort, listSessionIds, selectableModels, sessionInfoFromDisk } from '@yonga/core';
+import type { AgentMode } from '@yonga/protocol';
 import { runJobsCli } from './isler.ts';
 import { runReview } from './incele.ts';
 import { Home, isMode, VERSION, type UserConfig } from './home.ts';
 import { runCli } from './cli.ts';
 import { summaryLine } from './json-out.ts';
 import { startUiServer } from './server.ts';
-import { formatInspection, initAjanMd, InitError, inspectFolder } from './inspect.ts';
-import { Install, PackageError, update } from '@ajan/kurulum';
+import { formatInspection, initYongaMd, InitError, inspectFolder } from './inspect.ts';
+import { Install, PackageError, update } from '@yonga/kurulum';
 
 const HELP = `ajan ${VERSION} — çevrimdışı gömülü C/C++ yazılım ajanı
 
 Kullanım:
-  ajan [görev]                 Bu klasörde oturum açar (görev verilirse tek seferlik çalışır)
-  ajan ui                      Yerel arayüzü tarayıcıda açar (klasör seçimi, oturumlar)
-  ajan geri-al [tur] [--zorla] Son oturumun dosya değişikliklerini geri alır
-  ajan oturumlar               Bu klasördeki oturumları listeler
-  ajan araclar [klasör]        Bulunan derleme/analiz araçlarını ve proje tespitini gösterir
-  ajan init                    Bu klasöre AJAN.md taslağı yazar (hedef, komutlar, kurallar)
-  ajan guncelle [kaynak]       Yeni sürümü Gateway'den (ya da paket klasöründen) kurar
-  ajan is baslat "görev"       Uzun işi arka planda başlatır (terminal kapansa da sürer)
+  yonga [görev]                 Bu klasörde oturum açar (görev verilirse tek seferlik çalışır)
+  yonga ui                      Yerel arayüzü tarayıcıda açar (klasör seçimi, oturumlar)
+  yonga geri-al [tur] [--zorla] Son oturumun dosya değişikliklerini geri alır
+  yonga oturumlar               Bu klasördeki oturumları listeler
+  yonga araclar [klasör]        Bulunan derleme/analiz araçlarını ve proje tespitini gösterir
+  yonga init                    Bu klasöre YONGA.md taslağı yazar (hedef, komutlar, kurallar)
+  yonga guncelle [kaynak]       Yeni sürümü Gateway'den (ya da paket klasöründen) kurar
+  yonga is baslat "görev"       Uzun işi arka planda başlatır (terminal kapansa da sürer)
          [--efor derin] [--sure 12sa] [--mod otomatik]
-  ajan is liste|durum|izle|durdur|devam [kimlik]
-  ajan incele [yol…|--diff]    Salt okunur kod inceleme; bulgu listesi (--json, --profil <ad>)
-  ajan modeller                Seçilebilen modeller ve hangi eforun varsayılanı oldukları
+  yonga is liste|durum|izle|durdur|devam [kimlik]
+  yonga incele [yol…|--diff]    Salt okunur kod inceleme; bulgu listesi (--json, --profil <ad>)
+  yonga modeller                Seçilebilen modeller ve hangi eforun varsayılanı oldukları
 
 Seçenekler:
   --mod sor|otomatik|plan      İzin modu (varsayılan: config.json → "mod")
   --efor hizli|normal|yuksek|derin
                                Efor seviyesi (varsayılan: config.json → "efor")
-  --model <ad>|otomatik        Modeli elle seç (ajan modeller); otomatik = efora göre
+  --model <ad>|otomatik        Modeli elle seç (yonga modeller); otomatik = efora göre
   --json                       Başsız çıktı: satır başına bir JSON olay, son satır özet
   --devam [kimlik]             Son (veya verilen) oturumdan devam et
   --sunucu <adres>             Gateway adresi, ör. http://10.0.0.5:8780
   --dusunce                    Modelin düşünme metnini göster
-  --port <n>                   ajan ui portu (varsayılan 8781)
-  --acma                       ajan ui: tarayıcıyı otomatik açma
+  --port <n>                   yonga ui portu (varsayılan 8781)
+  --acma                       yonga ui: tarayıcıyı otomatik açma
   --surum, --yardim
 
-Ayarlar: %USERPROFILE%\\.ajan\\config.json   Ortam: AJAN_SUNUCU, AJAN_HOME`;
+Ayarlar: %USERPROFILE%\\.yonga\\config.json   Ortam: YONGA_SUNUCU, YONGA_HOME`;
 
 function parseArgs(argv: string[]) {
   const flags = new Map<string, string | true>();
@@ -139,7 +139,7 @@ async function main(): Promise<number> {
     const port = typeof portFlag === 'string' ? Number(portFlag) : home.config.port;
     const here = path.dirname(fileURLToPath(import.meta.url));
     // resolve: ortam değişkeni '/' ile verilse de sunucudaki yol karşılaştırması tutarlı olsun.
-    const dist = path.resolve(process.env.AJAN_WEB_DIST ?? path.resolve(here, '../../web/dist'));
+    const dist = path.resolve(process.env.YONGA_WEB_DIST ?? path.resolve(here, '../../web/dist'));
     const token = home.uiToken();
     const srv = await startUiServer({
       home,
@@ -147,12 +147,12 @@ async function main(): Promise<number> {
       port,
       token,
       webDist: existsSync(dist) ? dist : null,
-      dev: process.env.AJAN_GELISTIRME === '1',
+      dev: process.env.YONGA_GELISTIRME === '1',
       defaultMode: mode,
       defaultEffort: cfg.effort,
     });
     const open = `${srv.url}/?anahtar=${token}#/ajan`;
-    console.log(`Ajan yerel arayüzü: ${srv.url}   (Gateway: ${cfg.server})`);
+    console.log(`Yonga yerel arayüzü: ${srv.url}   (Gateway: ${cfg.server})`);
     console.log(`Tarayıcıda açılmazsa bu adresi kullanın:\n  ${open}`);
     console.log('Kapatmak için Ctrl+C.');
     if (!flags.has('acma')) openBrowser(open);
@@ -175,7 +175,7 @@ async function main(): Promise<number> {
 
   if (pos[0] === 'init') {
     try {
-      const r = await initAjanMd(root, cfg);
+      const r = await initYongaMd(root, cfg);
       console.log(r.content);
       console.log(`\n${r.file} oluşturuldu. Tahmin edilen bilgileri (özellikle "Hedef" ve "Komutlar") kontrol edip düzeltin.`);
       return 0;
@@ -198,7 +198,7 @@ async function main(): Promise<number> {
     }
     try {
       const r = await update({ inst, source: pos[1] ?? null, defaultServer: cfg.server, force: flags.has('zorla'), log: (s) => console.log(s) });
-      if (r.changed) console.log('Yeni sürüm bir sonraki "ajan" komutunda geçerli olur. Açık "ajan ui" pencerelerini kapatıp yeniden açın.');
+      if (r.changed) console.log('Yeni sürüm bir sonraki "yonga" komutunda geçerli olur. Açık "yonga ui" pencerelerini kapatıp yeniden açın.');
       return 0;
     } catch (err) {
       if (err instanceof PackageError) {
@@ -267,7 +267,7 @@ main().then(
   },
 );
 
-/** ajan modeller: Gateway'deki seçilebilir modeller (GET /api/modeller). */
+/** yonga modeller: Gateway'deki seçilebilir modeller (GET /api/modeller). */
 async function listModels(server: string, current: string | null, json: boolean): Promise<number> {
   const list = await selectableModels(server).catch(() => null);
   if (!list) {

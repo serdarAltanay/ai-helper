@@ -1,7 +1,7 @@
 {
   "bicim": 1,
   "surum": "2026.12.11",
-  "aciklama": "Model kataloğu: dosyalar, lisans, önerilen ayarlar ve donanım katmanları. dogrulandi=false olan model ve katmanlar hedef PC'de ajan-olcum ile ölçülüp kesinleşene kadar öneridir; boyutYaklasik=true olanlarda boyut ve dosya adı indirme sırasında doğrulanmalıdır. Yalnızca Apache-2.0 / MIT ağırlıklar (docs/MODELLER.md §3).",
+  "aciklama": "Model kataloğu: dosyalar, lisans, önerilen ayarlar ve donanım katmanları. dogrulandi=false olan model ve katmanlar hedef PC'de yonga-olcum ile ölçülüp kesinleşene kadar öneridir; boyutYaklasik=true olanlarda boyut ve dosya adı indirme sırasında doğrulanmalıdır. Yalnızca Apache-2.0 / MIT ağırlıklar (docs/MODELLER.md §3).",
   "modeller": [
     {
       "id": "qwen3.5-9b-q4km",
@@ -115,7 +115,7 @@
         { "ad": "mmproj-F16.gguf", "rol": "mmproj", "boyut": 900000000, "sha256": null }
       ],
       "ornekleme": { "temp": 0.6, "top-p": 0.95, "top-k": 20, "min-p": 0 },
-      "not": "Hedef PC'de (RTX 4000 Ada, 20 GB) akıcı çalıştığı görüldü (Aralık 2026, kullanıcı denemesi; ajan-olcum ölçümü yok). Her token için yalnızca 3B parametre çalışır: 20 GB'a sığmayan uzmanlar RAM'e taşar (--fit), hız yine yüksek kalır. Uzun ajan oturumlarında araç çağrısı döngüsü bildirimleri var; bu yüzden derin işler yoğun 27B modelle yapılır. Düşünme için bağlam ≥128K önerilir (Unsloth)."
+      "not": "Hedef PC'de (RTX 4000 Ada, 20 GB) akıcı çalıştığı görüldü (Aralık 2026, kullanıcı denemesi; yonga-olcum ölçümü yok). Her token için yalnızca 3B parametre çalışır: 20 GB'a sığmayan uzmanlar RAM'e taşar (--fit), hız yine yüksek kalır. Uzun yonga oturumlarında araç çağrısı döngüsü bildirimleri var; bu yüzden derin işler yoğun 27B modelle yapılır. Düşünme için bağlam ≥128K önerilir (Unsloth)."
     },
     {
       "id": "qwen4-35b-a3b-q4km",
@@ -289,7 +289,7 @@
         "embedding": { "model": "qwen3-embedding-0.6b-q8", "baglam": 8192, "yerlesim": "cpu" },
         "rerank": { "model": "qwen3-reranker-0.6b-q8", "baglam": 8192, "yerlesim": "cpu" }
       },
-      "notlar": ["Yalnızca hat testi ve küçük işler için: 9B model büyük kod tabanında ve uzun ajan oturumlarında zayıf kalır."]
+      "notlar": ["Yalnızca hat testi ve küçük işler için: 9B model büyük kod tabanında ve uzun yonga oturumlarında zayıf kalır."]
     },
     {
       "ad": "K1",

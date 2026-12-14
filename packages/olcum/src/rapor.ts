@@ -76,7 +76,7 @@ export function raporMarkdown(k: KosuSonucu): string {
   const out: string[] = [];
   out.push(`# Görev koşusu: ${k.hedef}`);
   out.push('');
-  out.push(`- Tarih: ${k.tarih} · süre ${sure(k.sureMs)} · ajan-olcum ${k.surum}`);
+  out.push(`- Tarih: ${k.tarih} · süre ${sure(k.sureMs)} · yonga-olcum ${k.surum}`);
   out.push(`- Hedef: \`${k.hedef}\` (${k.hedefTur})${k.model ? ` · model \`${k.model}\`` : ''} · efor: ${k.efor} · bağlam: ${tok(k.baglam)}`);
   out.push(`- Set: \`${k.set}\`${k.filtre.length ? ` · filtre: ${k.filtre.join(', ')}` : ''} · tekrar: ${k.tekrar} · paralel: ${k.paralel}`);
   out.push(`- Makine: ${k.makine.platform}, ${k.makine.cpu}, ${k.makine.ramGb} GB RAM, Node ${k.makine.node}${k.makine.guc ? ` · güç: ${k.makine.guc}` : ''}`);
@@ -132,7 +132,7 @@ export function kosuOku(p: string): KosuSonucu {
     throw new Error(`Bulunamadı: ${p}`);
   }
   const j = JSON.parse(readFileSync(f, 'utf8')) as KosuSonucu;
-  if (j.arac !== 'ajan-olcum gorev' || !Array.isArray(j.sonuclar)) throw new Error(`${f} bir görev koşusu dosyası değil`);
+  if (j.arac !== 'yonga-olcum gorev' || !Array.isArray(j.sonuclar)) throw new Error(`${f} bir görev koşusu dosyası değil`);
   return j;
 }
 

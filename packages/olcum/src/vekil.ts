@@ -241,8 +241,8 @@ export class KayitVekili {
     kayit.durum = yanit.durum;
     const ct = String(yanit.basliklar['content-type'] ?? '');
     const ileriBaslik: Record<string, string> = { 'content-type': ct || 'application/json' };
-    const be = yanit.basliklar['x-ajan-backend'];
-    if (typeof be === 'string') ileriBaslik['x-ajan-backend'] = be;
+    const be = yanit.basliklar['x-yonga-backend'];
+    if (typeof be === 'string') ileriBaslik['x-yonga-backend'] = be;
     if (yanit.durum >= 400 || !akis || !ct.includes('text/event-stream')) {
       const govde = await govdeMetni(yanit.govde);
       kayit.sureMs = Math.round(performance.now() - bas);
@@ -409,7 +409,7 @@ export class KayitVekili {
       h.model,
       bas,
     );
-    if (akis) res.writeHead(200, { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-cache', 'x-ajan-backend': `claude:${h.model}` });
+    if (akis) res.writeHead(200, { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-cache', 'x-yonga-backend': `claude:${h.model}` });
     const sse = new SseOkuyucu((veri) => ceviri.olay(veri));
     yanit.govde.setEncoding('utf8');
     try {

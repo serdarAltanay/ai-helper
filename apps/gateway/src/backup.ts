@@ -2,9 +2,9 @@
 //
 //   <backupDir>\gunluk-YYYY-MM-DD.db     her gün bir kez (açılışta o günün yedeği yoksa hemen)
 //   <backupDir>\elle-YYYYMMDD-HHMMSS.db  yönetim panelinden "Şimdi yedekle"
-//   <backupDir>\guncelleme-oncesi-*.db   ajan-kurulum'un güncelleme/geri alma öncesi aldığı yedekler
+//   <backupDir>\guncelleme-oncesi-*.db   yonga-kurulum'un güncelleme/geri alma öncesi aldığı yedekler
 //
-// Yedekler tek dosyadır (journal_mode=DELETE); geri yüklemek için servis durdurulup ajan.db ile değiştirilir.
+// Yedekler tek dosyadır (journal_mode=DELETE); geri yüklemek için servis durdurulup yonga.db ile değiştirilir.
 // Doküman özgünleri (dataDir\documents) yedeğe girmez; içerik özetiyle adlandırıldıkları için o klasörü ayrıca
 // kopyalamak yeterlidir.
 import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync } from 'node:fs';

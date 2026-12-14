@@ -2,7 +2,7 @@
 //
 //   <kök>\sunucu\
 //     gateway.config.json   Gateway ayarları (port, veri klasörü…)
-//     veri\                 ajan.db, documents\, yedekler\
+//     veri\                 yonga.db, documents\, yedekler\
 //     gunluk\               gateway-YYYYMMDD.log, motor-<ad>-YYYYMMDD.log (yerel tarih, 30 gün)
 //     motor\                motor.json (model motoru süreçleri), modeller.ini (llama-server ön ayarı)
 //     denetleyici.json      denetleyicinin durumu (2 sn'de bir ve her değişiklikte yazılır)
@@ -106,7 +106,7 @@ export function gatewaySettings(inst: Install): GatewaySettings {
   }
   const dataDir = path.resolve(p.dir, c.dataDir ?? 'veri');
   const backupDir = c.backupDir ? path.resolve(p.dir, c.backupDir) : path.join(dataDir, 'yedekler');
-  return { port: c.port ?? 8780, dataDir, backupDir, db: path.join(dataDir, 'ajan.db') };
+  return { port: c.port ?? 8780, dataDir, backupDir, db: path.join(dataDir, 'yonga.db') };
 }
 
 /** host: 0.0.0.0 (sunucu, ağdan erişilir) ya da 127.0.0.1 (tek bilgisayar). */
@@ -118,7 +118,7 @@ export function prepareServerDir(inst: Install, opts: { port?: number; appName?:
     host: opts.host ?? '0.0.0.0',
     port: opts.port ?? 8780,
     dataDir: 'veri',
-    appName: opts.appName ?? 'Ajan',
+    appName: opts.appName ?? 'Yonga',
     healthIntervalSec: 30,
     // Büyük modelde uzun istemin işlenmesi dakikalar sürebilir; profil ayarı (derin: 1 sa) varsa o geçerli.
     upstreamTimeoutSec: 900,
@@ -162,7 +162,7 @@ export function dbSchemaVersion(dbFile: string): number | null {
   }
 }
 
-/** Yedeği geri yükler. Mevcut veritabanı silinmez; ajan.db.geri-yukleme-oncesi-<zaman> olarak saklanır. */
+/** Yedeği geri yükler. Mevcut veritabanı silinmez; yonga.db.geri-yukleme-oncesi-<zaman> olarak saklanır. */
 export function restoreDatabase(dbFile: string, backupFile: string): string {
   if (!existsSync(backupFile)) throw new PackageError(`Yedek bulunamadı: ${backupFile}`);
   const keep = `${dbFile}.geri-yukleme-oncesi-${stamp()}`;
@@ -225,7 +225,7 @@ export function selfTest(inst: Install, version: string): { ok: boolean; output:
   const vd = inst.versionDir(version);
   const r = spawnSync(path.join(vd, 'node', path.basename(process.execPath)), ['--disable-warning=ExperimentalWarning', path.join(vd, 'app', 'baslat.mjs'), 'gateway', '--dene'], {
     cwd: serverPaths(inst).dir,
-    env: { ...process.env, AJAN_CONFIG: serverPaths(inst).config },
+    env: { ...process.env, YONGA_CONFIG: serverPaths(inst).config },
     encoding: 'utf8',
     timeout: 120_000,
     windowsHide: true,
@@ -433,7 +433,7 @@ export async function runSupervisor(inst: Install, o: { task: boolean }): Promis
     note(`Gateway ${v} başlatılıyor`);
     const c = spawn(nodeExe, ['--disable-warning=ExperimentalWarning', path.join(vd, 'app', 'baslat.mjs'), 'gateway'], {
       cwd: p.dir,
-      env: { ...process.env, AJAN_CONFIG: p.config },
+      env: { ...process.env, YONGA_CONFIG: p.config },
       stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
       windowsHide: true,
     });
@@ -587,7 +587,7 @@ function pruneLogs(dir: string, days: number): void {
   }
 }
 
-// ------------------------------------------------------------------ motor komutları (ajan-kurulum motor …)
+// ------------------------------------------------------------------ motor komutları (yonga-kurulum motor …)
 
 const MOTOR_DURUM: Record<MotorDurumu['durum'], string> = {
   calisiyor: 'çalışıyor',
@@ -609,17 +609,17 @@ export function engineStatusLines(st: SupervisorState): string[] {
   return lines;
 }
 
-/** ajan-kurulum motor [durum | yeniden-baslat [ad] | durdur [ad] | basla [ad] | yeniden-yukle | gunluk <ad>] */
+/** yonga-kurulum motor [durum | yeniden-baslat [ad] | durdur [ad] | basla [ad] | yeniden-yukle | gunluk <ad>] */
 export async function engineCommand(inst: Install, args: string[], log: Log): Promise<number> {
   const [sub = 'durum', ad] = args;
   if (sub === 'gunluk') {
-    if (!ad) throw new PackageError('Motor adı verin: ajan-kurulum motor gunluk <ad>');
+    if (!ad) throw new PackageError('Motor adı verin: yonga-kurulum motor gunluk <ad>');
     log(lastLogLines(inst, 40, ad) || `Günlük yok: ${serverPaths(inst).logs}\\motor-${ad}-*.log`);
     return 0;
   }
   const st = readState(inst);
   if (!supervisorAlive(st)) {
-    if (sub !== 'durum') throw new PackageError('Denetleyici çalışmıyor. Başlatmak için: ajan-kurulum hizmet-baslat');
+    if (sub !== 'durum') throw new PackageError('Denetleyici çalışmıyor. Başlatmak için: yonga-kurulum hizmet-baslat');
     log('Denetleyici çalışmıyor.');
     return 1;
   }
@@ -651,10 +651,10 @@ export async function engineCommand(inst: Install, args: string[], log: Log): Pr
     throw new PackageError(`Bilinmeyen motor komutu: ${sub}  (durum | yeniden-baslat | durdur | basla | yeniden-yukle | gunluk)`);
   }
   const s = await waitState(inst, done, 30_000);
-  if (!s) throw new PackageError('Denetleyici komutu 30 sn içinde uygulamadı. Günlük: ajan-kurulum durum');
+  if (!s) throw new PackageError('Denetleyici komutu 30 sn içinde uygulamadı. Günlük: yonga-kurulum durum');
   if (sub === 'yeniden-yukle') await sleep(1500); // yeni durumların yazılması
   for (const l of engineStatusLines(readState(inst) ?? s)) log(l);
-  if (sub !== 'durdur') log('Büyük modellerin yüklenmesi birkaç dakika sürebilir; "çalışıyor" görünene kadar: ajan-kurulum motor durum');
+  if (sub !== 'durdur') log('Büyük modellerin yüklenmesi birkaç dakika sürebilir; "çalışıyor" görünene kadar: yonga-kurulum motor durum');
   return 0;
 }
 
@@ -687,11 +687,11 @@ export async function installService(inst: Install, account: ServiceAccount, log
   }
 
   const xml = taskXml({
-    command: path.join(inst.root, 'ajan-sunucu.cmd'),
+    command: path.join(inst.root, 'yonga-sunucu.cmd'),
     args: '--gorev',
     workdir: p.dir,
     userSid: SIDS[account],
-    description: `Ajan Gateway — denetleyici (kurulum: ${inst.root}). Durdurmak için: ajan-kurulum hizmet-durdur`,
+    description: `Yonga Gateway — denetleyici (kurulum: ${inst.root}). Durdurmak için: yonga-kurulum hizmet-durdur`,
   });
   const c = createTask(xml);
   if (!c.ok) throw new PackageError(`Görev oluşturulamadı: ${c.out}`);
@@ -735,7 +735,7 @@ export async function startService(inst: Install, log: Log): Promise<void> {
     log('Zaten çalışıyor.');
     return;
   }
-  if (!taskExists()) throw new PackageError('Görev kurulu değil. Ön planda çalıştırmak için: ajan-sunucu.cmd  — görev kurmak için: ajan-kurulum hizmet-kur');
+  if (!taskExists()) throw new PackageError('Görev kurulu değil. Ön planda çalıştırmak için: yonga-sunucu.cmd  — görev kurmak için: yonga-kurulum hizmet-kur');
   const r = runTask();
   if (!r.ok) throw new PackageError(`Görev başlatılamadı: ${r.out}`);
   const s = await waitState(inst, (s) => s.durum === 'calisiyor' && s.hazir, 60_000);

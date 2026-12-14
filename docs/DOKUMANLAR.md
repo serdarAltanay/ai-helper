@@ -74,7 +74,7 @@ Başka bir sunucu eklemek için **Modeller** sekmesinde sunucuyu ekleyip ilgili 
 
 ## 4. Bakım
 
-- **Yedek:** `dataDir` klasörünün tamamı (`ajan.db` + `documents/`). Vektörler veritabanındadır; geri yüklemede yeniden
+- **Yedek:** `dataDir` klasörünün tamamı (`yonga.db` + `documents/`). Vektörler veritabanındadır; geri yüklemede yeniden
   üretilmeleri gerekmez.
 - **Disk:** özgün dosyalar ve parçalar yer kaplar. Büyük bir başvuru kılavuzu yaklaşık özgün boyutu kadar ek alan tutar.
   Kullanılmayan koleksiyonları silin; aynı dosya başka koleksiyonda yoksa özgün kopya da silinir.

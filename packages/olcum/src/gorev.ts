@@ -87,7 +87,7 @@ export interface GorevSonucu {
 }
 
 export interface KosuSonucu {
-  arac: 'ajan-olcum gorev';
+  arac: 'yonga-olcum gorev';
   surum: string;
   tarih: string;
   hedef: string;
@@ -117,19 +117,19 @@ export class OnayGerekli extends Error {
 }
 
 /**
- * Varsayılan ajan: OLCUM_AJAN → kurulu pakette app\baslat.mjs (@ajan/* adlarını o çözer) → depo içindeki
+ * Varsayılan ajan: OLCUM_YONGA → kurulu pakette app\baslat.mjs (@yonga/* adlarını o çözer) → depo içindeki
  * apps/agent/src/main.ts.
  */
 export function varsayilanAjan(): string {
-  if (process.env.OLCUM_AJAN) return process.env.OLCUM_AJAN;
-  const paket = process.env.AJAN_PAKET_DIZINI;
+  if (process.env.OLCUM_YONGA) return process.env.OLCUM_YONGA;
+  const paket = process.env.YONGA_PAKET_DIZINI;
   if (paket && existsSync(path.join(paket, 'app', 'baslat.mjs'))) return path.join(paket, 'app', 'baslat.mjs');
   return path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'apps', 'agent', 'src', 'main.ts');
 }
 
-/** Ajan süreci: betikse node ile (baslat.mjs ise "ajan" hedefiyle), değilse doğrudan. */
+/** Ajan süreci: betikse node ile (baslat.mjs ise "yonga" hedefiyle), değilse doğrudan. */
 export function ajanKomutu(ajan: string): { dosya: string; onEk: string[] } {
-  if (path.basename(ajan).toLowerCase() === 'baslat.mjs') return { dosya: process.execPath, onEk: ['--disable-warning=ExperimentalWarning', ajan, 'ajan'] };
+  if (path.basename(ajan).toLowerCase() === 'baslat.mjs') return { dosya: process.execPath, onEk: ['--disable-warning=ExperimentalWarning', ajan, 'yonga'] };
   if (/\.(ts|js|mjs|cjs)$/i.test(ajan)) return { dosya: process.execPath, onEk: [ajan] };
   return { dosya: ajan, onEk: [] };
 }
@@ -234,7 +234,7 @@ export async function gorevKosusu(o: KosuSecenekleri): Promise<{ kosu: KosuSonuc
   if (sonuclar.some((s) => !s.hata && !s.ajanOzeti && s.token.kaynak !== 'claude-code'))
     uyarilar.push('Ajan bazı görevlerde --json özet satırı yazmadı (ajan sürümü --json desteklemiyor olabilir); adım sayısı bilinmiyor, token/süre vekilden alındı.');
   const kosu: KosuSonucu = {
-    arac: 'ajan-olcum gorev',
+    arac: 'yonga-olcum gorev',
     surum: SURUM,
     tarih: new Date(t0).toISOString(),
     hedef: h.etiket,
@@ -307,7 +307,7 @@ interface Baglam {
 
 async function cozumKalitesiOlc(g: Gorev, arac: AracSeti): Promise<KaliteSonucu | null> {
   if (!g.tanim.kalite || g.tanim.tur === 'incele') return null;
-  const tmp = mkdtempSync(path.join(os.tmpdir(), 'ajan-olcum-cozum-'));
+  const tmp = mkdtempSync(path.join(os.tmpdir(), 'yonga-olcum-cozum-'));
   try {
     icerigiKopyala(path.join(g.klasor, 'baslangic'), tmp);
     icerigiKopyala(path.join(g.klasor, 'cozum'), tmp);
@@ -321,7 +321,7 @@ async function tekGorev(g: Gorev, n: number, o: KosuSecenekleri, b: Baglam): Pro
   const t = g.tanim;
   const kayit = path.join(b.klasor, 'kayitlar', `${t.id}__${n}`);
   mkdirSync(kayit, { recursive: true });
-  const tmp = mkdtempSync(path.join(os.tmpdir(), 'ajan-olcum-'));
+  const tmp = mkdtempSync(path.join(os.tmpdir(), 'yonga-olcum-'));
   const calisma = path.join(tmp, 'calisma');
   const home = path.join(tmp, 'home');
   mkdirSync(home, { recursive: true });
@@ -336,7 +336,7 @@ async function tekGorev(g: Gorev, n: number, o: KosuSecenekleri, b: Baglam): Pro
   sonuc.efor = efor;
   sonuc.kayitKlasoru = kayit;
   const ajanLog = createWriteStream(path.join(kayit, 'ajan.jsonl'));
-  const ajanHata = createWriteStream(path.join(kayit, 'ajan-stderr.txt'));
+  const ajanHata = createWriteStream(path.join(kayit, 'yonga-stderr.txt'));
   try {
     if (h.tur === 'claude-code') {
       const r = await claudeCodeCalistir(g.istem, calisma, {
@@ -379,7 +379,7 @@ async function tekGorev(g: Gorev, n: number, o: KosuSecenekleri, b: Baglam): Pro
         const okuyucu = new AjanCiktiOkuyucu();
         const r = await surecCalistir(komut.dosya, args, {
           cwd: calisma,
-          env: surecOrtami({ AJAN_HOME: home, AJAN_SUNUCU: undefined, NO_COLOR: '1' }, o.arac.pathOnu),
+          env: surecOrtami({ YONGA_HOME: home, YONGA_SUNUCU: undefined, NO_COLOR: '1' }, o.arac.pathOnu),
           zamanAsimiMs,
           satir: (s) => {
             ajanLog.write(s + '\n');

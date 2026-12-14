@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { AgentEffort, AgentEnvelope, AgentMode, AgentSessionInfo, PermissionDecision } from '@ajan/protocol';
+import type { AgentEffort, AgentEnvelope, AgentMode, AgentSessionInfo, PermissionDecision } from '@yonga/protocol';
 import { agentApi, streamAgentEvents } from '../../api.ts';
 import { navigate } from '../../router.ts';
 import { Composer } from '../Composer.tsx';

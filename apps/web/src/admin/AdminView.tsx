@@ -1,5 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
-import type { Me } from '@ajan/protocol';
+import type { Me } from '@yonga/protocol';
 import { api } from '../api.ts';
 import { navigate, type AdminTab } from '../router.ts';
 import { IconLogout } from '../icons.tsx';

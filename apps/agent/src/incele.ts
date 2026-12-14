@@ -1,4 +1,4 @@
-// `ajan incele [yol…] [--diff] [--json] [--profil <ad>] [--efor <e>]` — salt okunur kod inceleme.
+// `yonga incele [yol…] [--diff] [--json] [--profil <ad>] [--efor <e>]` — salt okunur kod inceleme.
 //
 // Ajan döngüsü PLAN modunda, inceleme istemiyle çalışır: dosyaları okur, gerekirse cppcheck/clang-tidy çalıştırır
 // ve her bulguyu report_finding aracıyla yapılandırılmış olarak bildirir. Hiçbir dosya değiştirilmez.
@@ -9,8 +9,8 @@
 //    "oturum":"<id>","profil":"<ad>","sureMs":n,"token":{"istem":n,"uretim":n},"hata":"…"?}
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
-import type { AgentEffort, AgentEvent } from '@ajan/protocol';
-import { AgentSession, clip, normalizeFinding, SEVERITIES, type AgentConfig, type AgentHost, type Finding } from '@ajan/core';
+import type { AgentEffort, AgentEvent } from '@yonga/protocol';
+import { AgentSession, clip, normalizeFinding, SEVERITIES, type AgentConfig, type AgentHost, type Finding } from '@yonga/core';
 import { Home, projectFolderProblem } from './home.ts';
 
 export interface ReviewOptions {
@@ -136,7 +136,7 @@ function printHuman(r: ReviewResult): void {
   }
   if (r.ozet.trim()) console.log(`\n${c.dim('Özet:')}\n${r.ozet.trim()}`);
   if (r.hata) console.log(c.red(`\nHata: ${r.hata}`));
-  console.log(c.dim(`\nOturum: ${r.oturum}  (ayrıntı: ajan --devam ${r.oturum})`));
+  console.log(c.dim(`\nOturum: ${r.oturum}  (ayrıntı: yonga --devam ${r.oturum})`));
 }
 
 export async function runReview(o: ReviewOptions): Promise<number> {

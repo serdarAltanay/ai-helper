@@ -8,7 +8,7 @@
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, openSync, readSync, closeSync, rmSync, statSync } from 'node:fs';
 import path from 'node:path';
-import type { ProjectSummary, TestReport } from '@ajan/protocol';
+import type { ProjectSummary, TestReport } from '@yonga/protocol';
 import type { ElfInfo } from './elf.ts';
 import type { LinkerRegion } from './memory.ts';
 import { parseTestOutput } from './tests.ts';
@@ -401,7 +401,7 @@ export const STOP_TEXT: Record<StopReason, string> = {
 };
 
 export function simWorkDir(root: string): string {
-  const d = path.join(root, '.ajan', 'sim');
+  const d = path.join(root, '.yonga', 'sim');
   if (!existsSync(d)) mkdirSync(d, { recursive: true });
   return d;
 }

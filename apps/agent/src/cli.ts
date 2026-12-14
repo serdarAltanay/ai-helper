@@ -1,7 +1,7 @@
-// Terminal oturumu: `ajan` (etkileşimli) ve `ajan "görev"` (tek seferlik).
+// Terminal oturumu: `yonga` (etkileşimli) ve `yonga "görev"` (tek seferlik).
 import { createInterface, type Interface } from 'node:readline/promises';
 import { homedir } from 'node:os';
-import type { AgentEffort, AgentEvent, AgentMode, PermissionRequest, ToolDisplay, TurnSummary } from '@ajan/protocol';
+import type { AgentEffort, AgentEvent, AgentMode, PermissionRequest, ToolDisplay, TurnSummary } from '@yonga/protocol';
 import {
   AgentSession,
   EFFORT_LABEL,
@@ -12,7 +12,7 @@ import {
   type AgentConfig,
   type AgentHost,
   type PermissionAnswer,
-} from '@ajan/core';
+} from '@yonga/core';
 import { jsonEventLine, summaryLine } from './json-out.ts';
 import { docsHooks } from './docs.ts';
 import { Home, isMode, newerVersion, projectFolderProblem, VERSION } from './home.ts';
@@ -197,7 +197,7 @@ export interface CliOptions {
   resume: string | null | true;
   once: string | null;
   showReasoning: boolean;
-  /** Başsız makine çıktısı: stdout'a satır başına bir JSON olay, son satır özet (ajan-olcum sözleşmesi). */
+  /** Başsız makine çıktısı: stdout'a satır başına bir JSON olay, son satır özet (yonga-olcum sözleşmesi). */
   json?: boolean;
   /** --efor ile verilen efor (yoksa config / sürdürülen oturumun eforu). */
   effort?: AgentEffort | null;
@@ -399,7 +399,7 @@ export async function runCli(o: CliOptions): Promise<number> {
       else if (!r.ok) console.log(c.yellow(`  Gateway yanıtı: HTTP ${r.status}`));
       else {
         const v = newerVersion(((await r.json().catch(() => ({}))) as { version?: string }).version);
-        if (v) console.log(c.yellow(`  Yeni sürüm var: ${v} (kurulu: ${VERSION}). Güncellemek için: ajan guncelle`));
+        if (v) console.log(c.yellow(`  Yeni sürüm var: ${v} (kurulu: ${VERSION}). Güncellemek için: yonga guncelle`));
       }
     } catch {
       console.log(c.yellow(`  Gateway'e ulaşılamadı (${o.cfg.server}). Adresi ${o.home.dir}\\config.json içindeki "sunucu" ile ayarlayın.`));
@@ -558,7 +558,7 @@ export async function runCli(o: CliOptions): Promise<number> {
 }
 
 /**
- * Başsız JSON kipi (`ajan "görev" --json`): stdout'a satır başına bir JSON olay (delta/reasoning hariç), son satır
+ * Başsız JSON kipi (`yonga "görev" --json`): stdout'a satır başına bir JSON olay (delta/reasoning hariç), son satır
  * özet. İnsan için uyarılar stderr'e gider. İzin soruları sorulamaz: reddedilir ve nedeni modele iletilir.
  * Çıkış kodları normal kiple aynıdır: 0 tur hatasız bitti, 1 tur hatayla bitti, 2 kullanım/klasör hatası.
  */
@@ -571,7 +571,7 @@ async function runJson(o: CliOptions): Promise<number> {
   };
   const problem = projectFolderProblem(o.root);
   if (problem) return fail(`Bu klasörde ajan açılamaz: ${problem}`, 2);
-  if (!o.once) return fail('--json yalnızca bir görevle kullanılır: ajan "görev" --json', 2);
+  if (!o.once) return fail('--json yalnızca bir görevle kullanılır: yonga "görev" --json', 2);
 
   const host: AgentHost = {
     docs: docsHooks(o.cfg.server),

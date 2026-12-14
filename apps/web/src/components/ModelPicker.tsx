@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { Efor, SecilebilirModel } from '@ajan/protocol';
+import type { Efor, SecilebilirModel } from '@yonga/protocol';
 import { api } from '../api.ts';
 
 const MODEL_KEY = 'ajan.model';

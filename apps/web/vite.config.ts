@@ -11,7 +11,7 @@ export default defineConfig({
     proxy: {
       '/api': { target: 'http://127.0.0.1:8780', changeOrigin: false },
       '/v1': { target: 'http://127.0.0.1:8780', changeOrigin: false },
-      // Yerel ajan sunucusu (ajan ui). Host başlığı hedefe göre yazılır; sunucu yalnızca kendi adresini kabul eder.
+      // Yerel ajan sunucusu (yonga ui). Host başlığı hedefe göre yazılır; sunucu yalnızca kendi adresini kabul eder.
       '/agent': { target: 'http://127.0.0.1:8781', changeOrigin: true },
     },
   },

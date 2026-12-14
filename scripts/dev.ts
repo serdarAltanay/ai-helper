@@ -2,9 +2,9 @@
  * Geliştirme ortamını tek komutla başlatır:  npm run dev
  *
  *   mock-llm   :8790   sahte model sunucusu (GPU gerekmez)
- *   gateway    :8780   AJAN_DEV_SEED=1 ile; veri: apps/gateway/data
- *   ajan-ui    :8781   yerel ajan sunucusu (ajan ui); ayarlar apps/agent/.dev-home (gerçek ~/.ajan'a dokunmaz)
- *   web (vite) :5173   /api ve /v1 → gateway, /agent → ajan-ui
+ *   gateway    :8780   YONGA_DEV_SEED=1 ile; veri: apps/gateway/data
+ *   yonga-ui    :8781   yerel ajan sunucusu (yonga ui); ayarlar apps/agent/.dev-home (gerçek ~/.yonga'a dokunmaz)
+ *   web (vite) :5173   /api ve /v1 → gateway, /agent → yonga-ui
  *
  * Seçenek:  npm run dev -- --yedek   ikinci sahte sunucuyu (:8791) da başlatır (yedeğe geçişi denemek için).
  * Ctrl+C hepsini kapatır.
@@ -35,18 +35,18 @@ const procs: Proc[] = [
     color: 33,
     args: ['--watch', '--disable-warning=ExperimentalWarning', 'src/main.ts'],
     cwd: join(root, 'apps/gateway'),
-    env: { AJAN_DEV_SEED: '1' },
+    env: { YONGA_DEV_SEED: '1' },
   },
   {
-    name: 'ajan-ui',
+    name: 'yonga-ui',
     color: 32,
     args: ['--watch-path=apps/agent/src', '--watch-path=packages/core/src', join(root, 'apps/agent/src/main.ts'), 'ui', '--acma'],
     cwd: root,
     env: {
-      AJAN_SUNUCU: 'http://127.0.0.1:8780',
-      AJAN_HOME: join(root, 'apps/agent/.dev-home'),
-      AJAN_GELISTIRME: '1',
-      AJAN_UI_ANAHTAR: DEV_TOKEN,
+      YONGA_SUNUCU: 'http://127.0.0.1:8780',
+      YONGA_HOME: join(root, 'apps/agent/.dev-home'),
+      YONGA_GELISTIRME: '1',
+      YONGA_UI_ANAHTAR: DEV_TOKEN,
     },
   },
   { name: 'web', color: 36, args: [join(root, 'node_modules/vite/bin/vite.js')], cwd: join(root, 'apps/web') },

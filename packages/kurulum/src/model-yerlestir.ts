@@ -1,6 +1,6 @@
 // Bu bilgisayarda hazır duran model dosyalarını (GGUF) kuruluma almak: model paketi olmadan, yolu elle vererek.
 //
-//   ajan-kurulum modeller-ekle E:\modeller [--model yuksek=E:\x\Qwen4-…-00001-of-00002.gguf] [--tasi] [--dene]
+//   yonga-kurulum modeller-ekle E:\modeller [--model yuksek=E:\x\Qwen4-…-00001-of-00002.gguf] [--tasi] [--dene]
 //   kur … --model-yolu E:\modeller [--model ana=<dosya>] [--tasi]
 //
 // 1. Verilen klasörlerde (3 kat derine kadar) ve dosyalarda *.gguf aranır.
@@ -517,7 +517,7 @@ export async function modelleriYerlestir(o: YerlestirmeSecenekleri): Promise<Yer
   // --- kayıtlar
   const katFile = path.join(inst.modelsDir, 'katalog.json');
   if (!existsSync(katFile) || readKatalog(katFile).surum !== temel.surum) yazAtomik(katFile, JSON.stringify(temel, null, 2) + '\n');
-  if (yerelModeller.length) yazAtomik(path.join(inst.modelsDir, YEREL_MODELLER_DOSYASI), JSON.stringify({ bicim: 1, aciklama: 'Elle eklenen (katalogda olmayan) modeller; ajan-kurulum modeller-ekle yazar.', modeller: yerelModeller }, null, 2) + '\n');
+  if (yerelModeller.length) yazAtomik(path.join(inst.modelsDir, YEREL_MODELLER_DOSYASI), JSON.stringify({ bicim: 1, aciklama: 'Elle eklenen (katalogda olmayan) modeller; yonga-kurulum modeller-ekle yazar.', modeller: yerelModeller }, null, 2) + '\n');
   if (yerelAyar && rolAtamalari.length) {
     yazAtomik(yerelAyarYolu(inst), JSON.stringify(yerelAyar, null, 2) + '\n');
     log(`Rol atamaları yazıldı: ${yerelAyarYolu(inst)} (${rolAtamalari.map((a) => `${a.rol} = ${a.model.id}`).join(', ')})`);

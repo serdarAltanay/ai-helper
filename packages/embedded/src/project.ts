@@ -1,11 +1,11 @@
 // Proje tanıma: derleme sistemi, derleme klasörleri, derleyici, MCU/çekirdek, RTOS, SDK, linker script, ELF.
-// Tahmindir; AJAN.md'deki bilgiler her zaman önceliklidir.
+// Tahmindir; YONGA.md'deki bilgiler her zaman önceliklidir.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
-import type { ProjectSummary } from '@ajan/protocol';
-import { parseCommands } from './ajanmd.ts';
+import type { ProjectSummary } from '@yonga/protocol';
+import { parseCommands, projectNotesPath } from './yongamd.ts';
 
-const SKIP = new Set(['.git', '.svn', '.hg', '.ajan', 'node_modules', '.vs', '.vscode', '.idea', '__pycache__', '.cache', '.settings', '.metadata']);
+const SKIP = new Set(['.git', '.svn', '.hg', '.yonga', '.ajan', 'node_modules', '.vs', '.vscode', '.idea', '__pycache__', '.cache', '.settings', '.metadata']);
 const MAX_ENTRIES = 40_000;
 const MAX_DEPTH = 9;
 
@@ -159,7 +159,8 @@ export function detectProject(root: string): ProjectSummary {
     /enable_testing\s*\(|add_test\s*\(/.test(buildText) ||
     files.some((f) => /(^|\/)(tests?|unittest|unit_tests?)\/.+\.(c|cc|cpp)$/i.test(f));
 
-  const ajanMd = read(path.join(root, 'AJAN.md'), 64 * 1024);
+  const notes = projectNotesPath(root);
+  const notesText = notes ? read(notes, 64 * 1024) : '';
   return {
     root,
     buildSystems,
@@ -174,17 +175,24 @@ export function detectProject(root: string): ProjectSummary {
     elf: elfs[0]?.f ?? null,
     hasTests,
     files: { c: count(/\.c$/i), cpp: count(/\.(cc|cpp|cxx)$/i), h: count(/\.(h|hh|hpp|hxx)$/i), asm: count(/\.(s|S|asm)$/) },
-    hasAjanMd: existsSync(path.join(root, 'AJAN.md')),
-    commands: parseCommands(ajanMd),
+    hasYongaMd: notes !== null,
+    commands: parseCommands(notesText),
   };
 }
 
 /** C/C++ projesi mi (gömülü araçlar sunulsun mu). */
 export function isCProject(p: ProjectSummary): boolean {
-  return p.files.c + p.files.cpp + p.files.h > 0 || p.buildSystems.some((b) => b !== 'meson') || !!p.compileCommands;
+  return (
+    p.files.c + p.files.cpp + p.files.h > 0 ||
+    p.buildSystems.some((b) => b !== 'meson') ||
+    !!p.compileCommands ||
+    // Boş klasör ama YONGA.md derleme/test komutu veriyor: derleme araçları ilk adımdan sunulsun.
+    !!p.commands.derleme ||
+    !!p.commands.test
+  );
 }
 
-/** Linker script seçimi: AJAN.md "linker" > derleme dosyalarında adı geçen > tek aday > adında FLASH geçen. */
+/** Linker script seçimi: YONGA.md "linker" > derleme dosyalarında adı geçen > tek aday > adında FLASH geçen. */
 export function pickLinkerScript(p: ProjectSummary): string | null {
   if (p.commands.linker) return p.commands.linker;
   const gnu = p.linkerScripts.filter((f) => /\.(ld|lds)$/i.test(f));

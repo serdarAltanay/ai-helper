@@ -1,9 +1,9 @@
 {
-  "name": "@ajan/core",
+  "name": "@yonga/core",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Ajan çekirdeği: döngü, araçlar, izin motoru, checkpoint, oturum kaydı. Bağımlılık yok (yalnızca Node).",
+  "description": "Yonga çekirdeği: döngü, araçlar, izin motoru, checkpoint, oturum kaydı. Bağımlılık yok (yalnızca Node).",
   "exports": {
     ".": "./src/index.ts"
   },

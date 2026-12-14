@@ -32,7 +32,7 @@ import type {
   RouterBilgisi,
   SecilebilirModel,
   SunucuDurumu,
-} from '@ajan/protocol';
+} from '@yonga/protocol';
 
 export class ApiError extends Error {
   readonly status: number;
@@ -43,7 +43,7 @@ export class ApiError extends Error {
 }
 
 // ---------------------------------------------------------------- yerel ajan anahtarı
-// `ajan ui` tarayıcıyı ?anahtar=… ile açar. Anahtar bu kökene (127.0.0.1:8781) özel olarak saklanır ve
+// `yonga ui` tarayıcıyı ?anahtar=… ile açar. Anahtar bu kökene (127.0.0.1:8781) özel olarak saklanır ve
 // her istekte başlıkla gönderilir. Gateway'den sunulan arayüzde anahtar yoktur; Ajan modu orada kullanılamaz.
 const KEY_STORE = 'ajan.yerelAnahtar';
 
@@ -72,7 +72,7 @@ function headers(json: boolean): Record<string, string> {
   const h: Record<string, string> = {};
   if (json) h['content-type'] = 'application/json';
   const k = localKey();
-  if (k) h['x-ajan-anahtar'] = k;
+  if (k) h['x-yonga-anahtar'] = k;
   return h;
 }
 
@@ -222,13 +222,13 @@ export async function streamMessage(
   collections: string[],
   onEvent: (ev: ChatStreamEvent) => void,
   signal: AbortSignal,
-  /** Efor; `yuksek` ise Gateway profilin yüksek ayarlarını uygular (x-ajan-efor başlığı). */
+  /** Efor; `yuksek` ise Gateway profilin yüksek ayarlarını uygular (x-yonga-efor başlığı). */
   efor?: Efor,
   /** Elle seçilen model (sunucu adı); verilmezse efora göre. */
   model?: string | null,
 ): Promise<void> {
   const h = headers(true);
-  if (efor) h['x-ajan-efor'] = efor;
+  if (efor) h['x-yonga-efor'] = efor;
   const res = await fetch(`/api/conversations/${conversationId}/messages`, {
     method: 'POST',
     headers: h,
@@ -270,7 +270,7 @@ async function readSse<T>(res: Response, onEvent: (ev: T) => void): Promise<void
   }
 }
 
-// ---------------------------------------------------------------- yerel ajan (ajan ui)
+// ---------------------------------------------------------------- yerel ajan (yonga ui)
 
 const A = '/agent/api';
 
@@ -287,7 +287,7 @@ export const agentApi = {
   pick: (start: string | null) => post<{ path: string | null; problem?: string | null }>(`${A}/folders/pick`, { start }),
   check: (path: string) => post<{ ok: boolean; problem: string | null; path: string | null }>(`${A}/folders/check`, { path }),
   inspect: (path: string) => get<FolderInspection>(`${A}/folders/inspect?path=${encodeURIComponent(path)}`),
-  initAjanMd: (path: string) => post<{ file: string; content: string }>(`${A}/folders/init`, { path }),
+  initYongaMd: (path: string) => post<{ file: string; content: string }>(`${A}/folders/init`, { path }),
 
   sessions: () => get<AgentSessionInfo[]>(`${A}/sessions`),
   create: (root: string, mode: AgentMode) => post<AgentSessionInfo>(`${A}/sessions`, { root, mode }),

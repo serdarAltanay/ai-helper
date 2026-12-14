@@ -1,5 +1,5 @@
 import { memo, useState } from 'react';
-import type { NavItem, ToolDisplay } from '@ajan/protocol';
+import type { NavItem, ToolDisplay } from '@yonga/protocol';
 
 type Nav = Extract<ToolDisplay, { kind: 'nav' }>;
 

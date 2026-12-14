@@ -1,9 +1,9 @@
-// Klasör incelemesi (`ajan araclar`, arayüzdeki proje kartı) ve AJAN.md taslağı (`ajan init`).
-import { existsSync, writeFileSync } from 'node:fs';
+// Klasör incelemesi (`yonga araclar`, arayüzdeki proje kartı) ve YONGA.md taslağı (`yonga init`).
+import { writeFileSync } from 'node:fs';
 import path from 'node:path';
-import type { AgentConfig } from '@ajan/core';
-import type { FolderInspection } from '@ajan/protocol';
-import { detectProject, discoverTools, draftAjanMd, inferCommands, isCProject, pickLinkerScript, TOOL_NAMES } from '@ajan/embedded';
+import type { AgentConfig } from '@yonga/core';
+import type { FolderInspection } from '@yonga/protocol';
+import { detectProject, discoverTools, draftYongaMd, inferCommands, isCProject, pickLinkerScript, projectNotesPath, TOOL_NAMES } from '@yonga/embedded';
 
 export async function inspectFolder(root: string, cfg: AgentConfig): Promise<FolderInspection> {
   const tools = await discoverTools({ overrides: cfg.tools, bundledDirs: cfg.bundledToolDirs });
@@ -20,12 +20,13 @@ export async function inspectFolder(root: string, cfg: AgentConfig): Promise<Fol
 
 export class InitError extends Error {}
 
-/** AJAN.md taslağını yazar; dosya varsa dokunmaz. */
-export async function initAjanMd(root: string, cfg: AgentConfig): Promise<{ file: string; content: string }> {
-  const file = path.join(root, 'AJAN.md');
-  if (existsSync(file)) throw new InitError('AJAN.md zaten var; üzerine yazılmadı.');
+/** YONGA.md taslağını yazar; dosya varsa dokunmaz. */
+export async function initYongaMd(root: string, cfg: AgentConfig): Promise<{ file: string; content: string }> {
+  const file = path.join(root, 'YONGA.md');
+  const existing = projectNotesPath(root);
+  if (existing) throw new InitError(`${path.basename(existing)} zaten var; üzerine yazılmadı.`);
   const tools = await discoverTools({ overrides: cfg.tools, bundledDirs: cfg.bundledToolDirs });
-  const content = draftAjanMd(detectProject(root), tools);
+  const content = draftYongaMd(detectProject(root), tools);
   writeFileSync(file, content.replace(/\n/g, process.platform === 'win32' ? '\r\n' : '\n'));
   return { file, content };
 }
@@ -54,10 +55,10 @@ export function formatInspection(i: FolderInspection): string {
   lines.push(`  ELF             : ${p.elf ?? '—'}`);
   lines.push(`  compile_commands: ${p.compileCommands ?? '— (clang-tidy için gerekli)'}`);
   lines.push(`  dosyalar        : ${p.files.c} .c · ${p.files.cpp} .cpp · ${p.files.h} başlık · ${p.files.asm} asm`);
-  lines.push(`  AJAN.md         : ${p.hasAjanMd ? 'var' : 'yok (ajan init ile taslak oluşturun)'}`);
+  lines.push(`  YONGA.md         : ${p.hasYongaMd ? 'var' : 'yok (yonga init ile taslak oluşturun)'}`);
   const cmds = Object.entries(p.commands);
   lines.push('');
-  lines.push(cmds.length ? 'AJAN.md komutları:' : 'Komutlar (AJAN.md\'de tanımlı değil; tahmin):');
+  lines.push(cmds.length ? 'YONGA.md komutları:' : 'Komutlar (YONGA.md\'de tanımlı değil; tahmin):');
   if (cmds.length) for (const [k, v] of cmds) lines.push(`  ${k.padEnd(16)}: ${v}`);
   else {
     lines.push(`  derleme         : ${i.inferred.derleme ?? '— (tahmin edilemedi)'}${i.inferred.why ? `   [${i.inferred.why}]` : ''}`);
@@ -68,6 +69,6 @@ export function formatInspection(i: FolderInspection): string {
   for (const t of i.tools) lines.push(`  ${t.id.padEnd(18)} ${(t.version ?? '?').padEnd(10)} ${t.source.padEnd(8)} ${t.path}`);
   if (i.missing.length) lines.push(`  bulunamadı: ${i.missing.map((m) => (PURPOSE[m] ? `${m} (${PURPOSE[m]})` : m)).join(', ')}`);
   lines.push('');
-  lines.push('Yolu bilinen ama bulunamayan bir araç için %USERPROFILE%\\.ajan\\config.json → "araclar": { "<kimlik>": "<tam yol>" }');
+  lines.push('Yolu bilinen ama bulunamayan bir araç için %USERPROFILE%\\.yonga\\config.json → "araclar": { "<kimlik>": "<tam yol>" }');
   return lines.join('\n');
 }

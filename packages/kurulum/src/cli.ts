@@ -1,10 +1,10 @@
-// ajan-kurulum — kurulum, güncelleme, geri alma, sunucu görevi, paket üretimi.
+// yonga-kurulum — kurulum, güncelleme, geri alma, sunucu görevi, paket üretimi.
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { hasServer, Install } from './layout.ts';
 import { PackageError } from './manifest.ts';
 import { buildPackage, buildToolsPackage, createSigningKey, defaultKeyFile } from './paket.ts';
-import { installTools, repair, rollback, statusText, uninstall, update, verifyInstall } from './install.ts';
+import { installTools, repair, rollback, statusText, uninstall, update, userConfigDir, verifyInstall } from './install.ts';
 import { bundledKatalog, suggestTier } from './katalog.ts';
 import { buildEnginePackage, buildModelPackage, findPackages, installEngine, readSavedPlan } from './paketler.ts';
 import { provisionGateway } from './saglama.ts';
@@ -29,7 +29,7 @@ import {
   type ServiceAccount,
 } from './sunucu.ts';
 
-const HELP = `ajan-kurulum — kurulum ve güncelleme
+const HELP = `yonga-kurulum — kurulum ve güncelleme
 
 Kurulu sistemde:
   durum                               Sürümler, Gateway durumu, işlem geçmişi
@@ -111,12 +111,12 @@ const log = (s: string) => console.log(s);
 
 function current(): Install {
   const inst = Install.current();
-  if (!inst) throw new PackageError('Bu komut kurulu bir sistemde çalışır: <kurulum klasörü>\\ajan-kurulum.cmd');
+  if (!inst) throw new PackageError('Bu komut kurulu bir sistemde çalışır: <kurulum klasörü>\\yonga-kurulum.cmd');
   return inst;
 }
 
 async function cmdInstall(a: ReturnType<typeof parse>): Promise<number> {
-  const packageDir = a.str('paket') ?? process.env.AJAN_PAKET_DIZINI;
+  const packageDir = a.str('paket') ?? process.env.YONGA_PAKET_DIZINI;
   if (!packageDir) throw new PackageError('Paket klasörü bilinmiyor. kur.cmd dosyasını paket klasöründen çalıştırın.');
   return installWizard(a, path.resolve(packageDir), log);
 }
@@ -130,14 +130,14 @@ function serverInstall(): Install {
 /** Kaydedilmiş planla Gateway'i yeniden ayarlar (parola sorulur). */
 async function reprovision(inst: Install, a: ReturnType<typeof parse>, networks: string[]): Promise<void> {
   const plan = readSavedPlan(inst);
-  if (!plan) throw new PackageError('Motor planı yok (sunucu\\motor\\plan.json). Önce: ajan-kurulum modeller-kur <paket>');
+  if (!plan) throw new PackageError('Motor planı yok (sunucu\\motor\\plan.json). Önce: yonga-kurulum modeller-kur <paket>');
   if (!supervisorAlive(readState(inst))) {
-    log('Gateway çalışmıyor; model sunucuları tanımlanmadı. Başlattıktan sonra: ajan-kurulum modelleri-tanimla');
+    log('Gateway çalışmıyor; model sunucuları tanımlanmadı. Başlattıktan sonra: yonga-kurulum modelleri-tanimla');
     return;
   }
   const password = await readPassword(a, !!process.stdin.isTTY && !a.has('evet'), false);
   if (!password) {
-    log('Parola verilmedi; Gateway tanımları güncellenmedi. Sonra: ajan-kurulum modelleri-tanimla');
+    log('Parola verilmedi; Gateway tanımları güncellenmedi. Sonra: yonga-kurulum modelleri-tanimla');
     return;
   }
   const r = await provisionGateway({ url: `http://127.0.0.1:${gatewaySettings(inst).port}`, password, plan, networks, log });
@@ -146,7 +146,7 @@ async function reprovision(inst: Install, a: ReturnType<typeof parse>, networks:
 
 function repoRoot(): string {
   const r = path.resolve(import.meta.dirname, '..', '..', '..');
-  if (process.env.AJAN_PAKET_DIZINI || !existsSync(path.join(r, 'package-lock.json'))) {
+  if (process.env.YONGA_PAKET_DIZINI || !existsSync(path.join(r, 'package-lock.json'))) {
     throw new PackageError('Paket yalnızca geliştirme deposunda (npm run paket) üretilebilir.');
   }
   return r;
@@ -180,7 +180,7 @@ async function main(): Promise<number> {
       return (await verifyInstall(current(), log, a.pos[1])) ? 0 : 1;
 
     case 'onar':
-      if (!a.pos[1]) throw new PackageError('Kaynak verin: ajan-kurulum onar <paket klasörü | Gateway adresi>');
+      if (!a.pos[1]) throw new PackageError('Kaynak verin: yonga-kurulum onar <paket klasörü | Gateway adresi>');
       await repair({ inst: current(), source: a.pos[1], log });
       return 0;
 
@@ -221,7 +221,7 @@ async function main(): Promise<number> {
       log('Yeniden başlatılıyor…');
       await new Promise((r) => setTimeout(r, 1500));
       const s = await waitState(inst, (s) => s.durum === 'calisiyor' && s.hazir && s.cocukPid !== before, 90_000);
-      if (!s) throw new PackageError('Gateway 90 sn içinde hazır olmadı. ajan-kurulum durum ile günlüğe bakın.');
+      if (!s) throw new PackageError('Gateway 90 sn içinde hazır olmadı. yonga-kurulum durum ile günlüğe bakın.');
       log(`Gateway çalışıyor: sürüm ${s.surum}`);
       return 0;
     }
@@ -241,7 +241,7 @@ async function main(): Promise<number> {
       if (a.pos[1]) {
         await setupServer(inst, { role, modelsPackage: a.pos[1], modelDir: a.str('model-klasoru'), tier: a.str('katman'), service: false, log });
       } else if (!regeneratePlan(inst, a.str('katman'), log)) {
-        throw new PackageError('Kurulu model paketi yok. Kullanım: ajan-kurulum modeller-kur <model paketi klasörü>');
+        throw new PackageError('Kurulu model paketi yok. Kullanım: yonga-kurulum modeller-kur <model paketi klasörü>');
       }
       if (supervisorAlive(readState(inst))) {
         sendCommand(inst, 'motorlar-yeniden-yukle');
@@ -255,7 +255,7 @@ async function main(): Promise<number> {
       const kaynaklar = [...a.pos.slice(1), ...a.all('model-yolu')];
       const atamalar = parseAtamalar(a.all('model'));
       if (!kaynaklar.length && !atamalar.length) {
-        throw new PackageError('Model klasörü ya da dosyası verin: ajan-kurulum modeller-ekle E:\\modeller [--model yuksek=E:\\x\\model.gguf] [--tasi]');
+        throw new PackageError('Model klasörü ya da dosyası verin: yonga-kurulum modeller-ekle E:\\modeller [--model yuksek=E:\\x\\model.gguf] [--tasi]');
       }
       const dene = a.has('dene');
       const r = await modelleriYerlestir({ inst, kaynaklar, atamalar, modelDir: a.str('model-klasoru'), tasi: a.has('tasi'), katman: a.str('katman'), deneme: dene, log });
@@ -274,15 +274,15 @@ async function main(): Promise<number> {
     }
     case 'motor-kur': {
       const inst = serverInstall();
-      if (!a.pos[1]) throw new PackageError('Motor paketi klasörünü verin: ajan-kurulum motor-kur <paket>');
+      if (!a.pos[1]) throw new PackageError('Motor paketi klasörünü verin: yonga-kurulum motor-kur <paket>');
       const hw = detectHardware();
       const r = await installEngine({ inst, packageDir: a.pos[1], cuda: hw.gpular.length ? hw.cuda : null, log });
       inst.addHistory({ islem: 'motor', surum: r.surum, ...(r.onceki ? { onceki: r.onceki } : {}) });
       if (r.degisti && supervisorAlive(readState(inst))) {
         sendCommand(inst, 'motor-yeniden-baslat');
-        log(`Motorlar ${r.surum} ile yeniden başlatılıyor. Durum: ajan-kurulum motor durum`);
+        log(`Motorlar ${r.surum} ile yeniden başlatılıyor. Durum: yonga-kurulum motor durum`);
       }
-      if (r.onceki && r.onceki !== r.surum) log(`Geri dönmek için: ${path.join(inst.engineRoot, 'aktif')} dosyasına ${r.onceki} yazıp "ajan-kurulum motor yeniden-baslat".`);
+      if (r.onceki && r.onceki !== r.surum) log(`Geri dönmek için: ${path.join(inst.engineRoot, 'aktif')} dosyasına ${r.onceki} yazıp "yonga-kurulum motor yeniden-baslat".`);
       return 0;
     }
     case 'modelleri-tanimla': {
@@ -386,7 +386,7 @@ async function main(): Promise<number> {
 async function cmdDeps(a: ReturnType<typeof parse>): Promise<number> {
   const inst = current();
   const teslim = a.str('teslim');
-  if (a.has('kur') && !teslim) throw new PackageError('Kaynak paketlerin klasörünü verin: ajan-kurulum bagimliliklar --kur --teslim <teslim diski>');
+  if (a.has('kur') && !teslim) throw new PackageError('Kaynak paketlerin klasörünü verin: yonga-kurulum bagimliliklar --kur --teslim <teslim diski>');
   if (teslim && !existsSync(teslim)) throw new PackageError(`Klasör yok: ${teslim}`);
   const ortam = {
     rol: inst.info().rol,
@@ -415,15 +415,15 @@ async function cmdDeps(a: ReturnType<typeof parse>): Promise<number> {
   }
   for (const l of durumSatirlari(ds)) log(l);
   const eksik = eksikZorunlular(ds);
-  if (eksik.length && !a.has('kur')) log(`\n${eksik.length} zorunlu bağımlılık eksik. Teslim diskinden kurmak için (yönetici): ajan-kurulum bagimliliklar --kur --teslim <teslim diski>`);
+  if (eksik.length && !a.has('kur')) log(`\n${eksik.length} zorunlu bağımlılık eksik. Teslim diskinden kurmak için (yönetici): yonga-kurulum bagimliliklar --kur --teslim <teslim diski>`);
   return eksik.length ? 1 : 0;
 }
 
 /** İstemcide varsayılan güncelleme kaynağı: ajan ayarlarındaki Gateway adresi. */
 function agentServer(): string | undefined {
-  if (process.env.AJAN_SUNUCU) return process.env.AJAN_SUNUCU;
+  if (process.env.YONGA_SUNUCU) return process.env.YONGA_SUNUCU;
   try {
-    const dir = process.env.AJAN_HOME ?? path.join(process.env.USERPROFILE ?? process.env.HOME ?? '', '.ajan');
+    const dir = userConfigDir();
     const c = JSON.parse(readFileSync(path.join(dir, 'config.json'), 'utf8')) as { sunucu?: string };
     return c.sunucu;
   } catch {

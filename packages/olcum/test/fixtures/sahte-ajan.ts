@@ -29,9 +29,9 @@ if (!argv.includes('--json') || bayrak('mod') !== 'otomatik' || !sunucu) {
   process.stderr.write(`beklenmeyen bağımsız değişkenler: ${JSON.stringify(argv)}\n`);
   process.exit(2);
 }
-const home = process.env.AJAN_HOME;
+const home = process.env.YONGA_HOME;
 const ayar = home ? (JSON.parse(readFileSync(path.join(home, 'config.json'), 'utf8')) as { sunucu?: string; baglamSiniri?: number }) : {};
-if (ayar.sunucu !== sunucu) bitir(false, `AJAN_HOME/config.json sunucu uyuşmuyor: ${ayar.sunucu} ≠ ${sunucu}`);
+if (ayar.sunucu !== sunucu) bitir(false, `YONGA_HOME/config.json sunucu uyuşmuyor: ${ayar.sunucu} ≠ ${sunucu}`);
 yaz({ t: 'session', id: 'sahte-oturum', root: process.cwd(), mode: 'otomatik', created: new Date().toISOString(), version: 'sahte', effort: efor });
 
 const araclar = ['write_file', 'delete_file', 'sleep', 'broken_tool'].map((name) => ({ type: 'function', function: { name, parameters: { type: 'object', properties: {} } } }));

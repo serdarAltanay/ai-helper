@@ -1,5 +1,5 @@
 // İstemci güncellemesi: Gateway, kendisinin çalıştığı kurulum paketini yerel ağdaki geliştirici bilgisayarlarına
-// sunar. İstemci ("ajan guncelle") imzayı kendi güvendiği anahtarla doğrular; Gateway'e körü körüne güvenmez.
+// sunar. İstemci ("yonga guncelle") imzayı kendi güvendiği anahtarla doğrular; Gateway'e körü körüne güvenmez.
 //
 //   GET /api/guncelleme              { surum, manifest (MANIFEST.json metni), imza }
 //   GET /api/guncelleme/dosya?yol=…  manifestte listelenen tek bir dosya
@@ -8,7 +8,7 @@
 import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import type { FastifyInstance } from 'fastify';
-import { isSafeRelPath, MANIFEST, SIGNATURE, type Manifest } from '@ajan/kurulum';
+import { isSafeRelPath, MANIFEST, SIGNATURE, type Manifest } from '@yonga/kurulum';
 
 interface Loaded {
   surum: string;
@@ -18,7 +18,7 @@ interface Loaded {
 }
 
 export function updateRoutes(app: FastifyInstance): void {
-  const dir = process.env.AJAN_PAKET_DIZINI;
+  const dir = process.env.YONGA_PAKET_DIZINI;
   let cached: Loaded | null = null;
 
   const load = (): Loaded | null => {

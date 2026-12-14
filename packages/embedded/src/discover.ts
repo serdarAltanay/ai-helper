@@ -1,6 +1,6 @@
 // Araç zinciri keşfi. Çevrimdışı makinelerde araçlar çoğu zaman PATH'te değildir (Visual Studio'nun LLVM'i,
 // STM32CubeCLT, Arm GNU Toolchain kurulumları). Arama sırası:
-//   1. ayar   : ~/.ajan/config.json → "araclar": { "cppcheck": "D:/araclar/cppcheck/cppcheck.exe" }
+//   1. ayar   : ~/.yonga/config.json → "araclar": { "cppcheck": "D:/araclar/cppcheck/cppcheck.exe" }
 //   2. paket  : kurulum paketiyle gelen tools/ klasörü
 //   3. PATH
 //   4. bilinen: bilinen kurulum klasörleri (en yeni sürüm önce)
@@ -8,7 +8,7 @@ import { execFile } from 'node:child_process';
 import { existsSync, readdirSync, statSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type { ToolchainEntry } from '@ajan/protocol';
+import type { ToolchainEntry } from '@yonga/protocol';
 
 /** Araç kimliği → olası çalıştırılabilir adları. */
 export const TOOL_NAMES: Record<string, string[]> = {

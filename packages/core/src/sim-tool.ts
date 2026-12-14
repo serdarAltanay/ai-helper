@@ -4,7 +4,7 @@
 import { execFile } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import type { ProjectSummary, ToolDisplay } from '@ajan/protocol';
+import type { ProjectSummary, ToolDisplay } from '@yonga/protocol';
 import {
   checkElfFits,
   detectProject,
@@ -26,7 +26,7 @@ import {
   uartLabel,
   UART_FILES,
   type SimResult,
-} from '@ajan/embedded';
+} from '@yonga/embedded';
 import { clip } from './text.ts';
 import { envWith, gatedCommand, num, str, ToolInputError, type ToolContext, type ToolDef, type ToolOutcome } from './tools.ts';
 
@@ -70,7 +70,7 @@ interface Plan {
 
 function elfOf(ctx: ToolContext, p: ProjectSummary, arg: string | undefined): { abs: string; rel: string } {
   const rel = arg ?? p.commands.elf ?? p.elf;
-  if (!rel) throw new ToolInputError('ELF dosyası bulunamadı. Önce build ile derleyin ya da elf parametresi / AJAN.md "elf:" satırı verin.');
+  if (!rel) throw new ToolInputError('ELF dosyası bulunamadı. Önce build ile derleyin ya da elf parametresi / YONGA.md "elf:" satırı verin.');
   const abs = ctx.guard.resolve(rel);
   if (!existsSync(abs)) throw new ToolInputError(`ELF dosyası yok: ${ctx.guard.rel(abs)} (önce derleyin)`);
   return { abs, rel: ctx.guard.rel(abs) };
@@ -81,11 +81,11 @@ async function plan(ctx: ToolContext, p: ProjectSummary, a: Record<string, unkno
   const want = str(a, 'emulator') ?? 'otomatik';
   if (!['otomatik', 'qemu', 'renode'].includes(want)) throw new ToolInputError('emulator: otomatik, qemu ya da renode');
 
-  // 1. AJAN.md'deki özel komut ({elf} yer tutucusu). Kabuksuz çalışır: süre dolunca emülatör doğrudan kapatılır.
+  // 1. YONGA.md'deki özel komut ({elf} yer tutucusu). Kabuksuz çalışır: süre dolunca emülatör doğrudan kapatılır.
   const custom = p.commands.simulasyon;
   if (custom && want === 'otomatik' && !str(a, 'machine')) {
     const argv = splitCommand(custom.replace(/\{elf\}/g, q(elf.abs)));
-    if (!argv.length) throw new ToolInputError('AJAN.md "simulasyon:" komutu boş.');
+    if (!argv.length) throw new ToolInputError('YONGA.md "simulasyon:" komutu boş.');
     const exe = argv[0]!;
     const known = tools.find((t) => t.id === path.basename(exe).replace(/\.exe$/i, '').toLowerCase());
     return {
@@ -95,7 +95,7 @@ async function plan(ctx: ToolContext, p: ProjectSummary, a: Record<string, unkno
       shown: argv.map(q).join(' '),
       label: path.basename(exe).replace(/\.exe$/i, ''),
       watch: [],
-      notes: [`AJAN.md "simulasyon:" komutu kullanıldı (kabuksuz çalışır; yönlendirme ve && desteklenmez).`],
+      notes: [`YONGA.md "simulasyon:" komutu kullanıldı (kabuksuz çalışır; yönlendirme ve && desteklenmez).`],
     };
   }
 
@@ -106,7 +106,7 @@ async function plan(ctx: ToolContext, p: ProjectSummary, a: Record<string, unkno
     if (!exe) throw new ToolInputError('Renode bulunamadı. Kurun ya da config.json "araclar": { "renode": "<tam yol>" } ile yolunu verin.');
     if (!script) {
       throw new ToolInputError(
-        'Renode için betik gerekli: AJAN.md "## Komutlar" bölümüne "- renode-betik: sim/kart.resc" ekleyin. Betik makineyi kurar, ELF\'i "sysbus LoadELF $bin" ile yükler ve UART için "showAnalyzer sysbus.usart2" içerir.',
+        'Renode için betik gerekli: YONGA.md "## Komutlar" bölümüne "- renode-betik: sim/kart.resc" ekleyin. Betik makineyi kurar, ELF\'i "sysbus LoadELF $bin" ile yükler ve UART için "showAnalyzer sysbus.usart2" içerir.',
       );
     }
     const scriptAbs = ctx.guard.resolve(script);
@@ -125,7 +125,7 @@ async function plan(ctx: ToolContext, p: ProjectSummary, a: Record<string, unkno
   const machine = chosen ?? auto?.machine;
   if (!machine) {
     throw new ToolInputError(
-      `Bu proje için QEMU makinesi seçilemedi (MCU: ${p.mcu ?? 'bilinmiyor'}, çekirdek: ${p.cpu ?? 'bilinmiyor'}). machine parametresi ya da AJAN.md "qemu-makine:" satırı verin. ` +
+      `Bu proje için QEMU makinesi seçilemedi (MCU: ${p.mcu ?? 'bilinmiyor'}, çekirdek: ${p.cpu ?? 'bilinmiyor'}). machine parametresi ya da YONGA.md "qemu-makine:" satırı verin. ` +
         `Bilinenler: ${Object.values(QEMU_MACHINES).map((m) => `${m.name} (${m.soc}, ${m.core})`).join('; ')}. ` +
         'ELF\'in yükleme adresleri makinenin belleğiyle uyuşmalı (STM32 kartları 0x08000000, MPS2 kartları 0x00000000).',
     );
@@ -187,11 +187,11 @@ export const simTool: ToolDef = {
       description:
         "Firmware'i donanım olmadan QEMU ya da Renode'da çalıştırır; UART ve semihosting çıktısını döndürür. Asıl kullanım hedef işlemcide birim testi: Unity/GoogleTest çıktısı ayrıştırılır, semihosting SYS_EXIT çıkış kodu sonuçtur. " +
         'Sürekli dönen firmware için expect ile beklenen çıktıyı ver (görülünce durur), yoksa süre dolunca durur. HardFault ve QEMU ölümcül hataları her zaman başarısızlıktır. ' +
-        "QEMU'nun STM32 çevre birimi desteği sınırlıdır (USART ve zamanlayıcı var; GPIO, DMA, I2C ve saat kurulumu yok): çıktı yoksa HAL'in saat kurulumunda takılmış olabilir. Çevre birimi davranışı için Renode betiği (AJAN.md \"renode-betik:\") gerekir. Önce build ile derle.",
+        "QEMU'nun STM32 çevre birimi desteği sınırlıdır (USART ve zamanlayıcı var; GPIO, DMA, I2C ve saat kurulumu yok): çıktı yoksa HAL'in saat kurulumunda takılmış olabilir. Çevre birimi davranışı için Renode betiği (YONGA.md \"renode-betik:\") gerekir. Önce build ile derle.",
       parameters: {
         type: 'object',
         properties: {
-          elf: { type: 'string', description: 'Varsayılan: AJAN.md "elf:" ya da en yeni .elf' },
+          elf: { type: 'string', description: 'Varsayılan: YONGA.md "elf:" ya da en yeni .elf' },
           emulator: { type: 'string', enum: ['otomatik', 'qemu', 'renode'] },
           machine: { type: 'string', description: 'QEMU makinesi (netduinoplus2, stm32vldiscovery, b-l475e-iot01a, mps2-an386…)' },
           expect: { type: 'string', description: 'Görülünce başarıyla durulacak çıktı (düzenli ifade), ör. "SELFTEST OK"' },

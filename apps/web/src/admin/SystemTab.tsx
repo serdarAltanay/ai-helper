@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import type { SystemInfo } from '@ajan/protocol';
+import type { SystemInfo } from '@yonga/protocol';
 import { api } from '../api.ts';
 import { fmtBytes, fmtDateTime, fmtDuration } from '../util.ts';
 import type { Notify } from '../App.tsx';
@@ -178,9 +178,9 @@ function InstallSection({ info }: { info: SystemInfo }) {
           <p>
             {inst ? (
               <>
-                Güncelleme ve geri alma bu sunucuda, yönetici komut isteminden yapılır: <span className="mono">ajan-kurulum guncelle &lt;paket&gt;</span>,{' '}
-                <span className="mono">ajan-kurulum geri-al</span>. Geliştirici bilgisayarları yeni sürümü bu sunucudan{' '}
-                <span className="mono">ajan guncelle</span> ile alır.
+                Güncelleme ve geri alma bu sunucuda, yönetici komut isteminden yapılır: <span className="mono">yonga-kurulum guncelle &lt;paket&gt;</span>,{' '}
+                <span className="mono">yonga-kurulum geri-al</span>. Geliştirici bilgisayarları yeni sürümü bu sunucudan{' '}
+                <span className="mono">yonga guncelle</span> ile alır.
               </>
             ) : (
               'Geliştirme ortamı: Gateway kaynak klasöründen çalışıyor, kurulum paketi yok. İstemciler bu sunucudan güncelleme alamaz.'

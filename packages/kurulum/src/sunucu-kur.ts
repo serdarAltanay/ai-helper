@@ -1,10 +1,10 @@
 // Sunucu tarafının kurulumu (sunucu ve tek bilgisayar rolleri): motor paketi, model paketi, motor planı,
 // hizmet (zamanlanmış görev), ekransız çalışma ayarları ve Gateway'in yönetim API'siyle ayarlanması.
 // İlk kurulum, sonradan model seti değiştirme (modeller-kur) ve motor güncelleme (motor-kur) bunu kullanır.
-import { existsSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { detectHardware, hardwareLines } from './donanim.ts';
-import { dosyaDiskte, findTier, motorPlani, readYerelAyar, ROLLER, yerelAyarYolu } from './katalog.ts';
+import { dosyaDiskte, findTier, motorPlani, parseYerelAyar, readYerelAyar, ROLLER, yerelAyarYolu } from './katalog.ts';
 import { kuruluKatalog, modelleriYerlestir, type ModelAtamasi } from './model-yerlestir.ts';
 import type { Install } from './layout.ts';
 import { PackageError } from './manifest.ts';
@@ -50,7 +50,20 @@ export interface ServerSetupOptions {
   power?: boolean;
   /** Ana model yüklenene kadar bekle (dakikalar sürebilir). */
   waitEngines?: boolean;
+  /** Motor portlarının ilki (router; embedding +1, rerank +2): yerel-ayar.json'a yazılır, plan yenilense de kalır. */
+  motorPortu?: number;
   log: Log;
+}
+
+/** Motor portlarını yerel-ayar.json'a yazar (öteki yerel ayarlar korunur). */
+export function setMotorPortu(inst: Install, ilk: number, log: Log): void {
+  const mevcut = readYerelAyar(inst);
+  if (mevcut?.motorPortu === ilk) return;
+  const f = yerelAyarYolu(inst);
+  const yeni = parseYerelAyar(JSON.stringify({ bicim: 1, ...mevcut, motorPortu: ilk }), f);
+  mkdirSync(path.dirname(f), { recursive: true });
+  writeFileSync(f, JSON.stringify(yeni, null, 2) + '\n');
+  log(`Motor portları: ${ilk} (router), ${ilk + 1} (embedding), ${ilk + 2} (rerank) — ${f}`);
 }
 
 /**
@@ -152,6 +165,7 @@ export async function setupServer(inst: Install, o: ServerSetupOptions): Promise
   const gs = gatewaySettings(inst);
   log(created.created ? `Ayar dosyası oluşturuldu: ${path.join(inst.serverDir, 'gateway.config.json')}` : 'Mevcut gateway.config.json korundu.');
   log(`Veri klasörü: ${gs.dataDir}`);
+  if (o.motorPortu) setMotorPortu(inst, o.motorPortu, log);
 
   if (o.enginePackage) {
     const hw = detectHardware();

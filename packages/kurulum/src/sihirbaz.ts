@@ -5,6 +5,7 @@
 // Sunucu rollerinde yönetici değilse kendini yönetici olarak yeni pencerede yeniden açar (UAC'yi kullanıcı onaylar).
 // Her soru bir bayrakla da verilebilir; --evet ile hiç soru sorulmaz (sessiz kurulum).
 import { existsSync, readFileSync } from 'node:fs';
+import { createServer } from 'node:net';
 import path from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { denetle, durumSatirlari } from './bagimlilik.ts';
@@ -30,7 +31,7 @@ export interface Args {
 }
 
 /** Sihirbazın bayrakları (cli.ts VALUE_FLAGS'e eklenir). */
-export const WIZARD_VALUE_FLAGS = ['rol', 'hedef', 'sunucu', 'port', 'hesap', 'motor', 'modeller', 'katman', 'model-klasoru', 'parola-dosyasi', 'ag', 'model-yolu', 'model'];
+export const WIZARD_VALUE_FLAGS = ['rol', 'hedef', 'sunucu', 'port', 'hesap', 'motor', 'modeller', 'katman', 'model-klasoru', 'parola-dosyasi', 'ag', 'model-yolu', 'model', 'motor-portu'];
 /** Birden çok kez verilebilen bayraklar (hepsi iletilir) */
 const WIZARD_MULTI_FLAGS = ['model-yolu', 'model'];
 const WIZARD_BOOL_FLAGS = ['hizmet-yok', 'uyku-acik', 'uyku-kapat', 'motor-bekleme-yok', 'path-yok', 'kisayol-yok', 'evet', 'tasi'];
@@ -129,6 +130,15 @@ export function parseNetworks(s: string): string[] {
   return list;
 }
 
+/** Port bu bilgisayarda dinlenebilir mi (127.0.0.1)? Başka bir program kullanıyorsa false. */
+export function portBos(port: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const srv = createServer();
+    srv.once('error', () => resolve(false));
+    srv.listen({ host: '127.0.0.1', port, exclusive: true }, () => srv.close(() => resolve(true)));
+  });
+}
+
 /** K0 < K1 < K1.5 < K2 … (ara katmanlar ondalıklı; "K1.5" 15 değil 1,5 sayılır) */
 const TIER_ORDER = (k: string) => Number.parseFloat(k.replace(/^[^\d]+/, '')) || 0;
 const gb = (n: number) => `${(n / 1e9).toFixed(1)} GB`;
@@ -177,6 +187,13 @@ export async function installWizard(a: Args, packageDir: string, log: Log): Prom
   const root = path.resolve(a.str('hedef') ?? (interactive ? await ask('Kurulum klasörü', defaultRoot(role)) : defaultRoot(role)));
   const port = a.str('port') ? Number(a.str('port')) : undefined;
   if (port !== undefined && !(Number.isInteger(port) && port > 0 && port < 65536)) throw new PackageError('Geçersiz port.');
+  const motorPortu = a.str('motor-portu') ? Number(a.str('motor-portu')) : undefined;
+  if (motorPortu !== undefined && !(Number.isInteger(motorPortu) && motorPortu >= 1024 && motorPortu <= 65533)) {
+    throw new PackageError('Geçersiz --motor-portu: 1024–65533 arası tam sayı (router bu port, embedding +1, rerank +2).');
+  }
+  if (motorPortu !== undefined && (port ?? 8780) >= motorPortu && (port ?? 8780) <= motorPortu + 2) {
+    throw new PackageError(`Gateway portu (${port ?? 8780}) motor portlarıyla (${motorPortu}–${motorPortu + 2}) çakışıyor.`);
+  }
   const account = (a.str('hesap') ?? 'ag-hizmeti') as ServiceAccount;
   if (account !== 'ag-hizmeti' && account !== 'sistem') throw new PackageError('--hesap ag-hizmeti|sistem');
 
@@ -305,6 +322,17 @@ export async function installWizard(a: Args, packageDir: string, log: Log): Prom
   if (win && win.durum !== 'tamam') throw new PackageError(`Bu Windows desteklenmiyor: ${win.ayrinti}`);
   const kurulacak = on.filter((d) => d.durum !== 'tamam' && d.kaynak).map((d) => d.baslik);
 
+  // Portlar: başka bir program kullanıyorsa Gateway ya da motor açılamaz. Yalnızca uyarı (yeniden kurulumda kendi
+  // hizmetimiz de kullanıyor olabilir).
+  const mp = motorPortu ?? 8800;
+  const portlar: [number, string][] = [[port ?? 8780, 'Gateway'], ...(enginePackage ? ([[mp, 'router motoru'], [mp + 1, 'embedding motoru'], [mp + 2, 'rerank motoru']] as [number, string][]) : [])];
+  const dolu: string[] = [];
+  for (const [p, ne] of portlar) if (!(await portBos(p))) dolu.push(`${p} (${ne})`);
+  if (dolu.length) {
+    log(`\nUYARI: şu portlar bu bilgisayarda kullanımda: ${dolu.join(', ')}.`);
+    log('  Başka bir program kullanıyorsa o bileşen açılamaz. Başka port için: --port <n> (Gateway), --motor-portu <n> (motorlar; n, n+1, n+2).');
+  }
+
   const power = role === 'sunucu' ? !a.has('uyku-acik') : a.has('uyku-kapat');
   const adminPassword = service ? await readPassword(a, interactive, true) : null;
 
@@ -314,6 +342,7 @@ export async function installWizard(a: Args, packageDir: string, log: Log): Prom
   if (modelsPackage) log(`  Modeller:       ${path.basename(modelsPackage)} → ${modelDir}`);
   if (elleOzet) log(`  Hazır modeller: ${elleOzet} → ${modelDir}`);
   if (a.str('katman')) log(`  Katman:         ${a.str('katman')}`);
+  log(`  Portlar:        Gateway ${port ?? 8780}${enginePackage ? `, motorlar ${mp}–${mp + 2}` : ''}`);
   log(`  Hizmet:         ${service ? `açılışta, oturum açmadan (${account === 'ag-hizmeti' ? 'NETWORK SERVICE' : 'SYSTEM'})` : 'kurulmayacak'}`);
   if (role === 'sunucu') log(`  İzinli ağlar:   ${networks.join(', ') || '(yok — Yönetim → IP listesi)'}`);
   if (role === 'sunucu') log(`  Uyku:           ${power ? 'kapatılacak (ekransız sunucu)' : 'değiştirilmeyecek'}`);
@@ -342,6 +371,7 @@ export async function installWizard(a: Args, packageDir: string, log: Log): Prom
     networks,
     power,
     waitEngines: !a.has('motor-bekleme-yok'),
+    motorPortu,
     addPath: !a.has('path-yok'),
     shortcut: !a.has('kisayol-yok'),
     log,

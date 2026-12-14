@@ -383,3 +383,19 @@ test('yerel ayar: K0\'da derin (ayni: ana) ve yedek rolüne model verilebilir', 
   assert.deepEqual(profileChains(p).sohbet, ['ana', 'yedek']);
   assert.throws(() => motorPlani(k, 'K0', { modelDir: MD, yerel: parseYerelAyar('{"bicim":1,"roller":{"derin":{"baglam":8192}}}') }), /ayrı model için "model" verin/);
 });
+
+test('yerel ayar motorPortu: üç ardışık port, plan ve motor tanımları onu kullanır; geçersiz değer reddedilir', () => {
+  const k = bundledKatalog();
+  const yerel = parseYerelAyar(JSON.stringify({ bicim: 1, motorPortu: 18800 }));
+  const p = motorPlani(k, 'K1', { modelDir: MD, yerel });
+  assert.equal(p.roller.ana!.baseUrl, 'http://127.0.0.1:18800/v1');
+  assert.ok(p.roller.embedding!.baseUrl.startsWith('http://127.0.0.1:18801/'));
+  assert.ok(p.roller.rerank!.baseUrl.startsWith('http://127.0.0.1:18802/'));
+  const portlar = p.motorDosyasi.motorlar.map((m) => m.port).sort();
+  assert.deepEqual(portlar, [18800, 18801, 18802]);
+  // Verilmezse varsayılanlar
+  assert.equal(motorPlani(k, 'K1', { modelDir: MD }).roller.ana!.baseUrl, 'http://127.0.0.1:8800/v1');
+  for (const bad of [80, 65534, 1.5, '8800']) {
+    assert.throws(() => parseYerelAyar(JSON.stringify({ bicim: 1, motorPortu: bad })), /motorPortu/);
+  }
+});

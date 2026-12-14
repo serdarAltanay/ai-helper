@@ -69,7 +69,7 @@ Sunucu (Gateway + model motorları):
                                       Model sunucularını, zincirleri ve efor ayarlarını Gateway'e yeniden yazar
 
 Teslim diskinden ilk kurulum (KUR.cmd ya da paket klasöründeki kur.cmd; çift tıklayınca sihirbaz açılır):
-  kur [--rol tek|sunucu|istemci] [--hedef <klasör>] [--sunucu <adres>] [--port <n>]
+  kur [--rol tek|sunucu|istemci] [--hedef <klasör>] [--sunucu <adres>] [--port <n>] [--motor-portu <n>]
       [--motor <paket>] [--modeller <paket>] [--katman K2] [--model-klasoru <klasör>]
       [--model-yolu <klasör|dosya>]... [--model <rol>=<dosya>]... [--tasi]
       [--parola-dosyasi <dosya>] [--ag <cidr,...>] [--hesap ag-hizmeti|sistem]

@@ -236,6 +236,8 @@ export interface InstallOptions {
   networks?: string[];
   power?: boolean;
   waitEngines?: boolean;
+  /** Sunucu/tek: motor portlarının ilki (router; embedding +1, rerank +2). Verilmezse 8800. */
+  motorPortu?: number;
   /** Teslim diskinin kökü (bağımlılık paketleri burada aranır); verilmezse paket klasörünün üstü, null: aranmaz */
   teslim?: string | null;
   /** false: bağımlılık denetimi ve kurulumu yapılmaz */
@@ -310,6 +312,7 @@ export async function install(o: InstallOptions): Promise<Install> {
       networks: o.networks,
       power: o.power,
       waitEngines: o.waitEngines,
+      motorPortu: o.motorPortu,
       log,
     });
     uyarilar.push(...r.uyarilar);

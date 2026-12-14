@@ -9,6 +9,7 @@
 // biriktirdiklerini sıfırlasın. Toplam deneme penceresi ilk hatadan itibaren ölçülür (etkileşimli 2 dk, iş 30 dk).
 import { request as httpRequest, type IncomingMessage, type ClientRequest } from 'node:http';
 import { request as httpsRequest } from 'node:https';
+import { RepeatDetector, type RepeatHit, type RepeatOptions } from './repeat.ts';
 
 export interface ChatMessage {
   role: 'system' | 'user' | 'assistant' | 'tool';
@@ -35,7 +36,12 @@ export type StreamPart =
    * Deneme başarısız oldu, `waitMs` sonra yeniden denenecek. `partial` true ise bu denemeden gelen kısmi çıktı
    * (delta/reasoning/tool) geçersizdir: tüketici biriktirdiklerini atmalıdır.
    */
-  | { type: 'retry'; attempt: number; reason: string; waitMs: number; partial: boolean };
+  | { type: 'retry'; attempt: number; reason: string; waitMs: number; partial: boolean }
+  /**
+   * Tekrar döngüsü yeniden denemelerden sonra da sürdü; akış burada biter. Tüketici o kanalda (içerik ya da düşünme)
+   * biriktirdiği metni `keep` karakterde kesmelidir (döngüden önceki kısım + bir tekrar kalır).
+   */
+  | { type: 'loop'; channel: 'content' | 'reasoning'; keep: number; period: number; repeats: number; sample: string };
 
 export class ModelError extends Error {
   readonly retryable: boolean;
@@ -72,6 +78,37 @@ export interface RetryPolicy {
 }
 
 export const DEFAULT_RETRY: RetryPolicy = { windowMs: 120_000, baseDelayMs: 2000, maxDelayMs: 60_000 };
+
+/**
+ * Tekrar döngüsü koruması: içerik ya da düşünme akışı aynı metni yinelemeye başlarsa o deneme kesilir ve istek,
+ * gövdeye tekrar cezası eklenerek beklemeden yeniden gönderilir. `retries` kez sonra da döngü sürerse akış `loop`
+ * parçasıyla biter. Ceza yalnızca döngüye giren çağrının yeniden denemesinde kullanılır: kod yazarken tekrar
+ * eden belirteçler meşrudur, varsayılan örneklemeye eklenmez.
+ */
+export interface LoopGuard {
+  retries: number;
+  /** n. yeniden denemede gövdeye eklenecek alanlar; dizi kısaysa sonuncusu kullanılır. */
+  retryBodies: Record<string, unknown>[];
+  detector?: Partial<RepeatOptions>;
+}
+
+/**
+ * presence_penalty OpenAI'nin standart alanıdır (llama.cpp, vLLM, SGLang, Ollama tanır; Qwen 0–2 arasını sonsuz
+ * tekrara karşı önerir). dry_* llama.cpp'nin DRY örnekleyicisidir: daha önce geçmiş bir diziyi uzatmayı cezalandırır,
+ * uzun döngülere karşı en etkili yoldur; tanımayan sunucular bu alanları yok sayar.
+ */
+export const DEFAULT_LOOP_GUARD: LoopGuard = {
+  retries: 2,
+  retryBodies: [
+    { presence_penalty: 1.5 },
+    { presence_penalty: 1.5, dry_multiplier: 0.8, dry_base: 1.75, dry_allowed_length: 4 },
+  ],
+};
+
+function loopReason(hit: RepeatHit, channel: 'content' | 'reasoning'): string {
+  const where = channel === 'reasoning' ? 'düşünmesi' : 'yanıtı';
+  return `Modelin ${where} aynı metni tekrar eden bir döngüye girdi (${hit.period} karakterlik parça ${hit.repeats} kez: "${hit.sample.replace(/\s+/g, ' ').trim()}")`;
+}
 
 function joinUrl(server: string, p: string): URL {
   return new URL(`${server.replace(/\/+$/, '')}${p}`);
@@ -299,23 +336,39 @@ function nextDelay(policy: RetryPolicy, failures: number, firstFailureAt: number
 /**
  * Akışlı sohbet isteği; geçici hatalarda pencere dolana kadar yeniden dener. Kalıcı hata (4xx) ya da pencere
  * dolarsa son hata fırlatılır. Kullanıcı iptali (signal) beklemeyi ve isteği hemen keser.
+ * `guard` verilirse içerik ve düşünme akışı tekrar döngüsüne karşı izlenir (bkz. LoopGuard).
  */
 export async function* streamChat(
   ep: ModelEndpoint,
   body: Record<string, unknown>,
   signal: AbortSignal,
   policy: RetryPolicy = DEFAULT_RETRY,
+  guard?: LoopGuard,
 ): AsyncGenerator<StreamPart> {
   let failures = 0;
   let firstFailureAt = 0;
+  let loops = 0;
+  let reqBody = body;
   for (let attempt = 1; ; attempt++) {
     let produced = false;
+    const det = guard ? { content: new RepeatDetector(guard.detector), reasoning: new RepeatDetector(guard.detector) } : null;
+    let loop: { channel: 'content' | 'reasoning'; hit: RepeatHit } | null = null;
     try {
-      for await (const p of streamOnce(ep, body, signal)) {
+      for await (const p of streamOnce(ep, reqBody, signal)) {
         if (p.type === 'delta' || p.type === 'reasoning' || p.type === 'tool') produced = true;
         yield p;
+        if (det && (p.type === 'delta' || p.type === 'reasoning')) {
+          const channel = p.type === 'delta' ? 'content' : 'reasoning';
+          const hit = det[channel].push(p.text);
+          if (hit) {
+            // Döngüden çıkmak isteği bırakır: streamOnce'ın finally'si yanıtı kapatır, Gateway ve model sunucusu
+            // bağlantı kopunca üretimi durdurur.
+            loop = { channel, hit };
+            break;
+          }
+        }
       }
-      return;
+      if (!loop) return;
     } catch (err) {
       if (signal.aborted) throw err;
       if (!(err instanceof ModelError) || !err.retryable) throw err;
@@ -328,7 +381,19 @@ export async function* streamChat(
       }
       yield { type: 'retry', attempt, reason: err.message, waitMs: wait, partial: produced };
       await sleep(wait, signal);
+      continue;
     }
+    // Tekrar döngüsü (guard yalnızca burada tanımlıdır).
+    const g = guard!;
+    const { channel, hit } = loop;
+    if (loops >= g.retries) {
+      yield { type: 'loop', channel, keep: hit.keep, period: hit.period, repeats: hit.repeats, sample: hit.sample };
+      return;
+    }
+    loops++;
+    const extra = g.retryBodies[Math.min(loops, g.retryBodies.length) - 1] ?? {};
+    reqBody = { ...body, ...extra };
+    yield { type: 'retry', attempt, reason: `${loopReason(hit, channel)}; tekrar cezasıyla yeniden isteniyor`, waitMs: 0, partial: true };
   }
 }
 

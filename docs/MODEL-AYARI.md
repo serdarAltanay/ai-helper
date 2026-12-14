@@ -407,6 +407,7 @@ Aynı ayar bütün RTX 4000 Ada'larda işe yarıyorsa iki yol vardır:
 | Uzun istemde ilk yanıt dakikalar sürüyor | İstem işleme sınırı | `ubatch-size` artırın; `cache-ram` artırın; gerekmiyorsa bağlamı düşürün |
 | "İlk yanıt zaman aşımı" hatası | Profilin zaman aşımı kısa | Profil Ayarları → ilk yanıt süresi |
 | Aynı araç çağrısı tekrar ediyor | 35B-A3B döngüsü | §5 |
+| "aynı metni tekrar eden bir döngüye girdi" uyarısı | Küçük modelin (9B) metin döngüsü; ajan cezayla yeniden ister | Sık oluyorsa daha yüksek efor/büyük model; profil varsayılanına `presence_penalty` eklemek kod kalitesini düşürebilir |
 | Yanıt yarıda kesiliyor | `max_tokens` ya da bağlam doldu | Profil istek varsayılanında `max_tokens`; `baglam` artırın |
 | Efor değişince uzun bekleme | Ana ↔ derin model geçişi (`modelsMax` 1) | Beklenen davranış; §3 |
 | `modeller-kur` "yerel-ayar.json: …" hatası veriyor | Dosyada hata | Mesajdaki alanı düzeltin; eski plan çalışmaya devam eder |

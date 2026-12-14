@@ -97,6 +97,13 @@ export function diagnosticHints(r: QuickCheckResult): string[] {
 export function checkNote(r: QuickCheckResult, shown?: Set<string>): string {
   const how = `${r.compiler} -fsyntax-only${r.flags === 'tahmin' ? ', tahmini include yolları' : ''}`;
   if (r.timedOut) return `\n\n[Derleyici denetimi zaman aşımına uğradı (${how}).]`;
+  if (r.toolchainMissing)
+    return (
+      `\n\n[Derleyici denetimi yapılamadı: ${r.compiler} bu bilgisayarda standart kütüphane başlığını bulamıyor (<${r.missingHeader}>). ` +
+      'Bu senin kodunun hatası değil, derleyici kurulumu eksik (Windows programı derlemek için Visual Studio Build Tools: MSVC + Windows SDK gerekir). ' +
+      'Başlığı kaldırmaya ya da kodu buna göre değiştirmeye çalışma. Gömülü projede projenin kendi derleme komutunu kullan; derleme hiç mümkün değilse ' +
+      'son mesajında "DERLENMEDİ" diye yaz ve nedenini söyle.]'
+    );
   const missing = r.missingHeader
     ? `\n\`${r.missingHeader}\` bulunamadığı için denetim orada durdu. Projenin kendi başlığıysa ve henüz yazmadıysan yaz ya da include yolunu düzelt; ` +
       'bir üretici SDK\'sının başlığıysa ve projede yoksa o API\'yi uydurma, kullanıcıdan SDK başlıklarını iste.'

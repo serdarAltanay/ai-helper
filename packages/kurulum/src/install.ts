@@ -341,6 +341,12 @@ export async function install(o: InstallOptions): Promise<Install> {
     const son = await denetle(ortam);
     for (const l of durumSatirlari(son)) log(`  ${l}`);
     for (const d of eksikZorunlular(son)) {
+      if (d.ad === 'modeller' && d.durum === 'eksik' && !readSavedPlan(inst)) {
+        // Bilerek modelsiz kurulum: sistem çalışır, yalnızca sohbet ve ajan model ister.
+        const k = path.join(root, 'yonga-kurulum.cmd');
+        uyarilar.push(`Model yok: Gateway, web arayüzü, Yönetim ve doküman yükleme/arama çalışır; sohbet ve ajan model eklenene kadar "model tanımlı değil" der. Model eklemek için: "${k}" modeller-ekle <GGUF klasörü>  ya da  "${k}" modeller-kur <model paketi>`);
+        continue;
+      }
       uyarilar.push(`${d.baslik}: ${d.durum} (${d.ayrinti}). Teslim diskiyle düzeltmek için (yönetici): "${path.join(root, 'yonga-kurulum.cmd')}" bagimliliklar --kur --teslim <teslim diski>`);
     }
     if (yenidenBaslatma) uyarilar.push('Kurulan bir sistem bileşeni yeniden başlatma istiyor: kurulum bitince bilgisayarı yeniden başlatın.');
@@ -356,6 +362,7 @@ export async function install(o: InstallOptions): Promise<Install> {
     log('Kurulum tamam. Gateway ve motorları başlatmak için:');
     log(`  ön planda:              "${path.join(root, 'yonga-sunucu.cmd')}"`);
     log(`  açılışta (yönetici):    "${path.join(root, 'yonga-kurulum.cmd')}" hizmet-kur`);
+    log(`Gateway açılınca model sunucuları kendiliğinden tanımlanır. Web arayüzü: http://localhost:${port}${o.adminPassword ? '' : ' (yönetici parolası ilk girişte bu bilgisayardan belirlenir)'}`);
   } else if (o.role === 'tek') {
     log(`Kurulum tamam. Web arayüzü: http://localhost:${port}   Kodlama ajanı: yeni bir komut isteminde "yonga" ya da "yonga ui".`);
   } else {

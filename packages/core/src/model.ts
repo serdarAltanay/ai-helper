@@ -116,6 +116,20 @@ function joinUrl(server: string, p: string): URL {
 
 const RETRYABLE_STATUS = new Set([408, 425, 429, 500, 502, 503, 504]);
 
+/** Gateway'in "profile model atanmamış" yanıtı: yeniden denemek boşuna, kullanıcıya ne yapacağı söylenir. */
+function noModelAssigned(text: string): boolean {
+  try {
+    const j = JSON.parse(text) as { error?: { code?: string } };
+    return j.error?.code === 'model_atanmamis';
+  } catch {
+    return false;
+  }
+}
+
+export const MODEL_YOK_NOTU =
+  'Sunucuda bu iş için tanımlı model yok. Model eklemek için sunucuda: yonga-kurulum modeller-ekle <GGUF klasörü> ' +
+  "(ya da modeller-kur <model paketi>); Yönetim → Modeller'den elle de tanımlanabilir.";
+
 function parseErrorBody(text: string, status: number): string {
   try {
     const j = JSON.parse(text) as { error?: string | { message?: string } };
@@ -212,6 +226,7 @@ function open(ep: ModelEndpoint, path: string, body: Record<string, unknown>, si
           void readAll(res).then((text) => {
             const msg = parseErrorBody(text, status);
             if (status === 403) return reject(new ModelError(`Gateway erişimi reddetti: ${msg}. Bu bilgisayarın IP adresi izin listesinde olmalı.`, false, 403));
+            if (status === 503 && noModelAssigned(text)) return reject(new ModelError(`${msg} ${MODEL_YOK_NOTU}`, false, 503));
             const e = new ModelError(`Model hatası (HTTP ${status}): ${msg}`, RETRYABLE_STATUS.has(status), status);
             const ra = Number(res.headers['retry-after']);
             if (Number.isFinite(ra) && ra > 0) e.retryAfterMs = Math.min(ra, 3600) * 1000;

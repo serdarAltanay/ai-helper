@@ -106,6 +106,22 @@ test('akış: [DONE] ve finish_reason gelmeden kapanan akış kopma sayılır', 
   }
 });
 
+test('503 "model atanmamış" yeniden denenmez, ne yapılacağı söylenir', async () => {
+  const srv = await fakeServer((_r, res) => {
+    res.writeHead(503, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ error: { message: '"ajan" profiline atanmış etkin bir model sunucusu yok.', type: 'service_unavailable', code: 'model_atanmamis' } }));
+  });
+  try {
+    await assert.rejects(
+      collect(streamChat({ server: srv.url, profile: 'ajan' }, { messages: [] }, new AbortController().signal, fast)),
+      (e: unknown) => e instanceof ModelError && e.status === 503 && !e.retryable && /modeller-ekle/.test(e.message),
+    );
+    assert.equal(srv.reqs.length, 1, 'tek istek');
+  } finally {
+    await srv.close();
+  }
+});
+
 test('503 sonrası toparlanma; 400 yeniden denenmez', async () => {
   const srv = await fakeServer((r, res, n) => {
     if ((r.body.messages as unknown[]).length === 1) {

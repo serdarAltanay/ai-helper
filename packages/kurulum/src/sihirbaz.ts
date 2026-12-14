@@ -334,7 +334,8 @@ export async function installWizard(a: Args, packageDir: string, log: Log): Prom
   }
 
   const power = role === 'sunucu' ? !a.has('uyku-acik') : a.has('uyku-kapat');
-  const adminPassword = service ? await readPassword(a, interactive, true) : null;
+  // Hizmetsiz kurulumda parola yalnızca dosyadan alınır (yoksa web arayüzü ilk açılışta sorar).
+  const adminPassword = service ? await readPassword(a, interactive, true) : a.str('parola-dosyasi') ? await readPassword(a, false, false) : null;
 
   log('\nÖzet:');
   log(`  Rol:            ${role === 'tek' ? 'tek bilgisayar (sunucu + ajan)' : 'sunucu'}`);
@@ -346,7 +347,7 @@ export async function installWizard(a: Args, packageDir: string, log: Log): Prom
   log(`  Hizmet:         ${service ? `açılışta, oturum açmadan (${account === 'ag-hizmeti' ? 'NETWORK SERVICE' : 'SYSTEM'})` : 'kurulmayacak'}`);
   if (role === 'sunucu') log(`  İzinli ağlar:   ${networks.join(', ') || '(yok — Yönetim → IP listesi)'}`);
   if (role === 'sunucu') log(`  Uyku:           ${power ? 'kapatılacak (ekransız sunucu)' : 'değiştirilmeyecek'}`);
-  if (service) log(`  Yönetici:       ${adminPassword ? 'parola belirlenecek' : 'parola sonra (http://localhost:8780 → Yönetim)'}`);
+  log(`  Yönetici:       ${adminPassword ? 'parola belirlenecek' : `parola sonra (http://localhost:${port ?? 8780} → Yönetim)`}`);
   if (kurulacak.length) log(`  Bağımlılık:     ${kurulacak.join(', ')} teslim diskinden kurulacak`);
   if (interactive && !yes(await ask('\nKurulsun mu? (E/h)', 'E'))) {
     log('Vazgeçildi.');

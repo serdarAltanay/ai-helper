@@ -47,6 +47,36 @@ test('izin: komut sınıflandırma', () => {
   assert.ok(classifyCommand('git reset --hard HEAD~1').dangerous);
   assert.ok(classifyCommand('Invoke-WebRequest http://x').dangerous);
   assert.equal(classifyCommand('echo "rm -rf"').readonly, true);
+  assert.equal(classifyCommand('echo "rm -rf"').dangerous, null, 'tırnak içindeki metin komut değil');
+});
+
+test('izin: tehlikeli komut, dosya adı ve arama metniyle karışmaz', () => {
+  const safe = [
+    'Get-ChildItem build/crc8.o | Format-Table Name, Length, LastWriteTime',
+    'Get-Process | Format-List',
+    'clang -c src/format.c -o build/format.o',
+    'rg "shutdown" src',
+    'Select-String -Pattern kill -Path src/*.c',
+    'arm-none-eabi-gcc -c net/ftp.c',
+    'cmake --build build --target format_check',
+    'git log --grep push',
+  ];
+  for (const c of safe) assert.equal(classifyCommand(c).dangerous, null, c);
+  const bad: [string, RegExp][] = [
+    ['format C: /q', /biçimlendirme/],
+    ['cmd /c format D: /q', /biçimlendirme/],
+    ['powershell -NoProfile -Command "Stop-Process -Id 42"', /süreç/],
+    ['Get-Process node | Stop-Process', /süreç/],
+    ['& "C:\\Windows\\System32\\shutdown.exe" /s /t 0', /kapatma/],
+    ['cmake --build build && taskkill /im fw.exe /f', /süreç/],
+    ['curl http://ornek', /ağ/],
+    ['git -C ../depo push origin main', /uzak depo/],
+    ['Get-ChildItem | ForEach-Object { Stop-Process -Id $_.Id }', /süreç/],
+    ['bash -c "rm -rf build"', /silme/],
+    ['powershell -enc SQBFAFgA', /dinamik/],
+    ['del /s /q build', /silme/],
+  ];
+  for (const [c, why] of bad) assert.match(classifyCommand(c).dangerous ?? '(yok)', why, c);
 });
 
 test('izin: mod kararları', () => {

@@ -128,6 +128,16 @@ npm run paket:araclar -- D:\hazirlik\araclar --surum 2026.12.1
 Ajan bu klasörde kökü, `*\bin` ve `*` alt klasörlerini arar ([YONGA.md §7](YONGA.md#araçların-bulunması)).
 Bağımlılık denetimi **clang, cmake, ninja ve cppcheck**'i zorunlu, python, git ve qemu-system-arm'ı isteğe bağlı sayar.
 
+**Windows programı derleme sınırı.** clang paketle gelir; gömülü (ARM, çıplak metal: `--target=thumbv7em-none-eabi`
++ lld) derleme hiçbir ek kurulum olmadan çalışır. Windows'ta çalışacak (host) C/C++ programı derlemek ise MSVC
+başlıklarını ve Windows SDK'yı ister. Bunlar Microsoft lisansıyla dağıtıldığı için araç paketine konmaz; o bilgisayara
+Visual Studio Build Tools (çevrimdışı kurulum: `vs_BuildTools.exe --layout` ile hazırlanmış klasör) kurulmalıdır.
+Eksikse:
+
+- `yonga-kurulum bagimliliklar` "Geliştirme araçları" satırında "clang Windows programı derleyemez" der.
+- Ajanın yazdığı dosyayı anında denetleyen derleyici, standart kütüphane başlığı (`<vector>`, `stdio.h` …)
+  bulunamazsa bunu kodun hatası saymaz; modele derleyici kurulumunun eksik olduğunu söyler.
+
 ### 2.5 Motor paketi
 
 llama.cpp'nin Windows CUDA derlemesi bir klasöre açılır: `llama-server.exe`, `ggml-cuda.dll`, `cudart`/`cublas`
@@ -241,11 +251,26 @@ siz onaylarsınız. Sonra sırasıyla:
 | `--parola-dosyasi <dosya>` | Yönetici parolası dosyadan (ilk satır). Dosyayı kurulumdan sonra silin |
 | `--ag <cidr,…>` | İzinli ağlar |
 | `--port <n>` | Gateway portu (varsayılan 8780) |
+| `--motor-portu <n>` | Motor portları: router n, embedding n+1, rerank n+2 (varsayılan 8800). `yerel-ayar.json`'a yazılır |
 | `--hesap ag-hizmeti\|sistem` | Hizmet hesabı (varsayılan NETWORK SERVICE) |
-| `--hizmet-yok` | Hizmet kurulmaz (deneme) |
+| `--hizmet-yok` | Hizmet kurulmaz; yönetici izni gerekmez. Sunucu `yonga-sunucu.cmd` ile ön planda açılır (aşağıda) |
 | `--uyku-acik` / `--uyku-kapat` | Uyku ayarına dokunma / tek bilgisayarda da kapat |
 | `--motor-bekleme-yok` | Ana modelin yüklenmesini bekleme |
 | `--path-yok`, `--kisayol-yok` | PATH'e ekleme / Başlat menüsü kısayolu koyma |
+
+Sihirbaz kurulumdan önce Gateway ve motor portlarının boş olduğunu denetler. Başka bir program kullanıyorsa uyarır;
+o zaman `--port` / `--motor-portu` ile başka port verin.
+
+**Model sunucuları kendiliğinden tanımlanır.** Model planı (`sunucu\motor\plan.json`) her değiştiğinde — ilk kurulum,
+`modeller-kur`, `modeller-ekle`, katman değişikliği — denetleyici Gateway açılınca model sunucularını, profil
+zincirlerini ve efor ayarlarını Gateway'e yazar. Parola gerekmez: denetleyici Gateway veritabanına kısa ömürlü,
+yalnızca 127.0.0.1'den geçerli bir yönetici oturumu yazar ve Yönetim API'sini onunla kullanır (denetim kaydına düşer).
+Plan değişmedikçe yönetici panelinden yapılan zincir ve efor değişikliklerine dokunulmaz.
+
+**Hizmetsiz kurulum** (`--hizmet-yok`, yönetici izni olmayan bilgisayar): kurulum biter, sunucu
+`C:\Yonga\yonga-sunucu.cmd` ile ön planda açılır. Model sunucuları ilk açılışta kendiliğinden tanımlanır.
+`--parola-dosyasi` ve `--ag` verildiyse Gateway ilk açıldığında uygulanır (parolanın yalnızca özeti
+`sunucu\bekleyen-saglama.json`'da bekler). Parola verilmediyse web arayüzü bu bilgisayardan ilk açılışta sorar.
 
 Hizmet **NETWORK SERVICE** hesabıyla çalışır. Bu hesaba `sunucu\` klasörüne yazma, motor ve model klasörlerine okuma
 izni verilir. CUDA bu hesapla çalışır (denendi). `--hesap sistem` SYSTEM hesabını kullanır; gerekmedikçe tercih etmeyin.
@@ -315,7 +340,7 @@ Zamanlanmış görev ("Yonga Gateway") **denetleyiciyi** (`yonga-sunucu.cmd`) ç
 | `donanim` | GPU, RAM, disk ve önerilen katman |
 | `modeller-kur [paket] [--katman …]` | Model paketini kurar ya da katmanı değiştirir; paketsiz: planı yeniden üretir |
 | `motor-kur <paket>` | Motoru günceller |
-| `modelleri-tanimla` | Model sunucularını, zincirleri ve efor ayarlarını Gateway'e yeniden yazar |
+| `modelleri-tanimla [--ag …] [--parola-dosyasi …]` | Model sunucularını, zincirleri ve efor ayarlarını Gateway'e şimdi yeniden yazar (elle yapılan zincir değişikliklerini sıfırlar). Parola gerekmez; Gateway veritabanına yazılamıyorsa sorulur |
 | `bagimliliklar [--kur --teslim <klasör>]` | Sistem bileşenlerini denetler / kurar (§3.2) |
 
 Görevsiz denemek için `C:\Yonga\yonga-sunucu.cmd` ön planda çalıştırılır (Ctrl+C ile kapanır).
@@ -337,8 +362,11 @@ C:\Yonga\yonga-kurulum motor-kur D:\TESLIM\yonga-motor-b13100-cuda12.4-win32-x64
 3. Kurulu paketteki başka bir katmana geçer (dosyaları kuruluysa).
 4. Motoru günceller (eski sürüm diskte kalır).
 
-- `modeller-kur` motor planını yeniden üretir, motorları yeni plana geçirir ve Gateway'deki bağlam/eşzamanlılık
-  bilgisini günceller. Yönetici parolası sorulur; verilmezse sonra `modelleri-tanimla` çalıştırılır.
+- `modeller-kur` motor planını yeniden üretir, motorları yeni plana geçirir. Denetleyici model sunucularını ve
+  Gateway'deki bağlam/eşzamanlılık bilgisini kendisi günceller; komut bunun bitmesini bekler. Parola gerekmez.
+- **Modelsiz kurulum:** model paketi olmadan da kurulur. Gateway, web arayüzü, Yönetim ve doküman yükleme/arama
+  (kelime araması; anlam araması embedding modeli gelince) çalışır. Sohbet ve ajan "model tanımlı değil" der ve
+  modelin nasıl ekleneceğini söyler. Sonra `modeller-kur <paket>` ya da `modeller-ekle <GGUF klasörü>` yeterlidir.
 - Ana model yeniden yüklenirken birkaç dakika yanıt gelmeyebilir. Gateway istekleri kuyrukta bekletir.
 - Hız, bağlam ve bellek ayarı: [MODEL-AYARI.md](MODEL-AYARI.md). Kalıcı yerel ayar `sunucu\motor\yerel-ayar.json`
   dosyasındadır ve güncellemede korunur.

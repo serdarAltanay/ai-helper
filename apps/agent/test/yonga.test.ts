@@ -1,5 +1,5 @@
-// ajan komutunun uçtan uca testleri: --json biçimi (ajan-olcum sözleşmesi), arka plan işleri, inceleme.
-// Her test kendi sahte model sunucusunu (port 0) ve geçici AJAN_HOME'u kullanır; gerçek ~/.ajan'a dokunulmaz.
+// ajan komutunun uçtan uca testleri: --json biçimi (yonga-olcum sözleşmesi), arka plan işleri, inceleme.
+// Her test kendi sahte model sunucusunu (port 0) ve geçici YONGA_HOME'u kullanır; gerçek ~/.yonga'a dokunulmaz.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -8,7 +8,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { JobState } from '@ajan/protocol';
+import type { JobState } from '@yonga/protocol';
 import { collectFindings } from '../src/incele.ts';
 
 const MAIN = fileURLToPath(new URL('../src/main.ts', import.meta.url));
@@ -79,7 +79,7 @@ const stepOf = (r: Req) => {
 const lastUser = (r: Req) => [...(r.body.messages ?? [])].reverse().find((m) => m.role === 'user')?.content ?? '';
 
 function setup(config: Record<string, unknown> = {}) {
-  const base = mkdtempSync(path.join(tmpdir(), 'ajan-cli-test-'));
+  const base = mkdtempSync(path.join(tmpdir(), 'yonga-cli-test-'));
   const home = path.join(base, 'home');
   const proj = path.join(base, 'proje');
   mkdirSync(home);
@@ -108,7 +108,7 @@ function run(args: string[], cwd: string, env: Record<string, string>, timeoutMs
 }
 
 function readState(proj: string, id: string): JobState {
-  return JSON.parse(readFileSync(path.join(proj, '.ajan', 'isler', id, 'durum.json'), 'utf8')) as JobState;
+  return JSON.parse(readFileSync(path.join(proj, '.yonga', 'isler', id, 'durum.json'), 'utf8')) as JobState;
 }
 
 async function waitFor<T>(fn: () => T | null | undefined | false | Promise<T | null>, timeoutMs: number, what: string): Promise<T> {
@@ -142,7 +142,7 @@ test('--json: satır başına JSON olay, son satır sözleşmedeki özet; çık�
   });
   const { base, home, proj } = setup();
   try {
-    const env = { AJAN_HOME: home, AJAN_SUNUCU: srv.url };
+    const env = { YONGA_HOME: home, YONGA_SUNUCU: srv.url };
     const r = await run(['yeni dosya yaz', '--json', '--mod', 'otomatik', '--efor', 'hizli'], proj, env);
     assert.equal(r.code, 0, r.err);
     const lines = r.out.trim().split('\n');
@@ -184,7 +184,7 @@ test('--json: satır başına JSON olay, son satır sözleşmedeki özet; çık�
   }
 });
 
-test('ajan is: ayrık süreç, durum dosyası, adım sınırında otomatik devam, rapor', async () => {
+test('yonga is: ayrık süreç, durum dosyası, adım sınırında otomatik devam, rapor', async () => {
   const srv = await fakeModel((r, res) => {
     if (/Otomatik devam/.test(lastUser(r)) && stepOf(r) === 0) return sse(res, { text: 'İş tamamlandı. Rapor: main.c incelendi.', usage: [50, 10] });
     sse(res, { tool: { name: 'list_dir', args: { path: '.' } }, usage: [40, 5] });
@@ -193,12 +193,12 @@ test('ajan is: ayrık süreç, durum dosyası, adım sınırında otomatik devam
   let pid: number | null = null;
   try {
     // Gateway adresi ortamdan değil --sunucu ile: ayrık iş sürecine durum dosyasıyla taşınmalı
-    const env = { AJAN_HOME: home, AJAN_SUNUCU: '' };
+    const env = { YONGA_HOME: home, YONGA_SUNUCU: '' };
     const r = await run(['is', 'baslat', 'projeyi incele', '--efor', 'derin', '--sure', '1sa', '--sunucu', srv.url, '--json'], proj, env);
     assert.equal(r.code, 0, r.err);
     const started = JSON.parse(r.out) as JobState;
     pid = started.pid;
-    const dir = path.join(proj, '.ajan', 'isler', started.id);
+    const dir = path.join(proj, '.yonga', 'isler', started.id);
     assert.ok(existsSync(path.join(dir, 'durum.json')));
     const st = await waitFor(() => {
       const s = readState(proj, started.id);
@@ -214,7 +214,7 @@ test('ajan is: ayrık süreç, durum dosyası, adım sınırında otomatik devam
     assert.equal(st.sunucu, srv.url);
     assert.ok(st.oturum);
     assert.equal(st.pid, null);
-    assert.ok(srv.reqs.every((q) => q.headers['x-ajan-oncelik'] === 'arka-plan'), 'arka plan önceliği');
+    assert.ok(srv.reqs.every((q) => q.headers['x-yonga-oncelik'] === 'arka-plan'), 'arka plan önceliği');
     assert.ok(srv.reqs.every((q) => q.body.model === 'derin'));
     const rapor = readFileSync(path.join(dir, 'rapor.md'), 'utf8');
     assert.match(rapor, /# İş raporu/);
@@ -231,7 +231,7 @@ test('ajan is: ayrık süreç, durum dosyası, adım sınırında otomatik devam
   }
 });
 
-test('ajan is: çöken iş "kesildi" görünür, ajan is devam aynı oturumdan sürdürür; durdur düzgün durdurur', async () => {
+test('yonga is: çöken iş "kesildi" görünür, yonga is devam aynı oturumdan sürdürür; durdur düzgün durdurur', async () => {
   let hang = true;
   const srv = await fakeModel((r, res) => {
     if (hang) return; // yanıt yok: model uzun düşünüyor
@@ -241,7 +241,7 @@ test('ajan is: çöken iş "kesildi" görünür, ajan is devam aynı oturumdan s
   const { base, home, proj } = setup();
   const pids: (number | null)[] = [];
   try {
-    const env = { AJAN_HOME: home, AJAN_SUNUCU: srv.url };
+    const env = { YONGA_HOME: home, YONGA_SUNUCU: srv.url };
     const r = await run(['is', 'baslat', 'uzun iş', '--json'], proj, env);
     assert.equal(r.code, 0, r.err);
     const id = (JSON.parse(r.out) as JobState).id;
@@ -269,7 +269,7 @@ test('ajan is: çöken iş "kesildi" görünür, ajan is devam aynı oturumdan s
     assert.equal(done.durum, 'bitti', done.hata ?? '');
     assert.equal(done.yenidenBaslatma, 1);
     assert.equal(done.oturum, running.oturum, 'aynı oturum');
-    assert.match(readFileSync(path.join(proj, '.ajan', 'isler', id, 'rapor.md'), 'utf8'), /Kaldığım yerden tamamladım/);
+    assert.match(readFileSync(path.join(proj, '.yonga', 'isler', id, 'rapor.md'), 'utf8'), /Kaldığım yerden tamamladım/);
 
     // durdur: yanıt bekleyen iş işaret dosyasıyla düzgünce durur.
     hang = true;
@@ -284,7 +284,7 @@ test('ajan is: çöken iş "kesildi" görünür, ajan is devam aynı oturumdan s
     assert.equal(st.code, 0, st.err);
     const stopped = readState(proj, id2);
     assert.equal(stopped.durum, 'durduruldu');
-    assert.ok(existsSync(path.join(proj, '.ajan', 'isler', id2, 'rapor.md')));
+    assert.ok(existsSync(path.join(proj, '.yonga', 'isler', id2, 'rapor.md')));
   } finally {
     for (const p of pids) killQuiet(p);
     await srv.close();
@@ -292,7 +292,7 @@ test('ajan is: çöken iş "kesildi" görünür, ajan is devam aynı oturumdan s
   }
 });
 
-test('ajan incele: report_finding bulguları --json ile; dosya değiştirilmez', async () => {
+test('yonga incele: report_finding bulguları --json ile; dosya değiştirilmez', async () => {
   const srv = await fakeModel((r, res) => {
     const tools = (r.body.tools ?? []).map((t) => t.function.name);
     assert.ok(tools.includes('report_finding') && !tools.includes('write_file') && !tools.includes('edit_file'), 'salt okunur araçlar + bulgu aracı');
@@ -309,7 +309,7 @@ test('ajan incele: report_finding bulguları --json ile; dosya değiştirilmez',
   const { base, home, proj } = setup();
   try {
     const before = readFileSync(path.join(proj, 'main.c'), 'utf8');
-    const r = await run(['incele', 'main.c', '--json', '--profil', 'ikinci-goz'], proj, { AJAN_HOME: home, AJAN_SUNUCU: srv.url });
+    const r = await run(['incele', 'main.c', '--json', '--profil', 'ikinci-goz'], proj, { YONGA_HOME: home, YONGA_SUNUCU: srv.url });
     assert.equal(r.code, 0, r.err);
     const out = JSON.parse(r.out.trim()) as { tur: string; basari: boolean; bulgular: Record<string, unknown>[]; profil: string; ozet: string };
     assert.equal(out.tur, 'inceleme');

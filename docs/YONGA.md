@@ -1,4 +1,4 @@
-# Ajan — Kullanım Kılavuzu
+# Yonga — Kodlama Ajanı Kullanım Kılavuzu
 
 Ajan, seçtiğiniz **proje klasöründe** dosya okuyan, değiştiren ve komut çalıştıran bir yazılım asistanıdır.
 Geliştiricinin kendi bilgisayarında çalışır; model sunucusuna Gateway üzerinden (`http://<sunucu>:8780/v1`) ulaşır.
@@ -12,27 +12,27 @@ Kaynak kod bilgisayardan yalnızca modele gönderilen istekler içinde çıkar; 
    .\kur.cmd --rol istemci --sunucu http://<sunucu>:8780
    ```
 
-   Çift tıklanırsa rol ve Gateway adresi sorulur. Kurulum `%LOCALAPPDATA%\Programs\Ajan` altına yapılır, klasörü
-   kullanıcı `PATH`'ine ekler ve Başlat menüsüne "Ajan" kısayolu koyar. Ayrıntı: [KURULUM.md §4](KURULUM.md#4-geliştirici-bilgisayarı-istemci-kurulumu).
-2. Yeni bir terminal açıp `ajan --surum` ile kontrol edin. Ayarlar `%USERPROFILE%\.ajan\config.json` dosyasındadır.
+   Çift tıklanırsa rol ve Gateway adresi sorulur. Kurulum `%LOCALAPPDATA%\Programs\Yonga` altına yapılır, klasörü
+   kullanıcı `PATH`'ine ekler ve Başlat menüsüne "Yonga" kısayolu koyar. Ayrıntı: [KURULUM.md §4](KURULUM.md#4-geliştirici-bilgisayarı-istemci-kurulumu).
+2. Yeni bir terminal açıp `yonga --surum` ile kontrol edin. Ayarlar `%USERPROFILE%\.yonga\config.json` dosyasındadır.
 3. Bu bilgisayarın IP adresi Gateway yönetim panelindeki **Erişim** listesinde olmalıdır.
 
-**Güncelleme:** `ajan guncelle`. Yeni sürüm Gateway'den alınır; yalnızca değişen dosyalar iner ve imza doğrulanır.
-Gateway daha yeni bir sürümdeyse `ajan` ve `ajan ui` bunu bildirir. Önceki sürüme dönmek için `ajan-kurulum geri-al`.
+**Güncelleme:** `yonga guncelle`. Yeni sürüm Gateway'den alınır; yalnızca değişen dosyalar iner ve imza doğrulanır.
+Gateway daha yeni bir sürümdeyse `yonga` ve `yonga ui` bunu bildirir. Önceki sürüme dönmek için `yonga-kurulum geri-al`.
 
 Depodan (geliştirme ortamında) çalıştırmak için `npm install`, `npm run build`, sonra `apps\agent\bin` klasörünü
-`PATH`'e ekleyin. Bu kopya `ajan guncelle` ile güncellenmez.
+`PATH`'e ekleyin. Bu kopya `yonga guncelle` ile güncellenmez.
 
 ### config.json
 
 | Alan | Varsayılan | Açıklama |
 |------|-----------|----------|
-| `sunucu` | `http://127.0.0.1:8780` | Gateway adresi (`AJAN_SUNUCU` ortam değişkeni ezer) |
+| `sunucu` | `http://127.0.0.1:8780` | Gateway adresi (`YONGA_SUNUCU` ortam değişkeni ezer) |
 | `mod` | `sor` | Varsayılan izin modu |
 | `efor` | `normal` | Varsayılan efor: `hizli`, `normal`, `yuksek`, `derin` (§2.1) |
 | `profil` | `ajan` | Normal eforun model profili |
 | `hizliProfili` / `yuksekProfili` / `derinProfili` | `hizli` / `yuksek` / `derin` | Hızlı, yüksek ve derin eforun profilleri. Gateway'de `yuksek` yoksa (eski sürüm) yüksek efor `profil`'e gider |
-| `model` | `otomatik` | Elle model seçimi: `otomatik` = eforun modeli; ya da `ajan modeller`'in listelediği ad (§2.1) |
+| `model` | `otomatik` | Elle model seçimi: `otomatik` = eforun modeli; ya da `yonga modeller`'in listelediği ad (§2.1) |
 | `ozetProfili` | `hizli` | Bağlam özeti için yedek profil (ana profil başarısız olursa) |
 | `baglamSiniri` | `otomatik` | Modelin bağlam penceresi (token). Otomatikte gerçek değer Gateway'den alınır; elle yalnızca bilerek kısaltmak için |
 | `maksAdim` | `otomatik` | Bir turdaki en fazla model çağrısı. Otomatikte efora göre: 40 / 80 / 150 / 300 |
@@ -42,14 +42,14 @@ Depodan (geliştirme ortamında) çalıştırmak için `npm install`, `npm run b
 | `komutZamanAsimiSn` | `300` | Tek komutun zaman aşımı; aşılınca süreç ağacı sonlandırılır |
 | `yeniDosyaSatirSonu` | `lf` | Ajanın oluşturduğu yeni dosyaların satır sonu (`lf` / `crlf`). Mevcut dosyalarda dosyanınki korunur |
 | `dusunmeyiGeriGonder` | `true` | Modelin düşünme metni aynı tur içinde modele geri gönderilir |
-| `port` | `8781` | `ajan ui` yerel portu |
+| `port` | `8781` | `yonga ui` yerel portu |
 
 ## 2. Kullanım
 
-### Arayüzden (`ajan ui`)
+### Arayüzden (`yonga ui`)
 
 ```powershell
-ajan ui
+yonga ui
 ```
 
 Tarayıcı `http://127.0.0.1:8781` adresinde **Ajan** sekmesiyle açılır (adres, yerel erişim anahtarını içerir).
@@ -77,22 +77,22 @@ ajan
 
 | Komut | İşlev |
 |-------|-------|
-| `ajan` | Bu klasörde etkileşimli oturum |
-| `ajan "görev"` | Tek seferlik görev; bitince çıkar. Betikten/borudan çalışırsa (soru sorulamaz) izin gerektiren işlemler reddedilir |
-| `ajan --devam [kimlik]` | Son (veya verilen) oturuma devam |
-| `ajan oturumlar` | Bu klasördeki oturumlar |
-| `ajan araclar [klasör]` | Bulunan derleme/analiz araçları (sürüm, kaynak, yol) ve proje tespiti |
-| `ajan init` | Bu klasöre AJAN.md taslağı yazar (varsa dokunmaz) |
-| `ajan geri-al [tur] [--zorla] [--oturum KİMLİK]` | Son oturumun dosya değişikliklerini geri al |
-| `ajan ui [--port N] [--acma]` | Yerel arayüz |
-| `ajan guncelle [kaynak] [--zorla]` | Yeni sürümü Gateway'den (ya da verilen paket klasöründen) kurar. Yalnızca paketle kurulmuş kopyada |
-| `ajan "görev" --efor derin` | Efor seçimi (§2.1) |
-| `ajan modeller [--json]` | Seçilebilir modeller, hangi eforun varsayılanı oldukları ve bağlamları |
-| `ajan "görev" --model <ad>\|otomatik` | Bu çalıştırmada belirli bir model (§2.1); `ajan is baslat` de alır |
-| `ajan is baslat "görev" [--efor derin] [--sure 12sa]` | Uzun işi arka planda başlatır (§2.2) |
-| `ajan is liste\|durum\|izle\|durdur\|devam [kimlik]` | Arka plan işlerini yönetir |
-| `ajan incele [yol…\|--diff] [--json] [--profil <ad>]` | Salt okunur kod inceleme (§2.3) |
-| `ajan "görev" --mod otomatik --json` | Başsız çalışma: satır başına bir JSON olay, son satır özet (§2.4) |
+| `yonga` | Bu klasörde etkileşimli oturum |
+| `yonga "görev"` | Tek seferlik görev; bitince çıkar. Betikten/borudan çalışırsa (soru sorulamaz) izin gerektiren işlemler reddedilir |
+| `yonga --devam [kimlik]` | Son (veya verilen) oturuma devam |
+| `yonga oturumlar` | Bu klasördeki oturumlar |
+| `yonga araclar [klasör]` | Bulunan derleme/analiz araçları (sürüm, kaynak, yol) ve proje tespiti |
+| `yonga init` | Bu klasöre YONGA.md taslağı yazar (varsa dokunmaz) |
+| `yonga geri-al [tur] [--zorla] [--oturum KİMLİK]` | Son oturumun dosya değişikliklerini geri al |
+| `yonga ui [--port N] [--acma]` | Yerel arayüz |
+| `yonga guncelle [kaynak] [--zorla]` | Yeni sürümü Gateway'den (ya da verilen paket klasöründen) kurar. Yalnızca paketle kurulmuş kopyada |
+| `yonga "görev" --efor derin` | Efor seçimi (§2.1) |
+| `yonga modeller [--json]` | Seçilebilir modeller, hangi eforun varsayılanı oldukları ve bağlamları |
+| `yonga "görev" --model <ad>\|otomatik` | Bu çalıştırmada belirli bir model (§2.1); `yonga is baslat` de alır |
+| `yonga is baslat "görev" [--efor derin] [--sure 12sa]` | Uzun işi arka planda başlatır (§2.2) |
+| `yonga is liste\|durum\|izle\|durdur\|devam [kimlik]` | Arka plan işlerini yönetir |
+| `yonga incele [yol…\|--diff] [--json] [--profil <ad>]` | Salt okunur kod inceleme (§2.3) |
+| `yonga "görev" --mod otomatik --json` | Başsız çalışma: satır başına bir JSON olay, son satır özet (§2.4) |
 
 Oturum içinde: `/mod sor|otomatik|plan`, `/efor hizli|normal|yuksek|derin`, `/model [ad|otomatik]`, `/geri-al [tur] [--zorla]`, `/baglam`,
 `/oturumlar`, `/devam`, `/yeni`, `/yardim`, `/cikis`. Türkçe klavyede `/` yerine `\` basılırsa (`\efor yuksek`) de komut sayılır.
@@ -117,7 +117,7 @@ Eforun modelini katman belirler; katmanda eforun kendi modeli yoksa ana model ku
 yanındaki model listesi, terminalde `--model <ad>` ya da oturumda `/model <ad>` (`/model` tek başına listeler,
 `/model otomatik` seçimi kaldırır). Seçilen model önce denenir; yanıt vermezse eforun zinciri devreye girer. Düşünme
 bütçesi, adım sınırı ve zaman aşımları yine efordan gelir; bağlam sınırı seçilen modelinkidir. Seçim Gateway'e
-`x-ajan-model` başlığıyla gider.
+`x-yonga-model` başlığıyla gider.
 
 - Düşünme bütçeleri ve zaman aşımları sunucuda profil başına ayarlanır (Yönetim → Modeller → Ayarlar;
   [MODEL-AYARI.md §6](MODEL-AYARI.md#6-davranış-efor-düşünme-bütçesi-örnekleme)).
@@ -130,25 +130,25 @@ bütçesi, adım sınırı ve zaman aşımları yine efordan gelir; bağlam sın
 ### 2.2 Uzun işler (arka planda)
 
 ```powershell
-ajan is baslat "sürücü katmanını HAL'e taşı, testleri geçir" --efor derin --sure 10sa
-ajan is izle
-ajan is liste
+yonga is baslat "sürücü katmanını HAL'e taşı, testleri geçir" --efor derin --sure 10sa
+yonga is izle
+yonga is liste
 ```
 
 - İş ayrı bir süreçte çalışır; terminal kapansa da sürer. Gözetimsizdir: izin isteyen işlem sorulmadan reddedilir ve
   neden modele bildirilir. Bu yüzden genelde `--mod otomatik` ile başlatılır.
 - Adım sınırına gelince süre bitene kadar kendiliğinden devam eder. Sonunda `rapor.md` yazılır.
 - Durumlar: başlıyor, çalışıyor, bitti, süresi doldu, durduruldu, hata, kesildi. Bilgisayar yeniden başladıysa ya da
-  süreç öldüyse iş "kesildi" olur; `ajan is devam <kimlik>` ile sürdürülür.
-- Dosyalar: `<proje>\.ajan\isler\<kimlik>\` (`durum.json`, `gunluk.txt`, `rapor.md`).
-- `ajan ui`'de işler listesi ve "arka planda çalıştır" kutusu (süre seçimiyle) vardır.
+  süreç öldüyse iş "kesildi" olur; `yonga is devam <kimlik>` ile sürdürülür.
+- Dosyalar: `<proje>\.yonga\isler\<kimlik>\` (`durum.json`, `gunluk.txt`, `rapor.md`).
+- `yonga ui`'de işler listesi ve "arka planda çalıştır" kutusu (süre seçimiyle) vardır.
 
 ### 2.3 Kod inceleme
 
 ```powershell
-ajan incele src\uart.c src\dma.c
-ajan incele --diff
-ajan incele --json --profil derin
+yonga incele src\uart.c src\dma.c
+yonga incele --diff
+yonga incele --json --profil derin
 ```
 
 1. Verilen dosyaları inceler.
@@ -194,7 +194,7 @@ Betikler ve ölçüm düzeneği içindir. Her satır bir olaydır (araç çağr�
 ### Her modda geçerli korumalar
 
 - **Klasör sınırı:** yazma yalnızca seçilen klasörün içinde. `..`, sembolik bağ ve Windows junction kaçışları,
-  alternatif veri akışları (`dosya:akış`) ve ayrılmış adlar (`CON`, `NUL`…) engellenir. `.git`, `.svn`, `.hg`, `.ajan`
+  alternatif veri akışları (`dosya:akış`) ve ayrılmış adlar (`CON`, `NUL`…) engellenir. `.git`, `.svn`, `.hg`, `.yonga`
   klasörlerine yazılamaz.
 - **Düzenleme güvenliği:** ajan bir dosyayı değiştirmeden önce okumuş olmalıdır; okuduktan sonra dosya sizin
   tarafınızdan değiştirildiyse yeniden okumak zorundadır (üzerine yazma kazası olmaz).
@@ -203,9 +203,9 @@ Betikler ve ölçüm düzeneği içindir. Her satır bir olaydır (araç çağr�
 
 ## 4. Geri alma
 
-Ajanın her dosya değişikliğinden önce dosyanın önceki hâli `.ajan/objects/` altında saklanır.
+Ajanın her dosya değişikliğinden önce dosyanın önceki hâli `.yonga/objects/` altında saklanır.
 
-- *Geri al* / `ajan geri-al N`: **N. tur ve sonrasındaki** dosya değişiklikleri geri yüklenir; ajanın oluşturduğu
+- *Geri al* / `yonga geri-al N`: **N. tur ve sonrasındaki** dosya değişiklikleri geri yüklenir; ajanın oluşturduğu
   dosyalar silinir.
 - Ajan değişikliğinden sonra dosyayı **siz elle değiştirdiyseniz** o dosyaya dokunulmaz ve listelenir; emin
   olduğunuzda *Yine de geri al* / `--zorla` ile geri alınır.
@@ -217,7 +217,7 @@ Ajanın her dosya değişikliğinden önce dosyanın önceki hâli `.ajan/object
 ## 5. Bağlam: ajan konuşmayı nasıl unutmaz
 
 Uzun oturumlarda modelin bağlam penceresi dolar. Ajan bunu katmanlı yönetir; **tam döküm hiçbir zaman silinmez**
-(`.ajan/sessions/<kimlik>.jsonl`).
+(`.yonga/sessions/<kimlik>.jsonl`).
 
 1. **Tam geçmiş:** bağlam yettiği sürece bütün konuşma, araç çağrıları ve sonuçları aynen modele gider.
 2. **Budama (%55):** eski turların araç **çıktıları** (dosya içerikleri, komut çıktıları) bağlamdan çıkarılır;
@@ -265,12 +265,12 @@ Klasörde C/C++ projesi algılanırsa (CMake, Makefile, CubeMX, kaynak dosyalar)
 
 | Araç | Ne yapar | İzin |
 |------|----------|------|
-| `build` | AJAN.md'deki `derleme:` komutunu çalıştırır; yoksa CMakePresets / derleme klasörü / CMakeLists / Makefile'dan tahmin eder. Hatalar ve uyarılar dosya:satır ile, hata satırının kaynağıyla gelir. Başarılı derlemede ELF'ten **flash/RAM kullanımı** ve **önceki derlemeye göre fark** raporlanır. | Komut (Sor modunda sorulur) |
-| `analyze` | cppcheck ve/veya clang-tidy. Varsayılan: oturumda değişen dosyalar; `all` ile tüm proje (üretici kodu hariç). `misra` cppcheck MISRA eklentisini açar; kural metni dosyası varsa bulgular metin ve kategoriyle gelir. | Okuma (yerleşik araçlar); AJAN.md'deki `analiz:` komutu sorulur |
-| `run_tests` | AJAN.md'deki `test:` komutu ya da CTest. CTest, Unity, GoogleTest, CppUTest çıktısından geçen/başarısız sayıları ve başarısız testlerin ayrıntısı | Komut |
+| `build` | YONGA.md'deki `derleme:` komutunu çalıştırır; yoksa CMakePresets / derleme klasörü / CMakeLists / Makefile'dan tahmin eder. Hatalar ve uyarılar dosya:satır ile, hata satırının kaynağıyla gelir. Başarılı derlemede ELF'ten **flash/RAM kullanımı** ve **önceki derlemeye göre fark** raporlanır. | Komut (Sor modunda sorulur) |
+| `analyze` | cppcheck ve/veya clang-tidy. Varsayılan: oturumda değişen dosyalar; `all` ile tüm proje (üretici kodu hariç). `misra` cppcheck MISRA eklentisini açar; kural metni dosyası varsa bulgular metin ve kategoriyle gelir. | Okuma (yerleşik araçlar); YONGA.md'deki `analiz:` komutu sorulur |
+| `run_tests` | YONGA.md'deki `test:` komutu ya da CTest. CTest, Unity, GoogleTest, CppUTest çıktısından geçen/başarısız sayıları ve başarısız testlerin ayrıntısı | Komut |
 | `memory_report` | ELF ve linker script'ten bölge doluluğu (FLASH, RAM, CCMRAM…), bölümler ve en büyük fonksiyon/değişkenler. Harici araç gerekmez. | Okuma |
 | `code_nav` | clangd ile kod gezinme: tanım ve bildirim, tüm başvurular, çağıranlar / çağrılanlar, tip bilgisi (yapı alanlarının ofset ve boyutu, makro değeri), dosya taslağı, sembol arama, tek dosyanın tanılaması. **clangd bulunursa** sunulur. | Okuma |
-| `simulate` | Firmware'i ya da hedef için derlenmiş birim testlerini QEMU veya Renode'da çalıştırır; seri port ve semihosting çıktısını, Unity/GoogleTest özetini döndürür. **qemu-system-arm, Renode ya da AJAN.md `simulasyon:` komutu varsa** sunulur. | Komut (Sor modunda sorulur); Plan modunda yok |
+| `simulate` | Firmware'i ya da hedef için derlenmiş birim testlerini QEMU veya Renode'da çalıştırır; seri port ve semihosting çıktısını, Unity/GoogleTest özetini döndürür. **qemu-system-arm, Renode ya da YONGA.md `simulasyon:` komutu varsa** sunulur. | Komut (Sor modunda sorulur); Plan modunda yok |
 
 Arayüzde sonuçlar bulgu listesi, bellek çubukları, test özeti ve dosyaya göre gruplanmış konum listesi olarak
 görünür. Bir bölge %90'ı aşarsa ajan uyarır.
@@ -298,8 +298,8 @@ Ajan sembol aramak için metin araması yerine `code_nav` kullanır: makrolar, a
 yorumlardaki geçişler karışmaz. Bir fonksiyonun imzasını değiştirmeden önce başvuruları ve çağıranları bulur.
 
 - clangd proje başına bir kez başlar, aynı projedeki oturumlar paylaşır; 10 dakika kullanılmazsa kapanır.
-- `compile_commands.json` varsa clang-tidy ile aynı uyarlanmış kopya (`.ajan/cdb/`) kullanılır; dizin
-  `.ajan/cdb/.cache/clangd/` altına yazılır. Proje ve derleme klasörüne bir şey yazılmaz.
+- `compile_commands.json` varsa clang-tidy ile aynı uyarlanmış kopya (`.yonga/cdb/`) kullanılır; dizin
+  `.yonga/cdb/.cache/clangd/` altına yazılır. Proje ve derleme klasörüne bir şey yazılmaz.
 - `compile_commands.json` yoksa clangd varsayılan bayraklarla çalışır: başlıklar bulunamayabilir, başvurular
   eksik kalabilir. Ajan bunu sonuçta belirtir.
 - Büyük projelerde ilk dizinleme bir iki dakika sürebilir; bu sırada gelen sonuçlar eksik olabilir ve ajan bunu
@@ -327,13 +327,13 @@ QEMU makinesi MCU'dan seçilir; ELF'in yükleme adresleri makinenin belleğine s
 | STM32L475 / L476 / L486 | `b-l475e-iot01a` |
 | Kodu 0x0'dan başlayan Cortex-M3/M4/M7/M33/M55 | `mps2-an385` / `an386` / `an500` / `an505`, `mps3-an547` |
 
-Başka bir makine için AJAN.md'ye `qemu-makine:` yazın.
+Başka bir makine için YONGA.md'ye `qemu-makine:` yazın.
 
 **Sınırlar:** QEMU'nun STM32 çevre birimi desteği azdır: USART ve zamanlayıcı var; GPIO, DMA, I2C, ADC ve saat
 kurulumu (RCC hazır bayrakları) yok. HAL'in saat kurulumu sonsuza dek bekleyebilir. Bu yüzden:
 
 - birim testlerini çevre birimine dokunmayan kodla (sürücü katmanı soyutlanmış) ve semihosting çıktısıyla yazın;
-- çevre birimi davranışı gerekiyorsa Renode kullanın. Renode bir betik ister (AJAN.md `renode-betik:`). Betik
+- çevre birimi davranışı gerekiyorsa Renode kullanın. Renode bir betik ister (YONGA.md `renode-betik:`). Betik
   makineyi kurar, ELF'i `sysbus LoadELF $bin` ile yükler ve UART'ı `showAnalyzer sysbus.usart2` ile açar:
 
 ```text
@@ -345,7 +345,7 @@ showAnalyzer sysbus.usart2
 sysbus LoadELF $bin
 ```
 
-Seri port ve semihosting çıktıları `.ajan/sim/` altına yazılır. Renode'da UART satırları Renode günlüğünden
+Seri port ve semihosting çıktıları `.yonga/sim/` altına yazılır. Renode'da UART satırları Renode günlüğünden
 ayrılır ve kendi kanallarında (USART2…) önekleri atılmış olarak görünür; Unity/GoogleTest özeti oradan okunur.
 Renode'da semihosting kullanılmaz: testler UART'tan yazdırılır. Renode'un açılışı birkaç saniye sürdüğü için
 varsayılan süre Renode'da 60 sn, QEMU'da 20 sn'dir.
@@ -383,7 +383,7 @@ Appendix B
 - Kategori kural satırında ya da bir sonraki satırda olabilir. Metnin devam satırları küçük harfle başlar;
   büyük harfle başlayan satır (bölüm başlığı) metne eklenmez.
 - `Appendix A` başlığı yoksa dosyanın başından okunur. UTF-8 ya da Windows-1252 olabilir.
-- Dosyayı AJAN.md'de `misra-kurallari:` ile verin; proje dışında olabilir (ör. ortak bir standartlar klasörü).
+- Dosyayı YONGA.md'de `misra-kurallari:` ile verin; proje dışında olabilir (ör. ortak bir standartlar klasörü).
 
 `analyze` (misra) çıktısının başında dosyanın özeti yazar (ör. "143 kural + 17 yönerge (Mandatory 16 · Required
 109 · Advisory 35)"); bozuk satırlar varsa uyarır. Bulguların önemi kategoriden gelir:
@@ -394,7 +394,7 @@ Appendix B
 | Required | uyarı | Yalnızca belgelenmiş, onaylı sapmayla kabul edilir |
 | Advisory | not | Önerilir |
 
-**Onaylı sapmalar** cppcheck bastırma dosyasına yazılır ve AJAN.md'de `misra-sapmalar:` ile verilir. Dosyadaki
+**Onaylı sapmalar** cppcheck bastırma dosyasına yazılır ve YONGA.md'de `misra-sapmalar:` ile verilir. Dosyadaki
 bastırmalar tüm cppcheck çalıştırmalarına uygulanır. Yol kısmı proje köküne göre göreli (`src/hal/*.c`,
 `src\hal\uart.c`), joker (`*/uart.c`) ya da mutlak olabilir (cppcheck 2.22 ile denendi):
 
@@ -412,7 +412,7 @@ yolu `config.json` → `"araclar": { "python": "…/python.exe" }` ile verin. De
 Araçlar PATH'te olmasa da bulunur:
 
 1. `config.json` → `"araclar"`
-2. araç paketi: `<kurulum klasörü>\araclar` (`ajan-kurulum araclar-kur`, bkz. [KURULUM.md §9](KURULUM.md#9-araç-paketi-kurulumu));
+2. araç paketi: `<kurulum klasörü>\araclar` (`yonga-kurulum araclar-kur`, bkz. [KURULUM.md §9](KURULUM.md#9-araç-paketi-kurulumu));
    geliştirme ortamında depodaki `tools/`. Kök, `*\bin` ve `*` alt klasörleri aranır.
 3. PATH
 4. Bilinen kurulum klasörleri:
@@ -425,7 +425,7 @@ Araçlar PATH'te olmasa da bulunur:
 Bulunan klasörler komut çalışırken PATH'in **sonuna** eklenir; `cmake --build build` gibi komutlar ayrıca PATH ayarı gerektirmez.
 
 ```powershell
-ajan araclar
+yonga araclar
 ```
 
 Bu komut bulunan araçları (sürüm ve kaynakla) ve proje tespitini gösterir. Bulunamayan bir aracın yolunu elle verin:
@@ -446,32 +446,34 @@ Araç kimlikleri:
 
 - **clang-tidy için** `compile_commands.json` gerekir. CMake'te `-DCMAKE_EXPORT_COMPILE_COMMANDS=ON` ile üretilir.
   arm-none-eabi-gcc projelerinde ajan, clang'ın tanımadığı GCC bayraklarını (`-specs=nano.specs`…) atar ve
-  `--target=arm-none-eabi` ile newlib başlıklarını ekleyen bir kopyasını `.ajan/cdb/` altına yazar. Özgün dosyaya
+  `--target=arm-none-eabi` ile newlib başlıklarını ekleyen bir kopyasını `.yonga/cdb/` altına yazar. Özgün dosyaya
   dokunulmaz.
-- **MISRA:** cppcheck'in MISRA eklentisi Python ister. Kural metinleri lisanslıdır; elinizdeyse AJAN.md'ye
+- **MISRA:** cppcheck'in MISRA eklentisi Python ister. Kural metinleri lisanslıdır; elinizdeyse YONGA.md'ye
   `misra-kurallari:` satırını yazın (bkz. [MISRA kural metinleri](#misra-kural-metinleri)). Yoksa bulgular yalnızca
   kural numarasıyla gelir.
 - **Artımlı derleme:** derleme sistemi yalnızca değişen dosyaları derler; değişmemiş dosyaların uyarıları tekrar
   görünmez. Tüm uyarılar için `analyze` (all) ya da temiz derleme (`build` clean) kullanın.
-- **Bellek farkı:** ELF her değiştiğinde önceki ölçüm `.ajan/bellek.json` dosyasına yazılır. Fark, son iki farklı
+- **Bellek farkı:** ELF her değiştiğinde önceki ölçüm `.yonga/bellek.json` dosyasına yazılır. Fark, son iki farklı
   ELF arasındadır.
 
-## 8. Proje belleği: `AJAN.md`
+## 8. Proje belleği: `YONGA.md`
 
-Proje kökündeki `AJAN.md` her oturumun başında sistem istemine eklenir. Taslağını ajan hazırlayabilir:
+Proje kökündeki `YONGA.md` her oturumun başında sistem istemine eklenir. Eski adla yazılmış `AJAN.md` de okunur
+(ikisi birden varsa `YONGA.md`). Proje klasöründeki eski `.ajan` durum klasörü ilk oturumda `.yonga` olarak yeniden
+adlandırılır; oturumlar ve geri alma kayıtları korunur. Taslağını ajan hazırlayabilir:
 
 ```powershell
-ajan init
+yonga init
 ```
 
-Arayüzde aynı işi klasör seçildikten sonra görünen proje kartındaki *AJAN.md oluştur* düğmesi yapar. Taslak
+Arayüzde aynı işi klasör seçildikten sonra görünen proje kartındaki *YONGA.md oluştur* düğmesi yapar. Taslak
 tespit edilenleri yazar:
 
 - MCU, çekirdek, araç zinciri, RTOS ve SDK
 - derleme/test komutları ve linker script
 - varsayılan gömülü kurallar; CubeMX projelerinde "yalnızca USER CODE blokları düzenlenir" kuralı da eklenir
 
-Var olan AJAN.md'nin üzerine yazılmaz.
+Var olan YONGA.md'nin üzerine yazılmaz.
 
 **`## Komutlar` bölümü** araçların ne çalıştıracağını belirler; diğer bölümler olduğu gibi sistem istemine girer:
 
@@ -500,7 +502,7 @@ Komutlar PowerShell'de çalışır. PowerShell 5.1'de `&&` olmadığı için ard
 | `renode-betik` | `renode-script` | Renode `.resc` betiği; varsa simülasyon Renode ile yapılır |
 | `simulasyon` | `sim`, `simulation` | Özel emülatör komutu. `{elf}` ELF yoluyla değiştirilir. Kabuksuz çalışır: yönlendirme ve `;` kullanılamaz |
 
-## 9. `.ajan` klasörü
+## 9. `.yonga` klasörü
 
 Proje kökünde oluşur ve kendi `.gitignore` dosyasıyla depoya girmez.
 
@@ -515,28 +517,28 @@ Proje kökünde oluşur ve kendi `.gitignore` dosyasıyla depoya girmez.
 | `cdb/.cache/clangd/` | clangd dizini (silinirse yeniden oluşturulur) |
 | `sim/` | Son simülasyonun seri port (`uart0…5.txt`) ve semihosting çıktıları |
 
-Oturum `ajan ui` kenar çubuğundan silindiğinde döküm ve geri alma verisi silinir; proje dosyalarına dokunulmaz.
+Oturum `yonga ui` kenar çubuğundan silindiğinde döküm ve geri alma verisi silinir; proje dosyalarına dokunulmaz.
 
 ## 10. Sorun giderme
 
 | Belirti | Çözüm |
 |---------|-------|
 | "Model sunucusuna (Gateway) ulaşılamıyor" | `config.json` → `sunucu` adresini ve bu bilgisayarın IP izin listesinde olduğunu kontrol edin |
-| "Yerel ajan anahtarı eksik veya hatalı" | Sayfayı `ajan ui` komutunun yazdırdığı adresten açın |
-| "Ajan bu bilgisayarda çalıştırılır" | Sayfa sunucudan (`:8780`) açılmış; ajan için `ajan ui` kullanın |
+| "Yerel ajan anahtarı eksik veya hatalı" | Sayfayı `yonga ui` komutunun yazdırdığı adresten açın |
+| "Ajan bu bilgisayarda çalıştırılır" | Sayfa sunucudan (`:8780`) açılmış; ajan için `yonga ui` kullanın |
 | Klasör penceresi açılmıyor | *Gözat* ile uygulama içi gezgini kullanın veya yolu yazın |
-| Port kullanımda | `ajan ui --port 8782` |
+| Port kullanımda | `yonga ui --port 8782` |
 | Ajan aynı hatada dönüp duruyor | Durdurun, ret notu veya yeni mesajla yön verin; gerekiyorsa *Geri al* |
-| "Derleme komutu bulunamadı" | AJAN.md → `## Komutlar` → `- derleme: …` satırı ekleyin (`ajan init` taslak üretir) |
-| "cppcheck / clang-tidy bulunamadı" | `ajan araclar` ile kontrol edin; yolu `config.json` → `"araclar"` ile verin |
+| "Derleme komutu bulunamadı" | YONGA.md → `## Komutlar` → `- derleme: …` satırı ekleyin (`yonga init` taslak üretir) |
+| "cppcheck / clang-tidy bulunamadı" | `yonga araclar` ile kontrol edin; yolu `config.json` → `"araclar"` ile verin |
 | clang-tidy başlık bulamıyor | `compile_commands.json` güncel mi? arm-none-eabi-gcc bulunuyor mu (newlib başlıkları ondan alınır)? |
-| `code_nav` sunulmuyor | clangd bulunamadı: `ajan araclar` ile kontrol edin (LLVM ya da Visual Studio C++ araçlarıyla gelir) |
+| `code_nav` sunulmuyor | clangd bulunamadı: `yonga araclar` ile kontrol edin (LLVM ya da Visual Studio C++ araçlarıyla gelir) |
 | `code_nav` başvuruları eksik | `compile_commands.json` yok ya da eski; ilk dizinleme sürüyor olabilir (sonuçtaki nota bakın) |
 | Renode her çalıştırmada ~40 sn bekliyor | Platform dosyasının SVD indirmesi; Renode önbelleğini kopyalayın ([Simülasyon](#simülasyon-qemu--renode)) |
 | Simülasyonda hiç çıktı yok | Firmware QEMU'da desteklenmeyen bir çevre biriminde (çoğunlukla saat kurulumu) bekliyor. Testleri semihosting ile yazdırın ya da Renode kullanın |
 | "ELF … makinesinde çalışamaz" | ELF başka bir kartın bellek haritasıyla bağlanmış; `qemu-makine:` ile uyan bir makine seçin ya da testleri o kartın linker script'iyle derleyin |
-| "MISRA eklentisi çalışmadı" | Python 3 bulunamadı ya da eklenti hata verdi: `ajan araclar`, gerekirse `config.json` → `"araclar": { "python": … }` |
-| MISRA bulgularında metin yok | AJAN.md `misra-kurallari:` dosyasının biçimi: analiz çıktısındaki "Kural metni dosyası" uyarısına bakın |
+| "MISRA eklentisi çalışmadı" | Python 3 bulunamadı ya da eklenti hata verdi: `yonga araclar`, gerekirse `config.json` → `"araclar": { "python": … }` |
+| MISRA bulgularında metin yok | YONGA.md `misra-kurallari:` dosyasının biçimi: analiz çıktısındaki "Kural metni dosyası" uyarısına bakın |
 | Derleme hatası "tanınmadı" | Araç ham çıktının sonunu verir; hata biçimini örnek çıktıyla birlikte bildirin (ayrıştırıcı genişletilir) |
-| `ajan guncelle` imza/özet hatası veriyor | Gateway'deki paket dosyaları bozuk olabilir; sunucuda `ajan-kurulum dogrula`, gerekirse `onar` ([KURULUM.md §7](KURULUM.md#7-doğrulama-ve-onarım)). Etkin sürüm değişmez |
-| Güncellemeden sonra eski arayüz görünüyor | Açık `ajan ui` penceresi eski sürümle çalışıyor; kapatıp `ajan ui` ile yeniden açın |
+| `yonga guncelle` imza/özet hatası veriyor | Gateway'deki paket dosyaları bozuk olabilir; sunucuda `yonga-kurulum dogrula`, gerekirse `onar` ([KURULUM.md §7](KURULUM.md#7-doğrulama-ve-onarım)). Etkin sürüm değişmez |
+| Güncellemeden sonra eski arayüz görünüyor | Açık `yonga ui` penceresi eski sürümle çalışıyor; kapatıp `yonga ui` ile yeniden açın |

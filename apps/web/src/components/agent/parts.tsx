@@ -1,5 +1,5 @@
 import { memo, useState } from 'react';
-import type { AgentEffort, AgentMode, TodoItem, TurnSummary } from '@ajan/protocol';
+import type { AgentEffort, AgentMode, TodoItem, TurnSummary } from '@yonga/protocol';
 import type { ToolView } from './timeline.ts';
 import { IconCheck, IconUndo } from '../../icons.tsx';
 import { CheckView, checkMeta } from './CheckView.tsx';

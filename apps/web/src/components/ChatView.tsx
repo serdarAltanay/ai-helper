@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { Efor, ProfileId } from '@ajan/protocol';
+import type { Efor, ProfileId } from '@yonga/protocol';
 import { api, streamMessage, type ChatProfile } from '../api.ts';
 import { navigate } from '../router.ts';
 import { Message, type UiMessage } from './Message.tsx';
@@ -28,7 +28,7 @@ interface Props {
 
 /**
  * Efor → profil; her profilin zinciri o eforun modelini gösterir (katmana göre farklı boyutta modeller). Yüksek ayrıca
- * `x-ajan-efor: yuksek` gönderir: yüksek profili olmayan eski Gateway'de sohbet profilinin yüksek ayarları geçerli olur.
+ * `x-yonga-efor: yuksek` gönderir: yüksek profili olmayan eski Gateway'de sohbet profilinin yüksek ayarları geçerli olur.
  */
 const EFORLAR: { id: Efor; label: string; profile: ProfileId; title: string }[] = [
   { id: 'hizli', label: 'Hızlı', profile: 'hizli', title: 'Küçük ve hızlı model, düşünmeden kısa yanıt: soru-cevap, küçük düzeltme' },
@@ -67,7 +67,7 @@ export function ChatView({ conversationId, profiles, onConversationsChanged, not
   const [efor, setEfor] = useState<Efor>(lastEfor);
   const [model, setModel] = useState<string | null>(lastModel);
   const wanted = eforInfo(efor).profile;
-  // Yüksek profili olmayan eski Gateway: sohbet profili + x-ajan-efor: yuksek
+  // Yüksek profili olmayan eski Gateway: sohbet profili + x-yonga-efor: yuksek
   const profileId: ProfileId = wanted === 'yuksek' && profiles.length > 0 && !profiles.some((p) => p.id === 'yuksek') ? 'sohbet' : wanted;
   const [streaming, setStreaming] = useState(false);
   /** Model sunucusu meşgulken Gateway kuyruğundaki bekleme nedeni (yanıt başlayınca silinir). */

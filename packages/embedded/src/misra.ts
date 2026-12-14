@@ -1,5 +1,5 @@
 // MISRA C:2012 kural metinleri. Kural metinleri telifli olduğu için cppcheck'le gelmez; kullanıcı lisanslı
-// belgesinden bir metin dosyası hazırlar (AJAN.md "misra-kurallari:"). Biçim cppcheck'in misra.py eklentisiyle aynı:
+// belgesinden bir metin dosyası hazırlar (YONGA.md "misra-kurallari:"). Biçim cppcheck'in misra.py eklentisiyle aynı:
 //
 //   Appendix A Summary of guidelines
 //   Rule 1.1 Required
@@ -14,7 +14,7 @@
 // alır, metin kuralla aynı satırda olabilir. Bulgular bu tabloyla zenginleştirilir (metin, kategori, önem);
 // misra.py'ye --rule-texts verilmez, böylece metin dosyasının biçimi tek yerde (burada) denetlenir.
 import { readFileSync } from 'node:fs';
-import type { Diagnostic } from '@ajan/protocol';
+import type { Diagnostic } from '@yonga/protocol';
 
 export type MisraCategory = 'Mandatory' | 'Required' | 'Advisory';
 

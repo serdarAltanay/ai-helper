@@ -24,7 +24,7 @@ import { buildEnginePackage, findPackages, installEngine, type FoundPackage } fr
 import { peSurumu, surumEnAz, VC_DLL, vcSurumu } from '../src/vc.ts';
 
 const WIN = process.platform === 'win32';
-const tmp = () => mkdtempSync(path.join(tmpdir(), 'ajan-bagimlilik-'));
+const tmp = () => mkdtempSync(path.join(tmpdir(), 'yonga-bagimlilik-'));
 const quiet = () => {};
 const write = (f: string, data: string | Buffer) => {
   mkdirSync(path.dirname(f), { recursive: true });
@@ -66,7 +66,7 @@ const hw = (gpu: boolean, cuda = '13.3'): Donanim => ({
   cpu: { ad: 'cpu', mantiksal: 16 },
   disk: null,
 });
-const motorPaketi = (cuda = '12.4'): FoundPackage => ({ dir: 'D:\\ajan-motor', urun: 'ajan-motor', surum: '13007.124', platform: `${process.platform}-${process.arch}`, motor: { llamaCpp: 'b13007', arka: 'cuda', cuda }, boyut: 1 });
+const motorPaketi = (cuda = '12.4'): FoundPackage => ({ dir: 'D:\\yonga-motor', urun: 'yonga-motor', surum: '13007.124', platform: `${process.platform}-${process.arch}`, motor: { llamaCpp: 'b13007', arka: 'cuda', cuda }, boyut: 1 });
 
 test('sürüm yardımcıları: PE sürüm bilgisi, en düşük DLL sürümü, karşılaştırma, çıkış kodları, roller', () => {
   const base = tmp();
@@ -178,7 +178,7 @@ test('araçlar: araç paketi düzeninde (kök, *\\bin, *) ve PATH\'te arama; Sto
   write(path.join(inst.toolsDir, 'cmake', 'bin', exe('cmake')), 'x');
   write(path.join(inst.toolsDir, exe('ninja')), 'x');
   write(path.join(inst.toolsDir, 'cppcheck', exe('cppcheck')), 'x');
-  write(path.join(inst.toolsDir, '.ajan-araclar.json'), JSON.stringify({ surum: '2026.12.1' }));
+  write(path.join(inst.toolsDir, '.yonga-araclar.json'), JSON.stringify({ surum: '2026.12.1' }));
   const store = path.join(base, 'WindowsApps');
   write(path.join(store, exe('python')), 'saplama');
   const gitDir = path.join(base, 'git', 'cmd');
@@ -196,7 +196,7 @@ test('araçlar: araç paketi düzeninde (kök, *\\bin, *) ve PATH\'te arama; Sto
   assert.equal(a!.durum, 'eksik');
   assert.match(a!.ayrinti, /bulunamayan: cppcheck/);
 
-  const yeni: FoundPackage = { dir: path.join(base, 'ajan-araclar-2026.12.10'), urun: 'ajan-araclar', surum: '2026.12.10', platform: `${process.platform}-${process.arch}`, boyut: 1 };
+  const yeni: FoundPackage = { dir: path.join(base, 'yonga-araclar-2026.12.10'), urun: 'yonga-araclar', surum: '2026.12.10', platform: `${process.platform}-${process.arch}`, boyut: 1 };
   [a] = await denetle(o([yeni]), ['araclar']);
   assert.deepEqual([a!.durum, a!.kaynak], ['eski', yeni.dir]);
   assert.match(a!.ayrinti, /daha yeni araç paketi: 2026\.12\.10/);
@@ -211,23 +211,23 @@ test('bağımlılık paketi: imzalı tanım, yönetici olmadan atlanır, sessiz 
   fakeVc(kaynakDll);
   // Sahte vc_redist: DLL'leri "sisteme" kopyalar, 3010 (yeniden başlatma gerekir) ile çıkar
   const kurucu = path.join(base, 'hazirlik', 'vc_redist.x64.cmd');
-  write(kurucu, '@echo off\r\ncopy /y "%AJAN_TEST_KAYNAK%\\*.dll" "%AJAN_TEST_HEDEF%\\" >nul\r\nexit /b 3010\r\n');
-  process.env.AJAN_TEST_KAYNAK = kaynakDll;
-  process.env.AJAN_TEST_HEDEF = sys;
+  write(kurucu, '@echo off\r\ncopy /y "%YONGA_TEST_KAYNAK%\\*.dll" "%YONGA_TEST_HEDEF%\\" >nul\r\nexit /b 3010\r\n');
+  process.env.YONGA_TEST_KAYNAK = kaynakDll;
+  process.env.YONGA_TEST_HEDEF = sys;
 
   const out = path.join(base, 'teslim');
   const { dir, manifest } = await buildDepsPackage({ surum: '2026.12.10', vcRedist: kurucu, nvidia: null, outDir: out, keyFile, overwrite: false, log: quiet });
-  assert.equal(path.basename(dir), `ajan-bagimliliklar-2026.12.10-${process.platform}-${process.arch}`);
+  assert.equal(path.basename(dir), `yonga-bagimliliklar-2026.12.10-${process.platform}-${process.arch}`);
   assert.deepEqual(manifest.bagimliliklar?.map((b) => [b.ad, b.dosya, b.argumanlar.join(' ')]), [['vc-calisma-zamani', 'dosyalar/vc_redist.x64.cmd', '/install /quiet /norestart']]);
   await assert.rejects(buildDepsPackage({ surum: '2026.12.10', vcRedist: null, nvidia: null, outDir: path.join(base, 'bos'), keyFile, overwrite: false, log: quiet }), /bileşen yok/);
   const found = findPackages(out);
-  assert.deepEqual(found.map((p) => [p.urun, p.bagimliliklar]), [['ajan-bagimliliklar', ['vc-calisma-zamani']]]);
+  assert.deepEqual(found.map((p) => [p.urun, p.bagimliliklar]), [['yonga-bagimliliklar', ['vc-calisma-zamani']]]);
 
   const inst = emptyInstall(path.join(base, 'kok'), keys.publicPem, 'sunucu');
   const o: Ortam = { rol: 'sunucu', inst, paketler: found, donanim: hw(false), yonetici: false, sistemKlasoru: sys, nvidiaAygiti: () => false };
   const [once] = await denetle(o, ['vc-calisma-zamani']);
   assert.deepEqual([once!.durum, once!.kaynak], ['eksik', dir]);
-  assert.match(durumSatirlari([once!]).join('\n'), /\[EKSİK\] VC\+\+ çalışma zamanı[\s\S]*kaynak: ajan-bagimliliklar-2026\.12\.10/);
+  assert.match(durumSatirlari([once!]).join('\n'), /\[EKSİK\] VC\+\+ çalışma zamanı[\s\S]*kaynak: yonga-bagimliliklar-2026\.12\.10/);
 
   // Yönetici değil → çalıştırılmaz
   let r = await eksikleriKur(o, quiet, { sadece: ['vc-calisma-zamani'] });

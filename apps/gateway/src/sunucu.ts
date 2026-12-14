@@ -9,7 +9,7 @@ import { execFile } from 'node:child_process';
 import { closeSync, existsSync, openSync, readdirSync, readFileSync, readSync, renameSync, statfsSync, statSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type { DenetleyiciBilgisi, GpuBilgisi, GunlukDosyasi, MotorBilgisi, MotorDurumKodu, SunucuSistemi } from '@ajan/protocol';
+import type { DenetleyiciBilgisi, GpuBilgisi, GunlukDosyasi, MotorBilgisi, MotorDurumKodu, SunucuSistemi } from '@yonga/protocol';
 
 // ---------------------------------------------------------------- GPU
 

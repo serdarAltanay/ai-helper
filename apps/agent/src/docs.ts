@@ -1,9 +1,9 @@
-// Ajanın doküman yetenekleri: yerel PDF/DOCX/XLSX okuma ve DOCX yazma (@ajan/documents), koleksiyon araması (Gateway).
+// Ajanın doküman yetenekleri: yerel PDF/DOCX/XLSX okuma ve DOCX yazma (@yonga/documents), koleksiyon araması (Gateway).
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import type { DocsHooks } from '@ajan/core';
-import type { RagSearchResult } from '@ajan/protocol';
-import { extractDocument, formatExtracted, markdownToDocx } from '@ajan/documents';
+import type { DocsHooks } from '@yonga/core';
+import type { RagSearchResult } from '@yonga/protocol';
+import { extractDocument, formatExtracted, markdownToDocx } from '@yonga/documents';
 
 export function docsHooks(server: string): DocsHooks {
   return {
@@ -12,7 +12,7 @@ export function docsHooks(server: string): DocsHooks {
       return { text: formatExtracted(doc), kind: doc.kind, pages: doc.pages, warnings: doc.warnings };
     },
     writeDocx(markdown, title) {
-      return markdownToDocx(markdown, { title, author: 'Ajan' });
+      return markdownToDocx(markdown, { title, author: 'Yonga' });
     },
     async search(query, collections, k, signal) {
       let res: Response;

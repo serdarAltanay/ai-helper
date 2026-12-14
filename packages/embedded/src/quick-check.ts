@@ -4,12 +4,13 @@
 // atlasa bile hatayı hemen görür ve düzeltir. Bağlama (link) hatalarını yakalamaz: onlar için proje derlenir.
 //
 // Derleyici ve bayraklar: compile_commands.json'da dosyanın (başlık için aynı klasördeki bir dosyanın) girdisi
-// varsa onun bayrakları; yoksa clang (yoksa gcc) + dosyanın klasörü, proje kökü ve include/inc klasörleri.
+// varsa onun bayrakları; yoksa clang (yoksa gcc) + dosyanın klasörü, proje kökü, include/inc klasörleri ve başlık
+// dosyası bulunan klasörler.
 // MSVC (cl) yalnızca geliştirici ortamında (INCLUDE tanımlı) başlıkları bulabildiği için kullanılmaz.
 import { execFile } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import type { Diagnostic, ProjectSummary, ToolchainEntry } from '@ajan/protocol';
+import type { Diagnostic, ProjectSummary, ToolchainEntry } from '@yonga/protocol';
 import { splitCommand } from './compiledb.ts';
 import { countDiagnostics, parseDiagnostics } from './diagnostics.ts';
 import { toolPath } from './discover.ts';
@@ -17,7 +18,7 @@ import { toolPath } from './discover.ts';
 export const C_SOURCE_RE = /\.(c|cc|cpp|cxx|c\+\+|h|hh|hpp|hxx|h\+\+|ipp|inl|tpp)$/i;
 const CXX_EXT = /\.(cc|cpp|cxx|c\+\+|hh|hpp|hxx|h\+\+|ipp|inl|tpp)$/i;
 const HEADER_EXT = /\.(h|hh|hpp|hxx|h\+\+|ipp|inl|tpp)$/i;
-const SKIP_DIRS = /^(\.git|\.ajan|\.vs|\.vscode|node_modules|build.*|out|cmake-build-.*|dist|bin|obj)$/i;
+const SKIP_DIRS = /^(\.git|\.yonga|\.ajan|\.vs|\.vscode|node_modules|build.*|out|cmake-build-.*|dist|bin|obj)$/i;
 const INCLUDE_DIR = /^(include|inc|api|public|headers?)$/i;
 
 export interface QuickCheckResult {
@@ -76,26 +77,33 @@ function cxxStandard(root: string): string {
   return '17';
 }
 
-/** Dosyanın klasörü, kök ve (3 seviyeye kadar) include/inc klasörleri. */
+/**
+ * Dosyanın klasörü, kök, include/inc klasörleri ve başlık dosyası bulunan klasörler (4 seviyeye kadar, en çok 40).
+ * Başlık klasörleri de eklenir: tests/a_test.cpp içindeki `#include "a.h"` src/a.h'yi bulabilsin (CMake'te
+ * target_include_directories ile verilen yollar bilinemez; yanlış "başlık bulunamadı" hatası modeli yanıltır).
+ */
 function includeDirs(root: string, file: string): string[] {
-  const dirs = new Set<string>([path.dirname(file), root]);
+  const named: string[] = [];
+  const withHeaders: string[] = [];
+  let visited = 0;
   const walk = (dir: string, depth: number) => {
-    if (depth > 3 || dirs.size > 40) return;
+    if (depth > 4 || ++visited > 2000) return;
     let entries;
     try {
       entries = readdirSync(dir, { withFileTypes: true });
     } catch {
       return;
     }
+    if (entries.some((e) => e.isFile() && HEADER_EXT.test(e.name))) withHeaders.push(dir);
     for (const e of entries) {
       if (!e.isDirectory() || SKIP_DIRS.test(e.name)) continue;
       const full = path.join(dir, e.name);
-      if (INCLUDE_DIR.test(e.name)) dirs.add(full);
+      if (INCLUDE_DIR.test(e.name)) named.push(full);
       walk(full, depth + 1);
     }
   };
   walk(root, 0);
-  return [...dirs];
+  return [...new Set([path.dirname(file), root, ...named, ...withHeaders])].slice(0, 40);
 }
 
 /** compile_commands.json girdisinden -fsyntax-only komutu (gcc/clang biçimi; cl girdileri atlanır). */
@@ -135,7 +143,7 @@ function fromCompileDb(o: QuickCheckOptions, cxx: boolean): Plan | null {
   }
   const clang = /clang/i.test(path.basename(exe));
   args.push('-fsyntax-only', clang ? '-ferror-limit=20' : '-fmax-errors=20');
-  if (HEADER_EXT.test(o.file)) args.push('-x', cxx ? 'c++' : 'c');
+  if (HEADER_EXT.test(o.file)) args.push('-x', cxx ? 'c++' : 'c', ...(clang ? ['-Wno-pragma-once-outside-header'] : []));
   args.push(o.file);
   return { exe, args, cwd: entry.directory, name: path.basename(exe).replace(/\.exe$/i, ''), flags: 'compile_commands' };
 }
@@ -153,6 +161,8 @@ function guessed(o: QuickCheckOptions, cxx: boolean): Plan | null {
     '-x',
     cxx ? 'c++' : 'c',
     cxx ? `-std=c++${cxxStandard(o.root)}` : '-std=c11',
+    // Başlık tek başına denetlenince "#pragma once in main file" uyarısı anlamsız.
+    ...(isClang && HEADER_EXT.test(o.file) ? ['-Wno-pragma-once-outside-header'] : []),
     ...includeDirs(o.root, o.file).flatMap((d) => ['-I', d]),
     o.file,
   ];

@@ -1,11 +1,11 @@
 import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import type { Role } from '@ajan/protocol';
+import type { Role } from '@yonga/protocol';
 import type { Db } from './db.ts';
 import { getSetting, setSetting } from './db.ts';
 import { IpMatcher, isLoopback } from './ip.ts';
 
-export const ADMIN_COOKIE = 'ajan_admin';
+export const ADMIN_COOKIE = 'yonga_admin';
 const PASSWORD_KEY = 'admin_password_hash';
 
 // ---------------------------------------------------------------- IP erişimi

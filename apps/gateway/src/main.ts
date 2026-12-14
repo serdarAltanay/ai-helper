@@ -6,12 +6,12 @@ import { buildApp, VERSION } from './app.ts';
 const SELF_TEST = process.argv.includes('--dene');
 
 const cfg = loadConfig();
-const gw = await buildApp(cfg, { devSeed: process.env.AJAN_DEV_SEED === '1' });
+const gw = await buildApp(cfg, { devSeed: process.env.YONGA_DEV_SEED === '1' });
 const { app } = gw;
 
 if (SELF_TEST) {
   await app.ready();
-  const packaged = !!process.env.AJAN_PAKET_DIZINI;
+  const packaged = !!process.env.YONGA_PAKET_DIZINI;
   console.log(`dene: Gateway ${VERSION}, veritabanı şeması ${SCHEMA_VERSION}, arayüz ${gw.hasWeb ? 'var' : 'YOK'}`);
   gw.deps.db.close();
   process.exit(gw.hasWeb || !packaged ? 0 : 1);

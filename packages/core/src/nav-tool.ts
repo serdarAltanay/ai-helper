@@ -2,7 +2,7 @@
 // typedef'ler ve başka çeviri birimlerindeki tanımlar derleyicinin gözüyle çözülür. Salt okunur.
 import { existsSync, statSync } from 'node:fs';
 import path from 'node:path';
-import type { Diagnostic, NavAction, NavItem, ProjectSummary, ToolDisplay } from '@ajan/protocol';
+import type { Diagnostic, NavAction, NavItem, ProjectSummary, ToolDisplay } from '@yonga/protocol';
 import {
   cdbFiles,
   cleanHover,
@@ -19,7 +19,7 @@ import {
   type Clangd,
   type CodeLoc,
   type OutlineItem,
-} from '@ajan/embedded';
+} from '@yonga/embedded';
 import { clip } from './text.ts';
 import { num, str, ToolInputError, type ToolContext, type ToolDef } from './tools.ts';
 
@@ -57,7 +57,7 @@ async function session(ctx: ToolContext, p: ProjectSummary): Promise<{ c: Clangd
   const exe = toolPath(env.tools, 'clangd');
   if (!exe) {
     throw new ToolInputError(
-      'clangd bulunamadı (LLVM ya da Visual Studio "C++ Clang araçları" ile gelir). Kurun ya da ~/.ajan/config.json "araclar": { "clangd": "<tam yol>" } ile yolunu verin. O zamana kadar grep ve read_file kullan.',
+      'clangd bulunamadı (LLVM ya da Visual Studio "C++ Clang araçları" ile gelir). Kurun ya da ~/.yonga/config.json "araclar": { "clangd": "<tam yol>" } ile yolunu verin. O zamana kadar grep ve read_file kullan.',
     );
   }
   const notes: string[] = [];
@@ -72,7 +72,7 @@ async function session(ctx: ToolContext, p: ProjectSummary): Promise<{ c: Clangd
     const cached = prepared.get(key);
     if (cached && cached.stamp === stamp && existsSync(path.join(cached.dir, 'compile_commands.json'))) cdbDir = cached.dir;
     else {
-      const r = await prepareTidyDb(cdb, path.join(root, '.ajan', 'cdb'), toolPath(env.tools, 'arm-none-eabi-gcc'));
+      const r = await prepareTidyDb(cdb, path.join(root, '.yonga', 'cdb'), toolPath(env.tools, 'arm-none-eabi-gcc'));
       cdbDir = r.dir;
       prepared.set(key, { stamp, dir: r.dir });
       if (r.cross && !toolPath(env.tools, 'arm-none-eabi-gcc')) notes.push('arm-none-eabi-gcc bulunamadı: newlib başlıkları eklenemedi, bazı başlıklar çözülemeyebilir.');

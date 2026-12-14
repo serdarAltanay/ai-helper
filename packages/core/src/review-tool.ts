@@ -1,4 +1,4 @@
-// report_finding: kod inceleme kipinde (ajan incele) model her bulguyu bu araçla yapılandırılmış olarak bildirir.
+// report_finding: kod inceleme kipinde (yonga incele) model her bulguyu bu araçla yapılandırılmış olarak bildirir.
 // Araç dosyaya dokunmaz; bulgular oturum olaylarından (araç çağrısı + başarılı sonuç) toplanır.
 import { existsSync, statSync } from 'node:fs';
 import type { ToolDef } from './tools.ts';

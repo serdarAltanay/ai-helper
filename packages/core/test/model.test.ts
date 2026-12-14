@@ -5,7 +5,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import type { AgentEvent } from '@ajan/protocol';
+import type { AgentEvent } from '@yonga/protocol';
 import { ModelError, streamChat, usableContext, type StreamPart } from '../src/model.ts';
 import { EFFORT_DEFAULTS, effortRoute } from '../src/effort.ts';
 import { AgentSession, DEFAULT_AGENT_CONFIG, type AgentConfig } from '../src/session.ts';
@@ -225,7 +225,7 @@ test('efor eşlemesi: profil ve başlıklar', () => {
   const p = { normal: 'ajan', hizli: 'hizli', derin: 'derin' };
   assert.deepEqual(effortRoute('hizli', p), { profile: 'hizli', headers: {} });
   assert.deepEqual(effortRoute('normal', p), { profile: 'ajan', headers: {} });
-  assert.deepEqual(effortRoute('yuksek', p), { profile: 'ajan', headers: { 'x-ajan-efor': 'yuksek' } });
+  assert.deepEqual(effortRoute('yuksek', p), { profile: 'ajan', headers: { 'x-yonga-efor': 'yuksek' } });
   assert.deepEqual(effortRoute('derin', p), { profile: 'derin', headers: {} });
   assert.deepEqual(effortRoute('yuksek', { normal: 'kod', hizli: 'h', derin: 'd' }).profile, 'kod', 'profil adları config\'ten');
   assert.ok(EFFORT_DEFAULTS.derin.maxSteps > EFFORT_DEFAULTS.normal.maxSteps && EFFORT_DEFAULTS.normal.maxSteps > EFFORT_DEFAULTS.hizli.maxSteps);
@@ -241,7 +241,7 @@ test('efor eşlemesi: profil ve başlıklar', () => {
 // ---------------------------------------------------------------- oturum düzeyi
 
 function tmpProject(): string {
-  return mkdtempSync(path.join(tmpdir(), 'ajan-model-test-'));
+  return mkdtempSync(path.join(tmpdir(), 'yonga-model-test-'));
 }
 
 function sessionFor(root: string, server: string, extra: Partial<AgentConfig> = {}) {
@@ -271,7 +271,7 @@ test('oturum: efor başlıkları, gerçek bağlam uzunluğu, token toplamı ve k
     sse(res, [text('bitti'), finish('stop'), usage(1200, 34)]);
   });
   try {
-    const { s, events, summary } = sessionFor(root, srv.url, { effort: 'yuksek', extraHeaders: { 'x-ajan-oncelik': 'arka-plan' } });
+    const { s, events, summary } = sessionFor(root, srv.url, { effort: 'yuksek', extraHeaders: { 'x-yonga-oncelik': 'arka-plan' } });
     await s.send('merhaba');
     const sum = summary()!;
     assert.equal(sum.error, undefined);
@@ -280,8 +280,8 @@ test('oturum: efor başlıkları, gerçek bağlam uzunluğu, token toplamı ve k
     assert.deepEqual(sum.tokens, { prompt: 1200, completion: 34 });
     assert.equal(sum.effort, 'yuksek');
     assert.equal(sum.context?.limit, usableContext(32768), 'Gateway context_length (payla) kullanılır');
-    assert.equal(srv.reqs[1]!.headers['x-ajan-efor'], 'yuksek');
-    assert.equal(srv.reqs[1]!.headers['x-ajan-oncelik'], 'arka-plan');
+    assert.equal(srv.reqs[1]!.headers['x-yonga-efor'], 'yuksek');
+    assert.equal(srv.reqs[1]!.headers['x-yonga-oncelik'], 'arka-plan');
     assert.equal(srv.reqs[1]!.body.model, 'ajan', 'Gateway yuksek profilini tanımıyor (eski sürüm): normal profil + başlık');
     assert.ok(events.some((e) => e.t === 'model_retry' && e.discarded), 'kopma olay günlüğüne yazılır');
     const assistant = events.filter((e) => e.t === 'assistant');
@@ -292,7 +292,7 @@ test('oturum: efor başlıkları, gerçek bağlam uzunluğu, token toplamı ve k
     s.setEffort('derin');
     await s.send('tekrar');
     assert.equal(srv.reqs.at(-1)!.body.model, 'derin');
-    assert.equal(srv.reqs.at(-1)!.headers['x-ajan-efor'], undefined);
+    assert.equal(srv.reqs.at(-1)!.headers['x-yonga-efor'], undefined);
     assert.equal(summary()!.context?.limit, usableContext(262144));
     const fixed = sessionFor(root, srv.url, { contextTokens: 50_000 });
     await fixed.s.send('üç');
@@ -303,7 +303,7 @@ test('oturum: efor başlıkları, gerçek bağlam uzunluğu, token toplamı ve k
   }
 });
 
-test('oturum: yüksek efor kendi profiline gider; elle seçilen model x-ajan-model başlığıyla ve kendi bağlamıyla', async () => {
+test('oturum: yüksek efor kendi profiline gider; elle seçilen model x-yonga-model başlığıyla ve kendi bağlamıyla', async () => {
   const root = tmpProject();
   const srv = await fakeServer((r, res) => {
     const json = (v: unknown) => {
@@ -318,18 +318,18 @@ test('oturum: yüksek efor kendi profiline gider; elle seçilen model x-ajan-mod
     const { s, summary } = sessionFor(root, srv.url, { effort: 'yuksek' });
     await s.send('bir');
     assert.equal(srv.reqs[0]!.body.model, 'yuksek', 'Gateway yuksek profilini tanıyor');
-    assert.equal(srv.reqs[0]!.headers['x-ajan-efor'], 'yuksek');
-    assert.equal(srv.reqs[0]!.headers['x-ajan-model'], undefined);
+    assert.equal(srv.reqs[0]!.headers['x-yonga-efor'], 'yuksek');
+    assert.equal(srv.reqs[0]!.headers['x-yonga-model'], undefined);
     assert.equal(summary()!.context?.limit, usableContext(131072));
     s.setModel('yerel-hizli');
     assert.equal(s.info().model, 'yerel-hizli');
     await s.send('iki');
-    assert.equal(srv.reqs[1]!.headers['x-ajan-model'], 'yerel-hizli');
+    assert.equal(srv.reqs[1]!.headers['x-yonga-model'], 'yerel-hizli');
     assert.equal(summary()!.context?.limit, usableContext(65536), 'seçilen modelin bağlamı');
     s.setModel('otomatik');
     assert.equal(s.info().model, null);
     await s.send('üç');
-    assert.equal(srv.reqs[2]!.headers['x-ajan-model'], undefined);
+    assert.equal(srv.reqs[2]!.headers['x-yonga-model'], undefined);
   } finally {
     await srv.close();
     rmSync(root, { recursive: true, force: true });

@@ -3,11 +3,11 @@
 // Gateway sözleşmesi (P2):
 //   hizli  → model: <hizli profili>             (katmanın küçük modeli ya da ana model; düşünme kapalı)
 //   normal → model: <ajan profili>
-//   yuksek → model: <yuksek profili> + başlık x-ajan-efor: yuksek   (uzun düşünme / max_tokens; katmanda ayrı model)
+//   yuksek → model: <yuksek profili> + başlık x-yonga-efor: yuksek   (uzun düşünme / max_tokens; katmanda ayrı model)
 //   derin  → model: <derin profili>              (en güvenilir/büyük model, sınırsız düşünme; ilk token dakikalar sürebilir)
 // Her profilin zinciri o eforun modelini gösterir; katmana göre farklı boyutta modeller (docs/MODELLER.md §2.1).
 // Profil adları config.json'dan değiştirilebilir (profil, hizliProfili, yuksekProfili, derinProfili).
-import type { AgentEffort } from '@ajan/protocol';
+import type { AgentEffort } from '@yonga/protocol';
 
 export const EFFORTS: readonly AgentEffort[] = ['hizli', 'normal', 'yuksek', 'derin'];
 
@@ -17,7 +17,7 @@ export interface EffortProfiles {
   /** normal ve yüksek eforun profili (varsayılan "ajan"). */
   normal: string;
   hizli: string;
-  /** Yüksek eforun profili; boşsa normal profil + x-ajan-efor: yuksek (eski Gateway). */
+  /** Yüksek eforun profili; boşsa normal profil + x-yonga-efor: yuksek (eski Gateway). */
   yuksek?: string;
   derin: string;
 }
@@ -34,7 +34,7 @@ export function effortRoute(effort: AgentEffort, p: EffortProfiles): EffortRoute
     case 'normal':
       return { profile: p.normal, headers: {} };
     case 'yuksek':
-      return { profile: p.yuksek || p.normal, headers: { 'x-ajan-efor': 'yuksek' } };
+      return { profile: p.yuksek || p.normal, headers: { 'x-yonga-efor': 'yuksek' } };
     case 'derin':
       return { profile: p.derin, headers: {} };
   }

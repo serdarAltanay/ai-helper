@@ -13,7 +13,7 @@ import { gerekenAlan, kuruluKatalog, modelleriYerlestir, parseAtamalar } from '.
 import { readSavedPlan } from '../src/paketler.ts';
 import { regeneratePlan } from '../src/sunucu-kur.ts';
 
-const tmp = () => mkdtempSync(path.join(tmpdir(), 'ajan-elle-'));
+const tmp = () => mkdtempSync(path.join(tmpdir(), 'yonga-elle-'));
 const quiet = () => {};
 const sha = (b: Buffer) => createHash('sha256').update(b).digest('hex');
 const write = (f: string, data: string | Buffer) => {

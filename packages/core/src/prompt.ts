@@ -1,9 +1,9 @@
 // Ajanın sistem istemi. Önek önbelleğini (prefix cache) korumak için oturum boyunca SABİT tutulur:
-// tarih gün bazında, mod değişince ve AJAN.md değişince değişir; başka dinamik bilgi eklenmez.
-import { existsSync, readFileSync, statSync } from 'node:fs';
+// tarih gün bazında, mod değişince ve YONGA.md değişince değişir; başka dinamik bilgi eklenmez.
+import { readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
-import type { AgentMode, ProjectSummary, ToolchainEntry } from '@ajan/protocol';
-import { formatTools, inferCommands, summarizeProject } from '@ajan/embedded';
+import type { AgentMode, ProjectSummary, ToolchainEntry } from '@yonga/protocol';
+import { formatTools, inferCommands, projectNotesPath, summarizeProject } from '@yonga/embedded';
 
 const MODE_TEXT: Record<AgentMode, string> = {
   sor: 'SOR modu: her dosya değişikliği ve izin listesi dışındaki her komut kullanıcıya onaylatılır. Kullanıcı reddederse nedenini dikkate al.',
@@ -22,9 +22,9 @@ export interface PromptInput {
   docs?: boolean;
   /** C/C++ projesi: proje ve araç zinciri özeti (gömülü araçlar sunuluyorsa). */
   embedded?: string | null;
-  /** Gözetimsiz arka plan işi (ajan is): soru sorulamaz, onay gerektiren işlemler reddedilir. */
+  /** Gözetimsiz arka plan işi (yonga is): soru sorulamaz, onay gerektiren işlemler reddedilir. */
   job?: { deadline: string | null } | null;
-  /** Kod inceleme kipi (ajan incele): salt okunur, bulgular report_finding ile bildirilir. */
+  /** Kod inceleme kipi (yonga incele): salt okunur, bulgular report_finding ile bildirilir. */
   review?: boolean;
 }
 
@@ -68,18 +68,18 @@ export function embeddedPromptInfo(p: ProjectSummary, tools: ToolchainEntry[]): 
     `- Proje (otomatik tespit): ${summarizeProject(p)}`,
     `- Bulunan araçlar: ${formatTools(tools)}`,
     cmds.length
-      ? `- AJAN.md komutları: ${cmds.map(([k, v]) => `${k} = \`${v}\``).join('; ')}`
-      : `- AJAN.md'de komut tanımlı değil; build aracı tahmin eder: ${inferred.derleme ? `\`${inferred.derleme}\` (${inferred.why})` : 'tahmin edilemedi'}${inferred.test ? `, test: \`${inferred.test}\`` : ''}.`,
+      ? `- YONGA.md komutları: ${cmds.map(([k, v]) => `${k} = \`${v}\``).join('; ')}`
+      : `- YONGA.md'de komut tanımlı değil; build aracı tahmin eder: ${inferred.derleme ? `\`${inferred.derleme}\` (${inferred.why})` : 'tahmin edilemedi'}${inferred.test ? `, test: \`${inferred.test}\`` : ''}.`,
   ];
-  if (!p.hasAjanMd) lines.push('- Projede AJAN.md yok: kullanıcıya `ajan init` ile oluşturmasını önerebilirsin (hedef, komutlar ve kurallar kalıcı olur).');
+  if (!p.hasYongaMd) lines.push('- Projede YONGA.md yok: kullanıcıya `yonga init` ile oluşturmasını önerebilirsin (hedef, komutlar ve kurallar kalıcı olur).');
   return lines.join('\n');
 }
 
 export function readProjectNotes(root: string): string | null {
-  const file = path.join(root, 'AJAN.md');
-  if (!existsSync(file)) return null;
+  const file = projectNotesPath(root);
+  if (!file) return null;
   try {
-    if (statSync(file).size > 64 * 1024) return readFileSync(file, 'utf8').slice(0, 64 * 1024) + '\n[AJAN.md kısaltıldı]';
+    if (statSync(file).size > 64 * 1024) return readFileSync(file, 'utf8').slice(0, 64 * 1024) + `\n[${path.basename(file)} kısaltıldı]`;
     return readFileSync(file, 'utf8');
   } catch {
     return null;
@@ -129,7 +129,7 @@ export function agentSystemPrompt(p: PromptInput): string {
 - Statik analiz için analyze (cppcheck / clang-tidy; MISRA için misra=true), birim testleri için run_tests, bellek için memory_report kullan. Değiştirdiğin dosyalarda yeni uyarı bırakma.
 - Kodda gezinmek için code_nav (clangd) kullan: bir sembolün tanımı, tüm kullanımları, çağıranları, yapı alanlarının ofset/boyutu ve makro değerleri için grep yerine bunu tercih et; bir fonksiyonun imzasını veya davranışını değiştirmeden önce references/callers ile etkilenen yerleri bul.
 - Donanım yokken firmware'i ya da hedef için derlenmiş birim testlerini simulate (QEMU/Renode) ile çalıştır; sürekli dönen firmware için expect ile beklenen çıktıyı ver. QEMU'nun STM32 çevre birimi desteği sınırlıdır: çıktı gelmezse bunu belirt, firmware'i hatalı sayma.
-- Turun özetinde flash/RAM değişimini belirt; bir bölge %90'ı aşıyorsa uyar. Bulunamayan araç için kullanıcıdan kurulum ya da AJAN.md komutu iste; komutu tahmin edip çalıştırma.
+- Turun özetinde flash/RAM değişimini belirt; bir bölge %90'ı aşıyorsa uyar. Bulunamayan araç için kullanıcıdan kurulum ya da YONGA.md komutu iste; komutu tahmin edip çalıştırma.
 ${p.embedded}`
       : ''
   }${p.review ? `\n\n${REVIEW_SECTION}` : ''}${p.job ? jobSection(p.job.deadline) : ''}
@@ -140,7 +140,7 @@ ${p.embedded}`
     p.projectNotes
       ? `
 
-# Proje notları (AJAN.md — kullanıcının kalıcı talimatları; bunlara uy)
+# Proje notları (YONGA.md — kullanıcının kalıcı talimatları; bunlara uy)
 ${p.projectNotes}`
       : ''
   }`;

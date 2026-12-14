@@ -1,4 +1,4 @@
-// Çalıştırma:  npm test -w @ajan/core
+// Çalıştırma:  npm test -w @yonga/core
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
@@ -11,7 +11,7 @@ import { sanitize, toWire, pruneCandidates, buildLedger, searchEvents, PRUNED_ST
 import { Checkpoints } from '../src/checkpoint.ts';
 import { PathGuard } from '../src/paths.ts';
 import { globToRegExp } from '../src/tools.ts';
-import type { AgentEvent } from '@ajan/protocol';
+import type { AgentEvent } from '@yonga/protocol';
 
 test('diff: ekleme, silme ve değişiklik sayıları', () => {
   const a = 'a\nb\nc\nd\ne\n';
@@ -149,7 +149,7 @@ test('bağlam: oturum defteri kullanıcı isteklerini ve değişiklikleri içeri
 });
 
 test('checkpoint: geri alma ve elle değişiklik çakışması', () => {
-  const root = mkdtempSync(path.join(tmpdir(), 'ajan-test-'));
+  const root = mkdtempSync(path.join(tmpdir(), 'yonga-test-'));
   try {
     writeFileSync(path.join(root, 'a.c'), 'orijinal\n');
     const cp = new Checkpoints(root, '20260101-000000-abcdef');
@@ -180,13 +180,13 @@ test('checkpoint: geri alma ve elle değişiklik çakışması', () => {
 });
 
 test('yol sınırı: dışarı kaçış ve korunan klasörler', () => {
-  const root = mkdtempSync(path.join(tmpdir(), 'ajan-test-'));
+  const root = mkdtempSync(path.join(tmpdir(), 'yonga-test-'));
   try {
     const g = new PathGuard(root);
     assert.equal(g.writeProblem(g.resolve('src/a.c')), null);
     assert.ok(g.writeProblem(g.resolve('../disari.c')));
     assert.ok(g.writeProblem(g.resolve('.git/hooks/pre-commit')));
-    assert.ok(g.writeProblem(g.resolve('.ajan/x')));
+    assert.ok(g.writeProblem(g.resolve('.yonga/x')));
     if (process.platform === 'win32') {
       assert.ok(g.writeProblem(g.resolve('nul.txt')));
       assert.ok(g.writeProblem(g.resolve('a.c:gizli')));
@@ -225,9 +225,9 @@ test('araçlar: code_nav yalnızca clangd, simulate yalnızca emülatör varsa; 
   assert.ok(!names('plan', { cpp: true, sim: true }).includes('simulate'), 'emülatör süreç çalıştırır');
 });
 
-test('simulate: AJAN.md özel emülatör komutu, beklenen çıktı, izin, sonuç ve görünüm', async () => {
+test('simulate: YONGA.md özel emülatör komutu, beklenen çıktı, izin, sonuç ve görünüm', async () => {
   const { simTool } = await import('../src/sim-tool.ts');
-  const root = mkdtempSync(path.join(tmpdir(), 'ajan-simtool-'));
+  const root = mkdtempSync(path.join(tmpdir(), 'yonga-simtool-'));
   try {
     mkdirSync(path.join(root, 'src'));
     mkdirSync(path.join(root, 'build'));
@@ -236,7 +236,7 @@ test('simulate: AJAN.md özel emülatör komutu, beklenen çıktı, izin, sonuç
     const fake = path.join(root, 'sahte.cjs').split(path.sep).join('/');
     writeFileSync(fake, "console.log('boot ' + require('node:path').basename(process.argv[2]));\nsetTimeout(() => console.log('SELFTEST OK'), 100);\nsetInterval(() => {}, 1000);\n");
     const node = process.execPath.split(path.sep).join('/');
-    writeFileSync(path.join(root, 'AJAN.md'), `# Proje\n\n## Komutlar\n\n- elf: build/fw.elf\n- simulasyon: "${node}" "${fake}" {elf}\n`);
+    writeFileSync(path.join(root, 'YONGA.md'), `# Proje\n\n## Komutlar\n\n- elf: build/fw.elf\n- simulasyon: "${node}" "${fake}" {elf}\n`);
     const gated: string[] = [];
     const commands: string[] = [];
     const ctx = {

@@ -4,7 +4,7 @@ export { parseElf, ElfError, type ElfInfo } from './elf.ts';
 export { parseLinkerMemory, evalLinkerExpr, buildMemoryReport, usageSnapshot, formatMemoryReport, type LinkerRegion, type PreviousUsage } from './memory.ts';
 export { discoverTools, clearToolCache, knownToolDirs, toolPathDirs, toolPath, toolVersion, formatTools, expandDirs, TOOL_NAMES, type DiscoverOptions } from './discover.ts';
 export { detectProject, isCProject, pickLinkerScript, summarizeProject } from './project.ts';
-export { parseCommands, readCommands, inferCommands, draftAjanMd, andThen, type InferredCommands } from './ajanmd.ts';
+export { parseCommands, readCommands, projectNotesPath, inferCommands, draftYongaMd, andThen, type InferredCommands } from './yongamd.ts';
 export { prepareTidyDb, cdbFiles, splitCommand } from './compiledb.ts';
 export { quickCheck, isBuildCommand, missingInclude, C_SOURCE_RE, BUILD_FILE_RE, type QuickCheckResult, type QuickCheckOptions } from './quick-check.ts';
 export { Clangd, clangdFor, closeAllClangd, cleanHover, findSymbolColumn, readSource, fromUri, symbolKind, LspError, type ClangdOptions, type CodeLoc, type SymbolHit, type OutlineItem, type CallHit, type ClangdDiag } from './clangd.ts';

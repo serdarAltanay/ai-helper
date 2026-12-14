@@ -1,19 +1,19 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import type { ProfileId, V1Model } from '@ajan/protocol';
+import type { ProfileId, V1Model } from '@yonga/protocol';
 import type { Deps } from '../deps.ts';
 import { audit } from '../audit.ts';
 import { NoBackendError, type Upstream } from '../backends.ts';
 import { eforBasligi, modelBasligi, oncelikBasligi, PROFIL_EFORU } from '../profil.ts';
 
 /**
- * OpenAI uyumlu uçlar (/v1). `ajan` CLI'si ve VS Code eklentileri (Continue vb.) buraya bağlanır.
+ * OpenAI uyumlu uçlar (/v1). `yonga` CLI'si ve VS Code eklentileri (Continue vb.) buraya bağlanır.
  * İstekteki `model` alanı bir PROFİL adıdır (sohbet, ajan, hizli, derin, embedding, rerank); gerçek model adı
  * Gateway tarafından zincirdeki sunucuya göre yazılır. IP izin listesi burada da geçerlidir.
  *
  * İstek başlıkları:
- *   x-ajan-efor: yuksek          profilin "yüksek" ayarları (daha büyük düşünme bütçesi, max_tokens…)
- *   x-ajan-oncelik: arka-plan    sunucu doluysa etkileşimli isteklerin arkasında bekler (uzun işler)
- *   x-ajan-model: <sunucu adı>   elle model seçimi (GET /api/modeller): önce o sunucu, sonra profilin zinciri
+ *   x-yonga-efor: yuksek          profilin "yüksek" ayarları (daha büyük düşünme bütçesi, max_tokens…)
+ *   x-yonga-oncelik: arka-plan    sunucu doluysa etkileşimli isteklerin arkasında bekler (uzun işler)
+ *   x-yonga-model: <sunucu adı>   elle model seçimi (GET /api/modeller): önce o sunucu, sonra profilin zinciri
  */
 export function openaiRoutes(app: FastifyInstance, deps: Deps): void {
   const { db, registry } = deps;
@@ -23,7 +23,7 @@ export function openaiRoutes(app: FastifyInstance, deps: Deps): void {
       registry.profiles().map(async (p) => ({
         id: p.id,
         object: 'model' as const,
-        owned_by: 'ajan' as const,
+        owned_by: 'yonga' as const,
         description: p.description,
         available: registry.isProfileAvailable(p.id),
         context_length: await registry.contextLength(p.id).catch(() => null),
@@ -50,9 +50,9 @@ export function openaiRoutes(app: FastifyInstance, deps: Deps): void {
       if (!reply.raw.writableFinished) ac.abort(new Error('istemci ayrıldı'));
     });
 
-    const yuksek = eforBasligi(req.headers['x-ajan-efor']) === 'yuksek';
-    const oncelik = oncelikBasligi(req.headers['x-ajan-oncelik']);
-    const secim = modelBasligi(req.headers['x-ajan-model']);
+    const yuksek = eforBasligi(req.headers['x-yonga-efor']) === 'yuksek';
+    const oncelik = oncelikBasligi(req.headers['x-yonga-oncelik']);
+    const secim = modelBasligi(req.headers['x-yonga-model']);
     const sunucu = secim && path === '/chat/completions' ? registry.secilenSunucu(secim) : null;
     if (secim && path === '/chat/completions' && !sunucu) {
       const gecerli = registry.secilebilirModeller().map((m) => m.ad).join(', ') || 'yok';
@@ -84,8 +84,8 @@ export function openaiRoutes(app: FastifyInstance, deps: Deps): void {
     raw.writeHead(response.status, {
       'content-type': contentType,
       'cache-control': 'no-cache',
-      'x-ajan-backend': backend.name,
-      'x-ajan-bekleme-ms': String(waitedMs),
+      'x-yonga-backend': backend.name,
+      'x-yonga-bekleme-ms': String(waitedMs),
     });
     try {
       if (response.body) for await (const chunk of response.body) raw.write(chunk);

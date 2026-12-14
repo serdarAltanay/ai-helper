@@ -1,3 +1,0 @@
-#!/bin/sh
-# Ajan komutu (Linux/macOS). Bu klasörü PATH'e ekleyin.
-exec node "$(dirname "$0")/../src/main.ts" "$@"

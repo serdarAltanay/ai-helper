@@ -86,12 +86,12 @@ export interface ProjectSummary {
   elf: string | null;
   hasTests: boolean;
   files: { c: number; cpp: number; h: number; asm: number };
-  hasAjanMd: boolean;
-  /** AJAN.md "## Komutlar" bölümü. */
+  hasYongaMd: boolean;
+  /** YONGA.md "## Komutlar" bölümü. */
   commands: Record<string, string>;
 }
 
-/** `ajan ui` proje kartı: klasör incelemesi. */
+/** `yonga ui` proje kartı: klasör incelemesi. */
 export interface FolderInspection {
   project: ProjectSummary;
   /** C/C++ projesi (gömülü araçlar sunulur). */
@@ -99,7 +99,7 @@ export interface FolderInspection {
   tools: ToolchainEntry[];
   /** Bulunamayan araç kimlikleri. */
   missing: string[];
-  /** AJAN.md'de komut yoksa tahmin edilenler. */
+  /** YONGA.md'de komut yoksa tahmin edilenler. */
   inferred: { derleme: string | null; test: string | null; why: string };
   linker: string | null;
 }

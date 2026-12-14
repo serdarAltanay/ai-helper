@@ -2,7 +2,7 @@
 // Kural (bağlayıcının yaptığı gibi): bir LOAD segmenti dosyadaki içeriği kadar (filesz) yükleme adresindeki (LMA)
 // bölgeyi, bellekteki boyu kadar (memsz) çalışma adresindeki (VMA) bölgeyi kullanır. Böylece .data hem FLASH'ta
 // (ilk değerler) hem RAM'de sayılır; .bss yalnızca RAM'de.
-import type { MemoryRegionUsage, MemoryReport, MemorySection, MemorySymbol } from '@ajan/protocol';
+import type { MemoryRegionUsage, MemoryReport, MemorySection, MemorySymbol } from '@yonga/protocol';
 import { PF_W, PT_LOAD, SHF_ALLOC, SHF_EXEC, SHT_NOBITS, type ElfInfo } from './elf.ts';
 
 export interface LinkerRegion {

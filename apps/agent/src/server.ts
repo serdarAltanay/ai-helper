@@ -1,12 +1,12 @@
-// `ajan ui` — geliştirici makinesinde, YALNIZCA 127.0.0.1 üzerinde çalışan yerel sunucu.
+// `yonga ui` — geliştirici makinesinde, YALNIZCA 127.0.0.1 üzerinde çalışan yerel sunucu.
 //  - Web arayüzünün derlenmiş dosyalarını sunar (Sohbet + Ajan + Yönetim tek uygulama).
 //  - /api ve /v1 isteklerini Gateway'e aktarır (Gateway istemcinin IP'sini görür; izin listesi aynen geçerli).
-//  - /agent/api: klasör seçimi, ajan oturumları, olay akışı (SSE), izin yanıtları, geri alma.
+//  - /agent/api: klasör seçimi, yonga oturumları, olay akışı (SSE), izin yanıtları, geri alma.
 //
 // Güvenlik: ajan komut çalıştırabildiği için bu sunucuya yalnızca kullanıcının tarayıcısı erişebilmeli.
 //  - Yalnızca loopback'e bağlanır.
 //  - Host başlığı denetlenir (DNS rebinding'e karşı).
-//  - Her API isteği `x-ajan-anahtar` başlığı ister (anahtar `ajan ui` açılırken adres çubuğuyla iletilir ve
+//  - Her API isteği `x-yonga-anahtar` başlığı ister (anahtar `yonga ui` açılırken adres çubuğuyla iletilir ve
 //    tarayıcıda saklanır). Özel başlık, başka sitelerin tarayıcı üzerinden istek atmasını (CSRF) da engeller.
 import { createServer, request as httpRequest, type IncomingMessage, type ServerResponse } from 'node:http';
 import { request as httpsRequest } from 'node:https';
@@ -25,7 +25,7 @@ import type {
   JobState,
   PermissionDecision,
   PermissionRequest,
-} from '@ajan/protocol';
+} from '@yonga/protocol';
 import {
   AgentSession,
   deleteSessionFiles,
@@ -35,11 +35,11 @@ import {
   type AgentConfig,
   type AgentHost,
   type PermissionAnswer,
-} from '@ajan/core';
+} from '@yonga/core';
 import { Home, isMode, newerVersion, projectFolderProblem, VERSION } from './home.ts';
 import { listFolders, pickFolderNative, PickerError } from './folders.ts';
 import { docsHooks } from './docs.ts';
-import { initAjanMd, InitError, inspectFolder } from './inspect.ts';
+import { initYongaMd, InitError, inspectFolder } from './inspect.ts';
 import { isActive, jobDir, parseDuration, readJob, readTail, resumeJob, startJob, stopJob } from './isler.ts';
 
 const TRANSIENT = new Set<AgentEvent['t']>(['delta', 'reasoning', 'assistant_start', 'usage']);
@@ -305,7 +305,7 @@ export function startUiServer(o: UiServerOptions): Promise<{ url: string; close:
         const ok = !problem && statSync(p2).isDirectory();
         return send(res, 200, { ok, problem: problem ?? (ok ? null : 'Bu bir klasör değil.'), path: ok ? path.resolve(p2) : null });
       }
-      // Proje kartı: derleme sistemi, hedef, araç zinciri, AJAN.md durumu.
+      // Proje kartı: derleme sistemi, hedef, araç zinciri, YONGA.md durumu.
       if (m === 'GET' && seg[1] === 'inspect') {
         const dir = url.searchParams.get('path') ?? '';
         const problem = projectFolderProblem(dir);
@@ -320,13 +320,13 @@ export function startUiServer(o: UiServerOptions): Promise<{ url: string; close:
           linker: i.linker,
         } satisfies FolderInspection);
       }
-      // AJAN.md taslağı (yalnızca yoksa; kullanıcı düğmeye basınca).
+      // YONGA.md taslağı (yalnızca yoksa; kullanıcı düğmeye basınca).
       if (m === 'POST' && seg[1] === 'init') {
         const dir = String((await readJson(req)).path ?? '').trim();
         const problem = projectFolderProblem(dir);
         if (problem) throw new HttpError(400, problem);
         try {
-          const r = await initAjanMd(path.resolve(dir), cfg);
+          const r = await initYongaMd(path.resolve(dir), cfg);
           return send(res, 201, { file: r.file, content: r.content });
         } catch (err) {
           if (err instanceof InitError) throw new HttpError(409, err.message);
@@ -441,7 +441,7 @@ export function startUiServer(o: UiServerOptions): Promise<{ url: string; close:
             mode: isMode(body.mode) ? body.mode : 'otomatik',
             durationMs: dur,
             ...(typeof body.model === 'string' && body.model ? { model: body.model } : {}),
-            // `ajan ui --sunucu …` ile açıldıysa iş de aynı Gateway'e gitsin
+            // `yonga ui --sunucu …` ile açıldıysa iş de aynı Gateway'e gitsin
             ...(o.cfg.server !== home.config.sunucu.replace(/\/+$/, '') ? { server: o.cfg.server } : {}),
           });
           return send(res, 201, st);
@@ -501,7 +501,7 @@ export function startUiServer(o: UiServerOptions): Promise<{ url: string; close:
     const target = new URL(req.url ?? '/', cfg.server);
     const headers = { ...req.headers };
     delete headers.host;
-    delete headers['x-ajan-anahtar'];
+    delete headers['x-yonga-anahtar'];
     delete headers.origin;
     delete headers.referer;
     const fn = target.protocol === 'https:' ? httpsRequest : httpRequest;
@@ -520,7 +520,7 @@ export function startUiServer(o: UiServerOptions): Promise<{ url: string; close:
   function serveStatic(res: ServerResponse, pathname: string): void {
     if (!o.webDist || !existsSync(path.join(o.webDist, 'index.html'))) {
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
-      res.end('<!doctype html><meta charset="utf-8"><title>Ajan</title><body style="font:15px sans-serif;background:#141413;color:#e8e6e3;padding:40px">' +
+      res.end('<!doctype html><meta charset="utf-8"><title>Yonga</title><body style="font:15px sans-serif;background:#141413;color:#e8e6e3;padding:40px">' +
         'Arayüz dosyaları bulunamadı. Depo kökünde <code>npm run build</code> çalıştırın.</body>');
       return;
     }
@@ -535,7 +535,7 @@ export function startUiServer(o: UiServerOptions): Promise<{ url: string; close:
   }
 
   function authorized(req: IncomingMessage): boolean {
-    const h = req.headers['x-ajan-anahtar'];
+    const h = req.headers['x-yonga-anahtar'];
     if (typeof h !== 'string') return false;
     const b = Buffer.from(h);
     return b.length === tokenBuf.length && timingSafeEqual(b, tokenBuf);
@@ -556,7 +556,7 @@ export function startUiServer(o: UiServerOptions): Promise<{ url: string; close:
         const p = url.pathname;
         const isApi = p.startsWith('/agent/api/') || p.startsWith('/api/') || p.startsWith('/v1/');
         if (isApi && !authorized(req)) {
-          throw new HttpError(401, 'Yerel ajan anahtarı eksik veya hatalı. Arayüzü `ajan ui` komutunun açtığı adresten açın.');
+          throw new HttpError(401, 'Yerel ajan anahtarı eksik veya hatalı. Arayüzü `yonga ui` komutunun açtığı adresten açın.');
         }
         if (p.startsWith('/agent/api/')) return await agentApi(req, res, url);
         if (p.startsWith('/api/') || p.startsWith('/v1/')) return proxy(req, res);
@@ -572,7 +572,7 @@ export function startUiServer(o: UiServerOptions): Promise<{ url: string; close:
 
   return new Promise((resolve, reject) => {
     server.once('error', (err: NodeJS.ErrnoException) => {
-      reject(err.code === 'EADDRINUSE' ? new Error(`${o.port} portu kullanımda. Başka bir "ajan ui" açık olabilir; --port ile farklı port verin.`) : err);
+      reject(err.code === 'EADDRINUSE' ? new Error(`${o.port} portu kullanımda. Başka bir "yonga ui" açık olabilir; --port ile farklı port verin.`) : err);
     });
     server.listen(o.port, '127.0.0.1', () => {
       resolve({

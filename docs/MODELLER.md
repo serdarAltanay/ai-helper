@@ -56,7 +56,7 @@ hatası ya da bir makinenin arızası sistemi durdurmaz.
 
 ### 2.1 PC sınıfı katmanlar (kurulumun kullandığı)
 
-Kurulum GPU belleğini ve RAM'i okuyup katman önerir: `ajan-kurulum donanim`. Katmanlar ve modeller veri olarak
+Kurulum GPU belleğini ve RAM'i okuyup katman önerir: `yonga-kurulum donanim`. Katmanlar ve modeller veri olarak
 `packages/kurulum/src/katalog.json` dosyasındadır; model paketiyle sunucuya gider. Değerler başlangıç önerisidir;
 hedef PC'de ölçülüp katalogda `dogrulandi: true` yapılır.
 
@@ -95,13 +95,13 @@ K4'te iki model aynı anda yüklü kalır.
 | yüksek | **Qwen4-35B-A3B** UD-Q4_K_M, 128K | 35 GB (2 parça) | ~15–19 GB RAM'de | En yeni Qwen; zor hata ve tasarım. Görsel girdi. |
 | derin | Qwen3.6-27B Q4_K_M (yoğun), 128K | 17 GB | Neredeyse | Uzun ajan döngüsünde en güvenilir (§1); saatler süren iş. |
 
-Hepsi model seçicide (web sohbet, `ajan ui`, `ajan --model`, `/model`) elle de seçilebilir: seçilen model önce
+Hepsi model seçicide (web sohbet, `yonga ui`, `yonga --model`, `/model`) elle de seçilebilir: seçilen model önce
 denenir, eforun düşünme ve zaman aşımı ayarları yine eforun profilinden gelir.
 
 - **Ana — 35B-A3B MoE.** Her token yalnızca ~3B parametre kullanır. 22 GB'lık dosya GPU'ya tam sığmaz; uzmanların bir
   kısmı RAM'de kalır (`--fit` bunu kendisi ayarlar). Buna rağmen hızlıdır ve görsel girdi alır (datasheet sayfası).
 - **Derin — yoğun 27B.** Gömülü kapalı döngü çalışmasında yoğun 27B, 35B-A3B'den belirgin biçimde iyiydi (§1).
-  35B-A3B'nin çok uzun ajan oturumlarında aynı araç çağrısını tekrarlama eğilimi raporlanmıştır. Uzun işler derin
+  35B-A3B'nin çok uzun yonga oturumlarında aynı araç çağrısını tekrarlama eğilimi raporlanmıştır. Uzun işler derin
   eforla bu modele gider.
 - **Yedek — gpt-oss-20b.** Farklı aile ve şablon; Qwen tarafında bir şablon/ayrıştırıcı sorunu çıkarsa devreye girer.
 - **Yüksek — Qwen4-35B-A3B.** Aralık 2026'da çıkan ilk Qwen4 açık ağırlığı (Apache-2.0). 35B toplam / 3B etkin MoE,
@@ -134,7 +134,7 @@ denenir, eforun düşünme ve zaman aşımı ayarları yine eforun profilinden g
 - Kaynaklar: [Qwen/Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B),
   [unsloth/Qwen4-35B-A3B-GGUF](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF),
   [llama.cpp PR #33626](https://github.com/ggml-org/llama.cpp/pull/33626).
-- K1.5'in bağlam, `fit` payı ve hız değerleri hedef PC'de `ajan-olcum` ile ölçülmedi. Ölçüm sırası:
+- K1.5'in bağlam, `fit` payı ve hız değerleri hedef PC'de `yonga-olcum` ile ölçülmedi. Ölçüm sırası:
   [MODEL-AYARI.md §7](MODEL-AYARI.md#7-rtx-4000-ada-için-deney-sırası).
 
 ### 2.2 Veri merkezi seçenekleri (çok GPU'lu sunucu bütçesi olursa)

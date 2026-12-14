@@ -9,7 +9,7 @@
 //     istekleri, tur tur değişen dosyalar ve komutlar, görev listesi) ve (b) ana modelin yazdığı yapılandırılmış
 //     özetle değiştirilir. Son turlar kelimesi kelimesine kalır.
 //  4. Hatırlama araçları: session_search (tam döküm diskte) ve session_diff (yazılan kodun birebir hâli).
-import type { AgentEvent, TodoItem } from '@ajan/protocol';
+import type { AgentEvent, TodoItem } from '@yonga/protocol';
 import type { ChatMessage } from './model.ts';
 import { clip } from './text.ts';
 

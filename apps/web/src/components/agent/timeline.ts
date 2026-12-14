@@ -8,7 +8,7 @@ import type {
   TodoItem,
   ToolDisplay,
   TurnSummary,
-} from '@ajan/protocol';
+} from '@yonga/protocol';
 
 export type ToolStatus = 'bekliyor' | 'calisiyor' | 'tamam' | 'hata' | 'reddedildi';
 

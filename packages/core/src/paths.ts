@@ -8,7 +8,7 @@ const WIN = process.platform === 'win32';
 const RESERVED = /^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\..*)?$/i;
 
 /** Ajanın hiçbir modda yazamayacağı klasörler (köke göre ilk bileşen). */
-const PROTECTED_TOP = new Set(['.git', '.ajan', '.svn', '.hg']);
+const PROTECTED_TOP = new Set(['.git', '.yonga', '.ajan', '.svn', '.hg']);
 
 function realOfExistingPrefix(abs: string): string {
   let cur = abs;

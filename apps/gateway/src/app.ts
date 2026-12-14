@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Fastify, { type FastifyInstance } from 'fastify';
 import fastifyStatic from '@fastify/static';
-import type { Me, Role } from '@ajan/protocol';
+import type { Me, Role } from '@yonga/protocol';
 import type { GatewayConfig } from './config.ts';
 import { openDb, nowIso } from './db.ts';
 import { AccessControl, adminTokenOf, deniedHtml, isAdminPasswordSet, isAdminSessionValid } from './security.ts';

@@ -1,5 +1,5 @@
 import { DatabaseSync } from 'node:sqlite';
-import { mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, renameSync } from 'node:fs';
 import { join } from 'node:path';
 
 // Node'un yerleşik SQLite modülü kullanılır: derlenmesi gereken yerel modül yok,
@@ -177,7 +177,11 @@ export const SCHEMA_VERSION = migrations.length;
 
 export function openDb(dataDir: string): Db {
   mkdirSync(dataDir, { recursive: true });
-  const db = new DatabaseSync(join(dataDir, 'ajan.db'));
+  // Eski ad (ajan.db): açılmadan önce bir kez yeni ada taşınır.
+  if (!existsSync(join(dataDir, 'yonga.db')) && existsSync(join(dataDir, 'ajan.db'))) {
+    for (const ext of ['', '-wal', '-shm']) if (existsSync(join(dataDir, `ajan.db${ext}`))) renameSync(join(dataDir, `ajan.db${ext}`), join(dataDir, `yonga.db${ext}`));
+  }
+  const db = new DatabaseSync(join(dataDir, 'yonga.db'));
   db.exec(`
     PRAGMA journal_mode = WAL;
     PRAGMA synchronous = NORMAL;
@@ -193,8 +197,8 @@ function migrate(db: Db): void {
   const current = row.user_version;
   if (current > migrations.length) {
     throw new Error(
-      `Veritabanı şeması (${current}) bu sürümün tanıdığından (${migrations.length}) yeni; daha yeni bir Ajan sürümüyle yükseltilmiş. ` +
-        'Önceki sürüme dönülüyorsa güncelleme öncesi yedek geri yüklenmelidir: ajan-kurulum geri-al --veri-geri-yukle',
+      `Veritabanı şeması (${current}) bu sürümün tanıdığından (${migrations.length}) yeni; daha yeni bir Yonga sürümüyle yükseltilmiş. ` +
+        'Önceki sürüme dönülüyorsa güncelleme öncesi yedek geri yüklenmelidir: yonga-kurulum geri-al --veri-geri-yukle',
     );
   }
   for (let v = current; v < migrations.length; v++) {

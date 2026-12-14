@@ -3,7 +3,7 @@
 //   - bilinen GCC'ye özgü bayraklar atılır,
 //   - --target=arm-none-eabi eklenir (int/pointer boyları ve önceden tanımlı makrolar doğru olsun),
 //   - GCC'nin newlib başlık klasörleri -isystem olarak eklenir (GCC'nin kendi iç başlıkları hariç; clang'ınkiler kullanılır).
-// Sonuç projenin .ajan/cdb/ klasörüne yazılır; özgün dosyaya dokunulmaz.
+// Sonuç projenin .yonga/cdb/ klasörüne yazılır; özgün dosyaya dokunulmaz.
 import { execFile } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';

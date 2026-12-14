@@ -17,11 +17,11 @@ burada: hangi ayarın nerede durduğu, nasıl ölçüleceği, RTX 4000 Ada (20 G
 ## 0. Kısa yol
 
 ```
-1. Temel ölçüm al            ajan-olcum hiz --hedef http://127.0.0.1:8800 --model ana --baglam 1k,8k,32k --tekrar 3
-2. Tek bir şeyi değiştir     C:\Ajan\sunucu\motor\yerel-ayar.json
-3. Uygula                    ajan-kurulum modeller-kur
+1. Temel ölçüm al            yonga-olcum hiz --hedef http://127.0.0.1:8800 --model ana --baglam 1k,8k,32k --tekrar 3
+2. Tek bir şeyi değiştir     C:\Yonga\sunucu\motor\yerel-ayar.json
+3. Uygula                    yonga-kurulum modeller-kur
 4. Aynı ölçümü tekrarla      (1. adımdaki komut)
-5. Kaliteyi denetle          ajan-olcum gorev --hedef profil:ajan --tekrar 3
+5. Kaliteyi denetle          yonga-olcum gorev --hedef profil:yonga --tekrar 3
 6. Sonucu yaz                yerel-ayar.json içindeki "aciklama" alanına ve §7'deki tabloya
 ```
 
@@ -33,12 +33,12 @@ Her seferinde **tek** değişiklik. İki şeyi birden değiştirirseniz hangisin
 
 | Ne | Nerede | Güncellemede |
 |----|--------|--------------|
-| Katman, model seti, varsayılan bağlam/KV/örnekleme | `C:\Ajan\modeller\katalog.json` (model paketiyle gelir) | Yeni model paketiyle değişir |
-| **Bu bilgisayara özel motor ayarı** | `C:\Ajan\sunucu\motor\yerel-ayar.json` (sizin yazdığınız dosya) | **Korunur** |
+| Katman, model seti, varsayılan bağlam/KV/örnekleme | `C:\Yonga\modeller\katalog.json` (model paketiyle gelir) | Yeni model paketiyle değişir |
+| **Bu bilgisayara özel motor ayarı** | `C:\Yonga\sunucu\motor\yerel-ayar.json` (sizin yazdığınız dosya) | **Korunur** |
 | Profil davranışı: düşünme bütçesi, zaman aşımları, istek varsayılanları | Web → Yönetim → Modeller → profil kartı → **Ayarlar** | Veritabanında, korunur |
-| Ajanın eforu, adım sınırı | `%USERPROFILE%\.ajan\config.json` ya da `ajan --efor …` | Korunur |
+| Ajanın eforu, adım sınırı | `%USERPROFILE%\.yonga\config.json` ya da `yonga --efor …` | Korunur |
 
-`C:\Ajan` varsayılan sunucu klasörüdür (kurulumda başka bir yer seçildiyse orası).
+`C:\Yonga` varsayılan sunucu klasörüdür (kurulumda başka bir yer seçildiyse orası).
 
 **Elle düzenlenmeyecek dosyalar:** `sunucu\motor\modeller.ini`, `motor.json`, `plan.json`. Bunları kurulum üretir ve her
 `modeller-kur` komutunda yeniden yazar. Elle yapılan değişiklik ilk güncellemede kaybolur. Kalıcı ayar `yerel-ayar.json`'a yazılır.
@@ -77,25 +77,25 @@ Bu örnek bir biçim örneğidir, ölçülmüş bir öneri değildir.
 - Roller: `ana`, `hizli`, `yuksek`, `derin`, `yedek`, `embedding`, `rerank`. Katmanda olmayan bir rol yazılırsa hata
   verir; `hizli`, `yuksek`, `derin` ve `yedek` `model` verilerek eklenebilir (§5). K0'da derin ayrı bir model
   değildir; derin ayarlarını `ana` altına yazın ya da `"derin": { "model": … }` ile ayrı model verin. Katalogda olmayan
-  bir modeli role vermek için: `ajan-kurulum modeller-ekle --model <rol>=<dosya>` ([KURULUM.md §3.1.1](KURULUM.md)).
+  bir modeli role vermek için: `yonga-kurulum modeller-ekle --model <rol>=<dosya>` ([KURULUM.md §3.1.1](KURULUM.md)).
 - `genel` ve `ek` anahtarları llama-server'ın **uzun seçenek adlarıdır, baştaki `--` olmadan**: `"n-cpu-moe": 10`,
   `"ubatch-size": 2048`. Değerler metin, sayı ya da `true`/`false` olabilir. `false` yazılan bayrak eklenmez.
 - Kurulumun yönettiği anahtarlar yazılamaz: `model`, `mmproj`, `ctx-size` (yerine `baglam`), `parallel` (yerine
   `paralel`), `host`, `port`, `alias`, `load-on-startup`, `models-*`, `api-key`. Bunlardan biri yazılırsa açık bir hata mesajı çıkar.
-- Seçeneklerin tamamı: `C:\Ajan\motor\<sürüm>\llama-server.exe --help`. Yalnızca o sürümde olan seçenekleri kullanın.
+- Seçeneklerin tamamı: `C:\Yonga\motor\<sürüm>\llama-server.exe --help`. Yalnızca o sürümde olan seçenekleri kullanın.
   Motor güncellenince adlar değişebilir; günlükte "unknown argument" görürseniz o anahtarı kaldırın.
 
-**Uygulamak için:** `ajan-kurulum modeller-kur` (paket vermeden). Bu komut:
+**Uygulamak için:** `yonga-kurulum modeller-kur` (paket vermeden). Bu komut:
 
 1. Planı yeniden üretir ve günlüğe "Yerel motor ayarı uygulandı" yazar.
 2. Motorları yeni plana geçirir. Ana model yeniden yüklenirken birkaç dakika yanıt gelmeyebilir.
 3. Gateway'deki bağlam ve eşzamanlılık bilgisini günceller. Bunun için yönetici parolası sorulur; vermezseniz sonra
-   `ajan-kurulum modelleri-tanimla` çalıştırın.
+   `yonga-kurulum modelleri-tanimla` çalıştırın.
 
 **Dosya bozuksa** (yazım hatası, yasak anahtar, olmayan rol) plan yazılmaz ve hata mesajı neyin yanlış olduğunu söyler.
-Motor eski planla çalışmayı sürdürür. `ajan-kurulum bagimliliklar` da aynı hatayı "modeller" satırında gösterir.
+Motor eski planla çalışmayı sürdürür. `yonga-kurulum bagimliliklar` da aynı hatayı "modeller" satırında gösterir.
 
-**Geri almak için:** dosyayı silin (ya da adını değiştirin) ve `ajan-kurulum modeller-kur` çalıştırın.
+**Geri almak için:** dosyayı silin (ya da adını değiştirin) ve `yonga-kurulum modeller-kur` çalıştırın.
 
 ---
 
@@ -106,13 +106,13 @@ Motor eski planla çalışmayı sürdürür. `ajan-kurulum bagimliliklar` da ayn
 Sunucu PC'nin kendisinde çalıştırın (router yalnızca 127.0.0.1'i dinler):
 
 ```
-ajan-olcum hiz --hedef http://127.0.0.1:8800 --model ana --baglam 1k,8k,32k,64k --eszamanli 1 --tekrar 3 --cikti C:\olcum
+yonga-olcum hiz --hedef http://127.0.0.1:8800 --model ana --baglam 1k,8k,32k,64k --eszamanli 1 --tekrar 3 --cikti C:\olcum
 ```
 
 - Router'da modeller rol adıyla çağrılır: `--model ana`, `--model derin`, `--model yedek`. Başka bir rolü ölçmek o
   modeli yükler. K1.5'te aynı anda tek model yüklü durur; geçiş birkaç on saniye sürebilir.
 - Düşünme kapalı ölçmek için (cmd penceresinde): `--govde "{\"chat_template_kwargs\":{\"enable_thinking\":false}}"`.
-- Gateway üzerinden ölçüm (kuyruk ve ağ dahil): `--hedef http://127.0.0.1:8780 --model ajan --anahtar-env AJAN_ANAHTAR`.
+- Gateway üzerinden ölçüm (kuyruk ve ağ dahil): `--hedef http://127.0.0.1:8780 --model yonga --anahtar-env YONGA_ANAHTAR`.
 
 Okunacak üç değer:
 
@@ -132,11 +132,11 @@ Kurallar:
 
 ```
 nvidia-smi --query-gpu=memory.used,memory.total,temperature.gpu,clocks.sm --format=csv -l 2
-ajan-kurulum motor gunluk router
+yonga-kurulum motor gunluk router
 ```
 
 Motor açılışta günlüğe şunları yazar: `--fit`'in kararı (kaç katman/uzman GPU'da), KV önbellek boyutu (MiB) ve bellek
-yetmezse hata. Günlük dosyaları: `C:\Ajan\sunucu\gunluk\motor-router-*.log`.
+yetmezse hata. Günlük dosyaları: `C:\Yonga\sunucu\gunluk\motor-router-*.log`.
 
 RTX 4000 Ada tek yuvalı ve üfleyici soğutmalı bir karttır. Uzun ölçümde sıcaklık ve saat hızını izleyin. Saat düşüyorsa
 sorun ayarda değil, kasanın hava akışındadır.
@@ -146,8 +146,8 @@ sorun ayarda değil, kasanın hava akışındadır.
 Hız kazancı kaliteyi düşürmemeli. KV nicemleme, örnekleme ve model değişikliğinde bunu mutlaka denetleyin:
 
 ```
-ajan-olcum gorev --hedef profil:ajan --tekrar 3 --cikti C:\olcum
-ajan-olcum karsilastir C:\olcum\gorev-<önce> C:\olcum\gorev-<sonra> --cikti kiyas.md
+yonga-olcum gorev --hedef profil:yonga --tekrar 3 --cikti C:\olcum
+yonga-olcum karsilastir C:\olcum\gorev-<önce> C:\olcum\gorev-<sonra> --cikti kiyas.md
 ```
 
 Görev seti C/C++ gömülü işlerden oluşur: sürücü, ISR, protokol, DSP, inceleme, MISRA, QEMU. Tamamı yerel modelde saatler
@@ -266,7 +266,7 @@ K1.5 varsayılanı (efor başına model):
 - **hizli:** Qwen3.5-9B (tamamen GPU'da, en hızlı).
 - **ana (normal):** 35B-A3B (akıcı, görsel girdi).
 - **yuksek:** Qwen4-35B-A3B (en yeni model, görsel girdi).
-- **derin:** yoğun 27B (uzun ajan oturumlarında daha güvenilir).
+- **derin:** yoğun 27B (uzun yonga oturumlarında daha güvenilir).
 - **yedek:** gpt-oss-20b (farklı aile; ana çökerse devreye girer).
 
 **Eforun kendi modelini değiştirmek ya da kapatmak.** Rol, ana ile aynı modeli gösterirse ayrı bölüm yazılmaz ve o efor
@@ -279,15 +279,15 @@ ana modeli kullanır (model değişimi olmaz):
 - 32 GB RAM'li PC'de ya da Qwen4 bu motor sürümünde bozuk çıktı veriyorsa `yuksek`'i böyle ana'ya çevirin.
 - Katmanında hızlı/yüksek rolü olmayan bir PC'ye (ör. K2) eklemek için `model` verin: `"hizli": { "model":
   "qwen3.5-9b-q4km", "baglam": 32768 }`. Dosyaları kurulu olmalıdır (o modeli içeren model paketi).
-- Hangi modelin hangi eforda kullanıldığını `ajan modeller` ya da web sohbetindeki model seçici gösterir.
+- Hangi modelin hangi eforda kullanıldığını `yonga modeller` ya da web sohbetindeki model seçici gösterir.
 
-**Tek seferlik seçim** için `yerel-ayar.json` gerekmez: model seçicide (web sohbet, `ajan ui`), `ajan --model <ad>` ya
+**Tek seferlik seçim** için `yerel-ayar.json` gerekmez: model seçicide (web sohbet, `yonga ui`), `yonga --model <ad>` ya
 da oturumda `/model <ad>` ile seçilen model önce denenir. Düşünme bütçesi ve zaman aşımları yine eforun profilinden gelir.
 
-**35B-A3B'nin bilinen zayıflığı:** çok uzun ajan oturumlarında aynı araç çağrısını tekrar tekrar yapabiliyor (döngü).
+**35B-A3B'nin bilinen zayıflığı:** çok uzun yonga oturumlarında aynı araç çağrısını tekrar tekrar yapabiliyor (döngü).
 Ajan günlüğünde aynı `read_file` ya da `run_command` art arda görülüyorsa sırasıyla şunları deneyin:
 
-1. **Uzun işleri derin eforla verin:** `ajan --efor derin` ya da `ajan is baslat … --efor derin`. Bu yoğun 27B'yi kullanır.
+1. **Uzun işleri derin eforla verin:** `yonga --efor derin` ya da `yonga is baslat … --efor derin`. Bu yoğun 27B'yi kullanır.
 2. **Ana modele tekrar cezası:**
    `"ana": { "ornekleme": { "presence-penalty": 1.0 } }`. Kodda tekrar doğaldır; değer büyüdükçe kod kalitesi düşebilir.
    1,5'i aşmayın ve kalite ölçümü yapın.
@@ -311,7 +311,7 @@ Başka bir model (ör. Qwen3-Coder-Next) yalnızca o modeli içeren bir model pa
 | yüksek | yuksek | Qwen4-35B-A3B | 32.768 token, `max_tokens` 65.536 | 1800 / 600 sn |
 | derin | derin | Qwen3.6-27B | sınırsız | 3600 / 1800 sn |
 
-Eski istemciler yüksek eforu `ajan`/`sohbet` profiline `x-ajan-efor: yuksek` başlığıyla gönderir; o zaman o profilin
+Eski istemciler yüksek eforu `ajan`/`sohbet` profiline `x-yonga-efor: yuksek` başlığıyla gönderir; o zaman o profilin
 "yüksek" alanları geçerlidir ve ana model kullanılır. Ajan, Gateway'de `yuksek` profili yoksa kendiliğinden bu yola döner.
 
 Sohbet profili: normal 4.096, yüksek 16.384.
@@ -343,10 +343,10 @@ bütçesi, ilk yanıt ve durma zaman aşımı, istek varsayılanları (JSON), y�
 
 ### 6.3 Ajan
 
-`%USERPROFILE%\.ajan\config.json`:
+`%USERPROFILE%\.yonga\config.json`:
 
 - `efor`: varsayılan efor.
-- `model`: `"otomatik"` (eforun modeli) ya da `ajan modeller`'in listelediği bir ad. Her oturum için `--model` ya da
+- `model`: `"otomatik"` (eforun modeli) ya da `yonga modeller`'in listelediği bir ad. Her oturum için `--model` ya da
   `/model` ile de değişir.
 - `yuksekProfili`: yüksek eforun Gateway profili (varsayılan `yuksek`).
 - `maksAdim` ve `baglamSiniri`: **"otomatik"** bırakın. Ajan gerçek bağlamı Gateway'den öğrenir ve `modeller-kur`
@@ -385,13 +385,13 @@ Sonuç tablosu (doldurulacak):
 
 Aynı ayar bütün RTX 4000 Ada'larda işe yarıyorsa iki yol vardır:
 
-- **`yerel-ayar.json` dosyasını kopyalamak.** Her PC'ye aynı dosya konur, sonra `ajan-kurulum modeller-kur`
+- **`yerel-ayar.json` dosyasını kopyalamak.** Her PC'ye aynı dosya konur, sonra `yonga-kurulum modeller-kur`
   çalıştırılır. `ek` ve `genel` gibi ayarlar yalnızca bu yolla taşınır.
 - **Kataloğa işlemek.** Bağlam, KV, `paralel` ve `fitPayiMiB` katmanın kendi alanlarıdır:
   1. Depodaki `packages/kurulum/src/katalog.json` dosyasında K1.5'i güncelleyin; ölçüldüyse `dogrulandi: true`.
   2. Katalogdaki `surum` değerini artırın.
   3. Model paketini yeniden üretin: `npm run paket -- model-paketi --katman K1.5 <model klasörü>`.
-  4. Sunucularda `ajan-kurulum modeller-kur <paket>`.
+  4. Sunucularda `yonga-kurulum modeller-kur <paket>`.
 
   Uygulama paketi de yeni kataloğu taşır; katman önerisi yeni kurulumlarda doğru çıkar.
 
@@ -425,7 +425,7 @@ beslemesinden** gelir (MODELLER.md §6):
 - QEMU/Renode testleri,
 - belge araması (RAG).
 
-İnce ayar ancak `ajan-olcum gorev` sonuçları belirli bir alanda kalıcı bir zayıflık gösterirse düşünülür.
+İnce ayar ancak `yonga-olcum gorev` sonuçları belirli bir alanda kalıcı bir zayıflık gösterirse düşünülür.
 
 Yapılacaksa:
 
@@ -436,12 +436,12 @@ Yapılacaksa:
   raporlanmıştır.
 - **Veri:** ekibin kendi kodu ve standardı. Düzeltilmiş hatalar (önce/sonra), inceleme yorumları, iç kodlama kuralları.
   Değerlendirme için ayrılan görevler **asla** eğitime girmez; `olcum/gorevler` ile örtüşen veri ayıklanır.
-- **Ölçüm:** aynı görev setiyle önce ve sonra `ajan-olcum gorev --tekrar 3`, `karsilastir` ile kıyas. Kazanç yoksa adaptör
+- **Ölçüm:** aynı görev setiyle önce ve sonra `yonga-olcum gorev --tekrar 3`, `karsilastir` ile kıyas. Kazanç yoksa adaptör
   kullanılmaz.
 - **Sunucuya almak** [D]:
   1. Adaptörü llama.cpp'nin `convert_lora_to_gguf.py` betiğiyle GGUF'a çevirin. Bu, internetli makinede ve **sunucudaki
      model dosyasıyla aynı taban** ile yapılır.
   2. Adaptörü sunucuya kopyalayın, özetini (SHA-256) not edin.
-  3. `"ana": { "ek": { "lora": "C:/Ajan/modeller/lora/adaptor.gguf" } }` yazın ve `ajan-kurulum modeller-kur` çalıştırın.
+  3. `"ana": { "ek": { "lora": "C:/Yonga/modeller/lora/adaptor.gguf" } }` yazın ve `yonga-kurulum modeller-kur` çalıştırın.
 
   Taban model değişirse (yeni model paketi) adaptör geçersiz olur.

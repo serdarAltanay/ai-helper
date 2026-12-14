@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { FolderListing, RecentFolder } from '@ajan/protocol';
+import type { FolderListing, RecentFolder } from '@yonga/protocol';
 import { agentApi, ApiError } from '../../api.ts';
 import { IconFolder, IconRight, IconUp, IconX } from '../../icons.tsx';
 import type { Notify } from '../../App.tsx';

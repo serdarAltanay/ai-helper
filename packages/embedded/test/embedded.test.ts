@@ -6,7 +6,7 @@ import path from 'node:path';
 import {
   buildMemoryReport,
   detectProject,
-  draftAjanMd,
+  draftYongaMd,
   formatDiagnostics,
   inferCommands,
   parseCommands,
@@ -269,7 +269,7 @@ test('ELF + linker script: .data hem FLASH hem RAM sayılır, .bss yalnız RAM; 
   assert.deepEqual([r3.totals.image, r3.totals.ram], [0x1188 + 0x100, 0x500]);
 });
 
-test('AJAN.md komutları, proje tanıma, çıkarım ve taslak', () => {
+test('YONGA.md komutları, proje tanıma, çıkarım ve taslak', () => {
   const cmds = parseCommands(
     [
       '# Notlar',
@@ -289,7 +289,7 @@ test('AJAN.md komutları, proje tanıma, çıkarım ve taslak', () => {
   );
   assert.deepEqual(cmds, { derleme: 'cmake --build build --target fw', analiz: 'cppcheck --enable=warning src', elf: 'build/fw.elf' });
 
-  const dir = mkdtempSync(path.join(tmpdir(), 'ajan-proje-'));
+  const dir = mkdtempSync(path.join(tmpdir(), 'yonga-proje-'));
   try {
     const w = (rel: string, text = '') => {
       mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
@@ -322,7 +322,7 @@ test('AJAN.md komutları, proje tanıma, çıkarım ve taslak', () => {
 
     const inf = inferCommands(p, [{ id: 'ninja', path: 'ninja', version: null, source: 'PATH' }]);
     assert.equal(inf.derleme, 'cmake --build build');
-    const md = draftAjanMd(p, []);
+    const md = draftYongaMd(p, []);
     assert.match(md, /- MCU: STM32F407VGTx \(tahmin\)/);
     assert.match(md, /USER CODE BEGIN/);
     assert.match(md, /FromISR/);

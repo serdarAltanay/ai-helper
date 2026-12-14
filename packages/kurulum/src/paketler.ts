@@ -2,9 +2,9 @@
 //
 // Teslim diski:
 //   KUR.cmd
-//   ajan-<sürüm>-win32-x64\                      uygulama paketi (kur.cmd, node, app)
-//   ajan-motor-b13007-cuda12.4-win32-x64\       motor\llama-server.exe + DLL'ler
-//   ajan-modeller-K2-2026.12.1\                 katalog.json + modeller\<model kimliği>\<dosya>.gguf
+//   yonga-<sürüm>-win32-x64\                      uygulama paketi (kur.cmd, node, app)
+//   yonga-motor-b13007-cuda12.4-win32-x64\       motor\llama-server.exe + DLL'ler
+//   yonga-modeller-K2-2026.12.1\                 katalog.json + modeller\<model kimliği>\<dosya>.gguf
 // Hepsi aynı anahtarla imzalı (MANIFEST.json + MANIFEST.sig, dosya başına SHA-256).
 //
 // Kurulumda:
@@ -134,7 +134,7 @@ export async function buildEnginePackage(o: {
   if (!llamaCpp) throw new PackageError('llama.cpp sürümü okunamadı; --llama b13007 biçiminde verin.');
   const meta: EngineMeta = { llamaCpp, arka, ...(arka === 'cuda' ? { cuda: o.cuda } : {}) };
   const surum = engineVersion(meta);
-  const dir = path.join(o.outDir, `ajan-motor-${llamaCpp}-${arka}${meta.cuda ?? ''}-${PLATFORM}`);
+  const dir = path.join(o.outDir, `yonga-motor-${llamaCpp}-${arka}${meta.cuda ?? ''}-${PLATFORM}`);
   freshDir(dir, o.overwrite);
   o.log(`Kopyalanıyor: ${o.source}`);
   copyTree(o.source, path.join(dir, 'motor'));
@@ -143,7 +143,7 @@ export async function buildEnginePackage(o: {
   if (process.platform === 'win32' && o.crt !== null && !VC_DLL.every((f) => existsSync(path.join(motorDir, f)))) {
     const crt = o.crt ?? vsCrtKlasoru();
     if (!crt) {
-      o.log('UYARI: Visual Studio CRT klasörü bulunamadı; VC++ çalışma zamanı motor paketine eklenmedi (hedefte ajan-bagimliliklar paketi gerekir). --crt <klasör> ile verin.');
+      o.log('UYARI: Visual Studio CRT klasörü bulunamadı; VC++ çalışma zamanı motor paketine eklenmedi (hedefte yonga-bagimliliklar paketi gerekir). --crt <klasör> ile verin.');
     } else {
       for (const f of VC_DLL) {
         if (!existsSync(path.join(crt, f))) throw new PackageError(`${crt} içinde ${f} yok.`);
@@ -154,12 +154,12 @@ export async function buildEnginePackage(o: {
   }
   writeFileSync(
     path.join(dir, 'BENIOKU.txt'),
-    `Ajan motor paketi: llama.cpp ${llamaCpp} (${arka}${meta.cuda ? ` ${meta.cuda}` : ''}, ${PLATFORM})\r\n\r\n` +
+    `Yonga motor paketi: llama.cpp ${llamaCpp} (${arka}${meta.cuda ? ` ${meta.cuda}` : ''}, ${PLATFORM})\r\n\r\n` +
       `İlk kurulumda KUR.cmd bu paketi kendisi bulur. Sonradan motor güncellemek için (yönetici olarak):\r\n` +
-      `  ajan-kurulum motor-kur "<bu klasör>"\r\n` +
+      `  yonga-kurulum motor-kur "<bu klasör>"\r\n` +
       (arka === 'cuda' ? `\r\nNVIDIA sürücüsü en az CUDA ${meta.cuda} desteklemeli (nvidia-smi başlığında görünür).\r\n` : ''),
   );
-  const manifest = await signPackage(dir, o.keyFile, { urun: 'ajan-motor', surum, motor: meta }, o.log);
+  const manifest = await signPackage(dir, o.keyFile, { urun: 'yonga-motor', surum, motor: meta }, o.log);
   o.log(`Tamam: motor ${surum}, ${Object.keys(manifest.dosyalar).length} dosya, ${gb(totalSize(manifest))}`);
   return { dir, manifest };
 }
@@ -225,7 +225,7 @@ export async function installEngine(o: { inst: Install; packageDir: string; cuda
   const { inst, log } = o;
   const dir = path.resolve(o.packageDir);
   const { manifest: m } = readSignedManifest(dir, inst.trustedKey());
-  checkManifest(m, 'ajan-motor');
+  checkManifest(m, 'yonga-motor');
   const meta = m.motor;
   log(`Motor paketi: llama.cpp ${meta?.llamaCpp ?? '?'} (${meta?.arka ?? '?'}${meta?.cuda ? ` ${meta.cuda}` : ''}), ${gb(totalSize(m))}`);
   if (meta?.arka === 'cuda' && meta.cuda && o.cuda !== undefined) {
@@ -255,7 +255,7 @@ export async function installEngine(o: { inst: Install; packageDir: string; cuda
     renameSync(tmp, target);
     log(`Motor kuruldu: ${target}`);
   }
-  writeAtomic(path.join(target, '.ajan-motor.json'), JSON.stringify({ surum: m.surum, ...meta, olusturma: m.olusturma, anahtar: m.anahtar }, null, 1));
+  writeAtomic(path.join(target, '.yonga-motor.json'), JSON.stringify({ surum: m.surum, ...meta, olusturma: m.olusturma, anahtar: m.anahtar }, null, 1));
   writeAtomic(path.join(inst.engineRoot, 'aktif'), m.surum);
   return { surum: m.surum, dir: target, onceki, meta, degisti };
 }
@@ -313,7 +313,7 @@ export async function buildModelPackage(o: {
   }
   for (const n of plan.notlar) o.log(`  not: ${n}`);
 
-  const dir = path.join(o.outDir, `ajan-modeller-${katman}-${k.surum}`);
+  const dir = path.join(o.outDir, `yonga-modeller-${katman}-${k.surum}`);
   freshDir(dir, o.overwrite);
   let bagli = 0;
   let kopyalanan = 0;
@@ -332,14 +332,14 @@ export async function buildModelPackage(o: {
   writeFileSync(path.join(dir, 'katalog.json'), JSON.stringify(k, null, 2) + '\n');
   writeFileSync(
     path.join(dir, 'BENIOKU.txt'),
-    `Ajan model paketi: ${katman} — ${plan.katman.baslik} (katalog ${k.surum})\r\n\r\n` +
+    `Yonga model paketi: ${katman} — ${plan.katman.baslik} (katalog ${k.surum})\r\n\r\n` +
       found.map((f) => `  ${f.want.modelId}\\${f.want.ad}  ${gb(f.want.boyut)}`).join('\r\n') +
       (plan.eksik.length ? `\r\n\r\nBu pakette olmayan modeller (sistem onlarsız çalışır):\r\n${plan.eksik.map((e) => `  ${e.rol}: ${e.modelAdi}`).join('\r\n')}` : '') +
       `\r\n\r\nİlk kurulumda KUR.cmd bu paketi kendisi bulur. Sonradan model seti değiştirmek için (yönetici olarak):\r\n` +
-      `  ajan-kurulum modeller-kur "<bu klasör>"\r\n`,
+      `  yonga-kurulum modeller-kur "<bu klasör>"\r\n`,
   );
   const ids = [...new Set(found.map((f) => f.want.modelId))];
-  const manifest = await signPackage(dir, o.keyFile, { urun: 'ajan-modeller', surum: k.surum, platform: ANY_PLATFORM, modeller: { katman, katalog: k.surum, modeller: ids } }, o.log);
+  const manifest = await signPackage(dir, o.keyFile, { urun: 'yonga-modeller', surum: k.surum, platform: ANY_PLATFORM, modeller: { katman, katalog: k.surum, modeller: ids } }, o.log);
   const bad = found.filter((f) => f.want.sha256 && manifest.dosyalar[f.rel]?.sha256 !== f.want.sha256);
   if (bad.length) {
     rmSync(dir, { recursive: true, force: true });
@@ -380,7 +380,7 @@ export async function installModels(o: { inst: Install; packageDir: string; mode
   const { inst, log } = o;
   const dir = path.resolve(o.packageDir);
   const { manifest: m } = readSignedManifest(dir, inst.trustedKey());
-  checkManifest(m, 'ajan-modeller');
+  checkManifest(m, 'yonga-modeller');
   const katFile = m.dosyalar['katalog.json'];
   if (!katFile || !m.modeller) throw new PackageError('Model paketinde katalog.json ya da paket bilgisi yok.');
   const katPath = path.join(dir, 'katalog.json');
@@ -469,7 +469,7 @@ export interface FoundPackage {
   platform: string;
   motor?: EngineMeta;
   katman?: string;
-  /** ajan-bagimliliklar paketindeki kurulumların adları */
+  /** yonga-bagimliliklar paketindeki kurulumların adları */
   bagimliliklar?: string[];
   boyut: number;
 }

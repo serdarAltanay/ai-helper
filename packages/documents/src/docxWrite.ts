@@ -345,9 +345,9 @@ export function markdownToDocx(markdown: string, opts: DocxOptions = {}): Buffer
   const settings = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:settings xmlns:w="${W}"><w:defaultTabStop w:val="708"/><w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat></w:settings>`;
   const core =
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">' +
-    `<dc:title>${escapeXml(opts.title ?? '')}</dc:title><dc:creator>${escapeXml(opts.author ?? 'Ajan')}</dc:creator><dc:language>${lang}</dc:language>` +
+    `<dc:title>${escapeXml(opts.title ?? '')}</dc:title><dc:creator>${escapeXml(opts.author ?? 'Yonga')}</dc:creator><dc:language>${lang}</dc:language>` +
     `<dcterms:created xsi:type="dcterms:W3CDTF">${now}</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">${now}</dcterms:modified></cp:coreProperties>`;
-  const app = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>Ajan</Application></Properties>';
+  const app = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>Yonga</Application></Properties>';
   return writeZip([
     { name: '[Content_Types].xml', data: ct },
     { name: '_rels/.rels', data: rels },

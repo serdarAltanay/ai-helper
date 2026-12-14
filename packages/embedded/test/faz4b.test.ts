@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import type { Diagnostic, ProjectSummary } from '@ajan/protocol';
+import type { Diagnostic, ProjectSummary } from '@yonga/protocol';
 import {
   annotateMisra,
   checkElfFits,
@@ -77,7 +77,7 @@ test('clangd oturumu (clangd varsa)', async (t) => {
   const tools = await discoverTools({ noVersion: true });
   const clangd = toolPath(tools, 'clangd');
   if (!clangd) return t.skip('clangd bulunamadı');
-  const root = mkdtempSync(path.join(tmpdir(), 'ajan-clangd-'));
+  const root = mkdtempSync(path.join(tmpdir(), 'yonga-clangd-'));
   try {
     mkdirSync(path.join(root, 'src'));
     mkdirSync(path.join(root, 'inc'));
@@ -146,7 +146,7 @@ const project = (over: Partial<ProjectSummary>): ProjectSummary => ({
   elf: null,
   hasTests: false,
   files: { c: 1, cpp: 0, h: 0, asm: 0 },
-  hasAjanMd: false,
+  hasYongaMd: false,
   commands: {},
   ...over,
 });
@@ -216,7 +216,7 @@ switch (mode) {
 `;
 
 test('simülasyon çalıştırıcısı: çıkış kodu, beklenen çıktı, hata deseni, Unity özeti, süre, iptal, başlatılamama', async () => {
-  const dir = mkdtempSync(path.join(tmpdir(), 'ajan-sim-'));
+  const dir = mkdtempSync(path.join(tmpdir(), 'yonga-sim-'));
   const script = path.join(dir, 'sahte-emulator.cjs');
   writeFileSync(script, FAKE);
   const cwd = path.join(dir, 'sim');
@@ -365,7 +365,7 @@ test('MISRA bulguları: kural metni, kategoriye göre önem, özet', () => {
   assert.equal(misraSummary([d('nullPointer')], set), null);
 });
 
-test('AJAN.md: simülasyon ve MISRA anahtarları', () => {
+test('YONGA.md: simülasyon ve MISRA anahtarları', () => {
   const c = parseCommands('## Komutlar\n- sim: qemu-system-arm -M mps2-an386 -kernel {elf}\n- qemu-machine: netduinoplus2\n- renode-script: sim/kart.resc\n- misra: D:/std/misra.txt\n- sapmalar: docs/sapma.txt\n- misra-sapmalar: (boş)\n');
   assert.deepEqual(c, {
     simulasyon: 'qemu-system-arm -M mps2-an386 -kernel {elf}',

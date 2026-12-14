@@ -1,7 +1,7 @@
 // Kurulum klasörünün düzeni (sunucu ve istemci için aynı):
 //
 //   <kök>\
-//     ajan.cmd, ajan-kurulum.cmd, ajan-sunucu.cmd   sürümden bağımsız başlatıcılar (aktif sürümü okur)
+//     yonga.cmd, yonga-kurulum.cmd, yonga-sunucu.cmd   sürümden bağımsız başlatıcılar (aktif sürümü okur)
 //     aktif                  etkin sürüm adı (tek satır)
 //     surumler\<sürüm>\      paket içeriği: node\, app\, MANIFEST.json, MANIFEST.sig
 //     guvenilir-anahtar.pem  güncellemelerin imzası bu anahtarla doğrulanır (ilk kurulumda paketten alınır)
@@ -56,9 +56,9 @@ export class Install {
     this.root = root;
   }
 
-  /** Çalışan kopyanın kurulum kökü (başlatıcı AJAN_KURULUM_KOKU ortam değişkenini ayarlar). */
+  /** Çalışan kopyanın kurulum kökü (başlatıcı YONGA_KURULUM_KOKU ortam değişkenini ayarlar). */
   static current(): Install | null {
-    const r = process.env.AJAN_KURULUM_KOKU;
+    const r = process.env.YONGA_KURULUM_KOKU;
     return r && existsSync(path.join(r, 'aktif')) ? new Install(r) : null;
   }
 
@@ -182,11 +182,11 @@ export class Install {
   writeLaunchers(role: Role): string[] {
     const written: string[] = [];
     const files: Record<string, string> = {
-      'ajan.cmd': launcher('ajan', 'Ajan komutu. Bu klasor PATH\'e eklenir.'),
-      'ajan-kurulum.cmd': launcher('kurulum', 'Kurulum araci: durum, guncelle, geri-al, dogrula, hizmet-kur.'),
-      'ajan-olcum.cmd': launcher('olcum', 'Olcum duzenegi: hiz, gorev, dogrula-set (bkz. docs\\MODEL-AYARI.md).'),
+      'yonga.cmd': launcher('yonga', 'Yonga komutu. Bu klasor PATH\'e eklenir.'),
+      'yonga-kurulum.cmd': launcher('kurulum', 'Kurulum araci: durum, guncelle, geri-al, dogrula, hizmet-kur.'),
+      'yonga-olcum.cmd': launcher('olcum', 'Olcum duzenegi: hiz, gorev, dogrula-set (bkz. docs\\MODEL-AYARI.md).'),
     };
-    if (hasServer(role)) files['ajan-sunucu.cmd'] = launcher('kurulum denetleyici', 'Gateway (denetleyici ile). Zamanlanmis gorev bunu calistirir.');
+    if (hasServer(role)) files['yonga-sunucu.cmd'] = launcher('kurulum denetleyici', 'Gateway (denetleyici ile). Zamanlanmis gorev bunu calistirir.');
     for (const [name, content] of Object.entries(files)) {
       const f = path.join(this.root, name);
       if (existsSync(f) && readFileSync(f, 'utf8') === content) continue;
@@ -210,11 +210,11 @@ function launcher(target: string, comment: string): string {
     '@echo off',
     `rem ${comment}`,
     'setlocal',
-    'set "AJAN_KOK=%~dp0"',
-    'set /p AJAN_SURUM=<"%AJAN_KOK%aktif"',
-    'set "AJAN_NODE=%AJAN_KOK%surumler\\%AJAN_SURUM%\\node\\node.exe"',
-    `if not exist "%AJAN_NODE%" (echo Ajan kurulumu bozuk: "%AJAN_KOK%surumler\\%AJAN_SURUM%" bulunamadi. 1>&2 & exit /b 1)`,
-    `"%AJAN_NODE%" --disable-warning=ExperimentalWarning "%AJAN_KOK%surumler\\%AJAN_SURUM%\\app\\baslat.mjs" ${target} %* & call exit /b %%ERRORLEVEL%%`,
+    'set "YONGA_KOK=%~dp0"',
+    'set /p YONGA_SURUM=<"%YONGA_KOK%aktif"',
+    'set "YONGA_NODE=%YONGA_KOK%surumler\\%YONGA_SURUM%\\node\\node.exe"',
+    `if not exist "%YONGA_NODE%" (echo Yonga kurulumu bozuk: "%YONGA_KOK%surumler\\%YONGA_SURUM%" bulunamadi. 1>&2 & exit /b 1)`,
+    `"%YONGA_NODE%" --disable-warning=ExperimentalWarning "%YONGA_KOK%surumler\\%YONGA_SURUM%\\app\\baslat.mjs" ${target} %* & call exit /b %%ERRORLEVEL%%`,
     '',
   ].join('\r\n');
   if (!/^[\x20-\x7e\r\n]*$/.test(text)) throw new Error('Başlatıcı yalnızca ASCII içermeli.');

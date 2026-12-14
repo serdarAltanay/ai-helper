@@ -13,7 +13,7 @@ export type AgentMode = 'sor' | 'otomatik' | 'plan';
  * Efor seviyesi (Gateway profili ve istek varsayılanları):
  *  - hizli:  hızlı profil, düşünme kapalı — soru-cevap, küçük düzeltme
  *  - normal: ajan profili — günlük iş
- *  - yuksek: ajan profili + `x-ajan-efor: yuksek` (büyük düşünme bütçesi) — zor hata, tasarım
+ *  - yuksek: ajan profili + `x-yonga-efor: yuksek` (büyük düşünme bütçesi) — zor hata, tasarım
  *  - derin:  derin profili (en büyük model, en geniş bağlam) — saatler süren iş
  */
 export type AgentEffort = 'hizli' | 'normal' | 'yuksek' | 'derin';
@@ -158,7 +158,7 @@ export interface NavItem {
 
 /**
  * Oturum olayları. `delta`, `reasoning`, `assistant_start` geçicidir (diske yazılmaz);
- * diğerleri `.ajan/sessions/<id>.jsonl` dosyasına satır satır yazılır ve oturum bunlardan yeniden kurulur.
+ * diğerleri `.yonga/sessions/<id>.jsonl` dosyasına satır satır yazılır ve oturum bunlardan yeniden kurulur.
  */
 export type AgentEvent =
   | { t: 'session'; id: string; root: string; mode: AgentMode; created: string; version: string; effort?: AgentEffort }
@@ -255,20 +255,20 @@ export interface UndoResult {
   conflicts: string[];
 }
 
-// ---------------------------------------------------------------- arka plan işleri (ajan is …)
+// ---------------------------------------------------------------- arka plan işleri (yonga is …)
 
 /**
  *  - basliyor:     süreç başlatıldı, henüz ilk durum yazılmadı
  *  - calisiyor:    süreç canlı
  *  - bitti:        model işi tamamladı (turu kendisi bitirdi)
  *  - suresi-doldu: verilen süre bitti, iş durduruldu
- *  - durduruldu:   kullanıcı durdurdu (ajan is durdur)
+ *  - durduruldu:   kullanıcı durdurdu (yonga is durdur)
  *  - hata:         model ya da ajan hatası (yeniden deneme penceresi doldu vb.)
- *  - kesildi:      süreç beklenmedik biçimde sonlandı (çökme, bilgisayar kapandı) — `ajan is devam` ile sürer
+ *  - kesildi:      süreç beklenmedik biçimde sonlandı (çökme, bilgisayar kapandı) — `yonga is devam` ile sürer
  */
 export type JobStatus = 'basliyor' | 'calisiyor' | 'bitti' | 'suresi-doldu' | 'durduruldu' | 'hata' | 'kesildi';
 
-/** `<proje>/.ajan/isler/<id>/durum.json` */
+/** `<proje>/.yonga/isler/<id>/durum.json` */
 export interface JobState {
   surum: 1;
   id: string;
@@ -299,7 +299,7 @@ export interface JobState {
   kopma: number;
   /** Adım sınırına gelip kendiliğinden devam etme sayısı. */
   devam: number;
-  /** `ajan is devam` ile yeniden başlatma sayısı. */
+  /** `yonga is devam` ile yeniden başlatma sayısı. */
   yenidenBaslatma: number;
   /** Son olayın kısa açıklaması. */
   sonEtkinlik: string | null;

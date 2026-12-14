@@ -1,21 +1,21 @@
-// Uzun (saatler süren) arka plan işleri:  ajan is baslat|devam|liste|durum|izle|durdur
+// Uzun (saatler süren) arka plan işleri:  yonga is baslat|devam|liste|durum|izle|durdur
 //
-//   <proje>/.ajan/isler/<id>/durum.json   iş durumu (JobState); süreç canlıyken en çok 15 sn'de bir güncellenir
-//   <proje>/.ajan/isler/<id>/gunluk.txt   okunur olay günlüğü (araçlar, kopmalar, tur özetleri)
-//   <proje>/.ajan/isler/<id>/rapor.md     iş bitince (ya da durunca) yazılan rapor
-//   <proje>/.ajan/isler/<id>/surec.log    çalıştırıcı sürecin kendi hata çıktısı (yalnızca çökme incelemesi için)
-//   <proje>/.ajan/isler/<id>/durdur       varsa çalıştırıcı işi düzgünce durdurur (ajan is durdur yazar)
+//   <proje>/.yonga/isler/<id>/durum.json   iş durumu (JobState); süreç canlıyken en çok 15 sn'de bir güncellenir
+//   <proje>/.yonga/isler/<id>/gunluk.txt   okunur olay günlüğü (araçlar, kopmalar, tur özetleri)
+//   <proje>/.yonga/isler/<id>/rapor.md     iş bitince (ya da durunca) yazılan rapor
+//   <proje>/.yonga/isler/<id>/surec.log    çalıştırıcı sürecin kendi hata çıktısı (yalnızca çökme incelemesi için)
+//   <proje>/.yonga/isler/<id>/durdur       varsa çalıştırıcı işi düzgünce durdurur (yonga is durdur yazar)
 //
 // İş, terminalden bağımsız (detached) bir süreçte çalışır: terminal kapansa da sürer. Model istekleri
-// `x-ajan-oncelik: arka-plan` başlığıyla gider (Gateway etkileşimli istekleri öne alır). Adım sınırına gelince
+// `x-yonga-oncelik: arka-plan` başlığıyla gider (Gateway etkileşimli istekleri öne alır). Adım sınırına gelince
 // süre bitene kadar kendiliğinden yeni turla devam eder. Süreç çökerse durum "kesildi" görünür ve
-// `ajan is devam <id>` aynı oturumdan sürdürür.
+// `yonga is devam <id>` aynı oturumdan sürdürür.
 import { spawn } from 'node:child_process';
 import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { AgentEffort, AgentEvent, AgentMode, JobState, JobStatus, TurnSummary } from '@ajan/protocol';
-import { AgentSession, ajanDir, clip, EFFORT_LABEL, isEffort, newSessionId, type AgentHost } from '@ajan/core';
+import type { AgentEffort, AgentEvent, AgentMode, JobState, JobStatus, TurnSummary } from '@yonga/protocol';
+import { AgentSession, ajanDir, clip, EFFORT_LABEL, isEffort, migrateStateDir, newSessionId, type AgentHost } from '@yonga/core';
 import { Home, isMode, projectFolderProblem } from './home.ts';
 import { docsHooks } from './docs.ts';
 
@@ -111,7 +111,8 @@ export function readJob(root: string, id: string): JobState | null {
 }
 
 export function listJobs(root: string): JobState[] {
-  const dir = path.join(root, '.ajan', 'isler');
+  migrateStateDir(root);
+  const dir = path.join(root, '.yonga', 'isler');
   if (!existsSync(dir)) return [];
   return readdirSync(dir)
     .filter((n) => ID_RE.test(n))
@@ -183,13 +184,13 @@ const fmtTime = (iso: string) => new Date(iso).toLocaleString('tr-TR', { hour12:
 /** Çalıştırıcı süreci (main.ts is _calistir <id>) ayrık olarak başlatır. */
 function spawnRunner(root: string, id: string): number | null {
   const main = fileURLToPath(new URL('./main.ts', import.meta.url));
-  // --watch* bayrakları (geliştirmede ajan ui) çocuğa geçmesin: iş dosya değişince yeniden başlamamalı.
+  // --watch* bayrakları (geliştirmede yonga ui) çocuğa geçmesin: iş dosya değişince yeniden başlamamalı.
   const execArgv = process.execArgv.filter((a) => !a.startsWith('--watch'));
-  // Kurulu pakette @ajan/* adları yalnızca app\baslat.mjs'nin çözücüsüyle bulunur (node_modules bağlantısı yok):
+  // Kurulu pakette @yonga/* adları yalnızca app\baslat.mjs'nin çözücüsüyle bulunur (node_modules bağlantısı yok):
   // çocuk süreç de baslat.mjs üzerinden açılır.
-  const paket = process.env.AJAN_PAKET_DIZINI;
+  const paket = process.env.YONGA_PAKET_DIZINI;
   const baslat = paket ? path.join(paket, 'app', 'baslat.mjs') : null;
-  const args = baslat && existsSync(baslat) ? ['--disable-warning=ExperimentalWarning', baslat, 'ajan'] : [...execArgv, main];
+  const args = baslat && existsSync(baslat) ? ['--disable-warning=ExperimentalWarning', baslat, 'yonga'] : [...execArgv, main];
   const errFd = openSync(path.join(jobDir(root, id), 'surec.log'), 'a');
   try {
     const child = spawn(process.execPath, [...args, 'is', '_calistir', id], {
@@ -266,7 +267,7 @@ export function resumeJob(home: Home, root: string, id: string, durationMs: numb
   const st = readJob(root, id);
   if (!st) throw new Error('İş bulunamadı.');
   if (isActive(st)) throw new Error('İş zaten çalışıyor.');
-  if (st.durum === 'bitti') throw new Error('İş tamamlanmış. Yeni bir iş başlatın ya da oturumu "ajan --devam" ile sürdürün.');
+  if (st.durum === 'bitti') throw new Error('İş tamamlanmış. Yeni bir iş başlatın ya da oturumu "yonga --devam" ile sürdürün.');
   const now = Date.now();
   let deadline = Date.parse(st.bitisHedefi);
   if (durationMs) deadline = now + durationMs;
@@ -389,14 +390,14 @@ function writeReport(st: JobState, lastAnswer: string): void {
     '## Ayrıntı',
     '',
     `- Olay günlüğü: \`gunluk.txt\` (bu klasörde)`,
-    st.oturum ? `- Oturumu terminalde sürdürmek için proje klasöründe: \`ajan --devam ${st.oturum}\`` : '',
-    `- İşin tüm dosya değişikliklerini geri almak için proje klasöründe: \`ajan geri-al 1 --oturum ${st.oturum ?? '<oturum>'}\` (yalnızca son tur için sayı vermeyin)`,
+    st.oturum ? `- Oturumu terminalde sürdürmek için proje klasöründe: \`yonga --devam ${st.oturum}\`` : '',
+    `- İşin tüm dosya değişikliklerini geri almak için proje klasöründe: \`yonga geri-al 1 --oturum ${st.oturum ?? '<oturum>'}\` (yalnızca son tur için sayı vermeyin)`,
     '',
   );
   writeAtomic(path.join(dir, 'rapor.md'), lines.filter((l, i, a) => !(l === '' && a[i - 1] === '')).join('\n'));
 }
 
-/** `ajan is _calistir <id>`: işi bu süreçte yürütür. */
+/** `yonga is _calistir <id>`: işi bu süreçte yürütür. */
 export async function runJobProcess(home: Home, root: string, id: string): Promise<number> {
   const dir = jobDir(root, id);
   const raw = readRaw(root, id);
@@ -427,7 +428,7 @@ export async function runJobProcess(home: Home, root: string, id: string): Promi
 
   const cfg = home.agentConfig({ ...(st.sunucu ? { sunucu: st.sunucu } : {}), ...(st.model ? { model: st.model } : {}) });
   cfg.unattended = true;
-  cfg.extraHeaders = { ...cfg.extraHeaders, 'x-ajan-oncelik': 'arka-plan' };
+  cfg.extraHeaders = { ...cfg.extraHeaders, 'x-yonga-oncelik': 'arka-plan' };
   cfg.retryWindowSec = home.config.isYenidenDenemeSn > 0 ? home.config.isYenidenDenemeSn : 1800;
   cfg.jobInfo = { deadline: fmtTime(st.bitisHedefi) };
 
@@ -582,7 +583,7 @@ function printJob(st: JobState): void {
   const rapor = path.join(jobDir(st.kok, st.id), 'rapor.md');
   if (existsSync(rapor) && !isActive(st)) console.log(c.dim(`  Rapor        ${rapor}`));
   if (st.durum === 'kesildi' || st.durum === 'hata' || st.durum === 'durduruldu' || st.durum === 'suresi-doldu') {
-    console.log(c.dim(`  Sürdürmek    ajan is devam ${st.id} [--sure 4sa]`));
+    console.log(c.dim(`  Sürdürmek    yonga is devam ${st.id} [--sure 4sa]`));
   }
 }
 
@@ -594,12 +595,12 @@ export interface JobsCliOptions {
 }
 
 const USAGE = `Kullanım:
-  ajan is baslat "görev" [--efor derin] [--sure 12sa] [--mod otomatik]
-  ajan is liste                 bu klasördeki işler
-  ajan is durum [kimlik]        ayrıntı (--json ile durum.json)
-  ajan is izle [kimlik]         günlüğü canlı izle (Ctrl+C izlemeyi bırakır, işi durdurmaz)
-  ajan is durdur [kimlik]       işi düzgünce durdur
-  ajan is devam [kimlik]        kesilen/durdurulan işi aynı oturumdan sürdür [--sure 4sa]
+  yonga is baslat "görev" [--efor derin] [--sure 12sa] [--mod otomatik]
+  yonga is liste                 bu klasördeki işler
+  yonga is durum [kimlik]        ayrıntı (--json ile durum.json)
+  yonga is izle [kimlik]         günlüğü canlı izle (Ctrl+C izlemeyi bırakır, işi durdurmaz)
+  yonga is durdur [kimlik]       işi düzgünce durdur
+  yonga is devam [kimlik]        kesilen/durdurulan işi aynı oturumdan sürdür [--sure 4sa]
 Kimlik verilmezse bu klasördeki en son iş kullanılır; kimliğin sonu ya da başı da yeter.`;
 
 export async function runJobsCli(o: JobsCliOptions): Promise<number> {
@@ -651,7 +652,7 @@ export async function runJobsCli(o: JobsCliOptions): Promise<number> {
         console.log(`${c.accent('■')} İş başlatıldı: ${c.bold(st.id)}  ${c.dim(`efor ${EFFORT_LABEL[st.efor]} · mod ${st.mod} · süre ${fmtSpan(dur)}`)}`);
         if (mode === 'sor') console.log(c.yellow('  Uyarı: SOR modunda her dosya değişikliği onay ister; arka plan işinde bunlar reddedilir. --mod otomatik önerilir.'));
         console.log(c.dim(`  Terminali kapatabilirsiniz; iş arka planda sürer.`));
-        console.log(c.dim(`  İzlemek: ajan is izle ${st.id}   Durum: ajan is durum ${st.id}   Durdurmak: ajan is durdur ${st.id}`));
+        console.log(c.dim(`  İzlemek: yonga is izle ${st.id}   Durum: yonga is durum ${st.id}   Durdurmak: yonga is durdur ${st.id}`));
         return 0;
       }
       case 'liste':

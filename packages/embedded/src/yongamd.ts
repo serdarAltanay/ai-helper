@@ -1,9 +1,9 @@
-// AJAN.md: kullanıcının kalıcı proje talimatları. "## Komutlar" bölümü ajanın derleme/test/analiz araçlarına
+// YONGA.md: kullanıcının kalıcı proje talimatları. "## Komutlar" bölümü ajanın derleme/test/analiz araçlarına
 // hangi komutların çalıştırılacağını söyler; diğer bölümler sistem istemine olduğu gibi girer.
 import { existsSync, readFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type { ProjectSummary, ToolchainEntry } from '@ajan/protocol';
+import type { ProjectSummary, ToolchainEntry } from '@yonga/protocol';
 
 const ALIASES: Record<string, string> = {
   derleme: 'derleme',
@@ -76,9 +76,18 @@ export function parseCommands(md: string): Record<string, string> {
   return out;
 }
 
+/** Proje notu dosyası: YONGA.md; yoksa eski adı AJAN.md; ikisi de yoksa null. */
+export function projectNotesPath(root: string): string | null {
+  for (const name of ['YONGA.md', 'AJAN.md']) {
+    const f = path.join(root, name);
+    if (existsSync(f)) return f;
+  }
+  return null;
+}
+
 export function readCommands(root: string): Record<string, string> {
-  const f = path.join(root, 'AJAN.md');
-  if (!existsSync(f)) return {};
+  const f = projectNotesPath(root);
+  if (!f) return {};
   try {
     return parseCommands(readFileSync(f, 'utf8'));
   } catch {
@@ -109,7 +118,7 @@ export interface InferredCommands {
   why: string;
 }
 
-/** AJAN.md'de komut yoksa proje yapısından tahmin. */
+/** YONGA.md'de komut yoksa proje yapısından tahmin. */
 export function inferCommands(p: ProjectSummary, tools: ToolchainEntry[]): InferredCommands {
   const has = (id: string) => tools.some((t) => t.id === id);
   let derleme: string | null = null;
@@ -149,8 +158,8 @@ export function inferCommands(p: ProjectSummary, tools: ToolchainEntry[]): Infer
   return { derleme, test, why };
 }
 
-/** `ajan init` taslağı: tespit edilenleri yazar; kullanıcı düzeltir. */
-export function draftAjanMd(p: ProjectSummary, tools: ToolchainEntry[]): string {
+/** `yonga init` taslağı: tespit edilenleri yazar; kullanıcı düzeltir. */
+export function draftYongaMd(p: ProjectSummary, tools: ToolchainEntry[]): string {
   const inferred = inferCommands(p, tools);
   const v = (id: string) => {
     const t = tools.find((x) => x.id === id);

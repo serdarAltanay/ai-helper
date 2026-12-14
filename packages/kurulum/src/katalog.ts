@@ -196,6 +196,11 @@ export interface YerelAyar {
   fitPayiMiB?: number;
   modelsMax?: number;
   bellekPayiMiB?: number;
+  /**
+   * Motor portlarının ilki: router bu porttan, embedding +1, rerank +2 (varsayılan 8800). Bu portlar bilgisayarda başka
+   * bir programca kullanılıyorsa değiştirin (kurulumda: --motor-portu).
+   */
+  motorPortu?: number;
   /** Bütün sohbet modellerine (ön ayarın [*] bölümü) ek ayarlar */
   genel?: Record<string, EkDeger>;
   roller?: Partial<Record<RolAdi, YerelRolAyari>>;
@@ -234,6 +239,7 @@ export function parseYerelAyar(text: string, kaynak = YEREL_AYAR_DOSYASI): Yerel
   if (!tam(y.fitPayiMiB, 0, 16384)) throw bad('fitPayiMiB 0–16384 olmalı.');
   if (!tam(y.modelsMax, 1, 8)) throw bad('modelsMax 1–8 olmalı.');
   if (!tam(y.bellekPayiMiB, 0, 1048576)) throw bad('bellekPayiMiB 0–1048576 olmalı.');
+  if (!tam(y.motorPortu, 1024, 65533)) throw bad('motorPortu 1024–65533 arasında tam sayı olmalı (router bu port, embedding +1, rerank +2).');
   ekDenetle(y.genel, 'genel', bad);
   if (y.roller !== undefined && (!y.roller || typeof y.roller !== 'object')) throw bad('roller nesne olmalı.');
   for (const [r, ra] of Object.entries(y.roller ?? {})) {
@@ -277,6 +283,11 @@ export interface MotorPortlari {
 }
 export const VARSAYILAN_FIT_PAYI_MIB = 512;
 export const VARSAYILAN_PORTLAR: MotorPortlari = { router: 8800, embedding: 8801, rerank: 8802 };
+
+/** Motor portlarının ilki verildiyse ardışık üç port; yoksa varsayılanlar. */
+export function motorPortlari(ilk?: number): MotorPortlari {
+  return ilk ? { router: ilk, embedding: ilk + 1, rerank: ilk + 2 } : VARSAYILAN_PORTLAR;
+}
 
 /** Gateway'e model sunucusu olarak tanımlanacak bir rol. */
 export interface PlanRolu {
@@ -428,7 +439,7 @@ function yereliUygula(k: Katalog, t0: Katman, y: YerelAyar | undefined): Katman 
 export function motorPlani(k: Katalog, katmanAdi: string, o: PlanSecenekleri): MotorPlani {
   const t = yereliUygula(k, findTier(k, katmanAdi), o.yerel);
   const yerelRol = (r: RolAdi) => o.yerel?.roller?.[r];
-  const ports = o.portlar ?? VARSAYILAN_PORTLAR;
+  const ports = o.portlar ?? motorPortlari(o.yerel?.motorPortu);
   const cores = o.cekirdek ?? os.availableParallelism();
   const auxThreads = Math.max(2, Math.min(8, Math.floor(cores / 4)));
   const routerUrl = `http://127.0.0.1:${ports.router}/v1`;

@@ -38,8 +38,17 @@ const WORKSPACE_DIRS = ['src', 'dev', 'gorevler'];
 /** node_modules kopyalanırken atlanan dosyalar (çalışma anında gerekmez). */
 const SKIP_IN_MODULES = /\.(map|d\.ts|d\.mts|d\.cts)$/i;
 
+/**
+ * Özel imza anahtarı: YONGA_IMZA_ANAHTARI, yoksa ~/.yonga-imza/imza-ozel.pem. Ürünün eski adıyla (Ajan) oluşturulmuş
+ * anahtar (AJAN_IMZA_ANAHTARI ya da ~/.ajan-imza) varsa o kullanılır: kurulu sistemler yalnızca o anahtarı tanır,
+ * yeni anahtar üretmek güncellemeleri bozar.
+ */
 export function defaultKeyFile(): string {
-  return process.env.YONGA_IMZA_ANAHTARI ?? path.join(homedir(), '.yonga-imza', 'imza-ozel.pem');
+  const env = process.env.YONGA_IMZA_ANAHTARI ?? process.env.AJAN_IMZA_ANAHTARI;
+  if (env) return env;
+  const yeni = path.join(homedir(), '.yonga-imza', 'imza-ozel.pem');
+  const eski = path.join(homedir(), '.ajan-imza', 'imza-ozel.pem');
+  return !existsSync(yeni) && existsSync(eski) ? eski : yeni;
 }
 
 export function createSigningKey(file = defaultKeyFile()): { file: string; fingerprint: string; publicPem: string } {

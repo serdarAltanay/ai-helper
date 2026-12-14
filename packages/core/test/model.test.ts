@@ -6,7 +6,7 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { AgentEvent } from '@yonga/protocol';
-import { ModelError, streamChat, usableContext, type StreamPart } from '../src/model.ts';
+import { DEFAULT_LOOP_GUARD, ModelError, streamChat, usableContext, type StreamPart } from '../src/model.ts';
 import { EFFORT_DEFAULTS, effortRoute } from '../src/effort.ts';
 import { AgentSession, DEFAULT_AGENT_CONFIG, type AgentConfig } from '../src/session.ts';
 
@@ -403,6 +403,103 @@ test('oturum: gözetimsiz kipte tehlikeli komut sorulmadan reddedilir ve nedeni 
     assert.ok(second.some((m) => m.role === 'tool' && /reddedildi/.test(m.content)), 'neden modele iletilir');
     const end = events.find((e) => e.t === 'turn_end');
     assert.ok(end && end.t === 'turn_end' && end.summary.stepLimit && end.summary.steps === 3);
+  } finally {
+    await srv.close();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+// ---------------------------------------------------------------- tekrar döngüsü koruması
+
+const LOOP_UNIT = '`tests[i]` yerine ';
+/** Modelin döngüye girdiği akış: kısa bir giriş, sonra aynı ifade yüzlerce kez (içerik ya da düşünme). */
+const loopChunks = (channel: 'content' | 'reasoning' = 'content', intro = 'Önce testlere bakıyorum. ') => [
+  chunk({ [channel === 'content' ? 'content' : 'reasoning_content']: intro }),
+  ...Array.from({ length: 250 }, () => chunk({ [channel === 'content' ? 'content' : 'reasoning_content']: LOOP_UNIT })),
+  finish('length'),
+];
+
+test('döngü: içerik tekrara girince deneme kesilir, tekrar cezasıyla yeniden istenir', async () => {
+  const srv = await fakeServer((_r, res, n) => {
+    if (n === 0) return sse(res, loopChunks());
+    sse(res, [text('tamam'), finish('stop')]);
+  });
+  try {
+    const parts = await collect(streamChat({ server: srv.url, profile: 'ajan' }, { messages: [] }, new AbortController().signal, fast, DEFAULT_LOOP_GUARD));
+    const retry = parts.find((p) => p.type === 'retry');
+    assert.ok(retry && retry.type === 'retry' && retry.partial && retry.waitMs === 0);
+    assert.match(retry.reason, /tekrar eden bir döngüye girdi/);
+    assert.equal(deltas(parts.slice(parts.indexOf(retry) + 1)), 'tamam');
+    assert.ok(deltas(parts.slice(0, parts.indexOf(retry))).length < 2500, 'döngü akışın sonuna kadar okunmaz');
+    assert.equal(srv.reqs.length, 2);
+    assert.equal(srv.reqs[0]!.body.presence_penalty, undefined, 'ilk istek varsayılan örneklemeyle');
+    assert.equal(srv.reqs[1]!.body.presence_penalty, 1.5);
+    assert.equal(parts.some((p) => p.type === 'loop'), false);
+  } finally {
+    await srv.close();
+  }
+});
+
+test('döngü: yeniden denemelerde de sürerse akış loop parçasıyla biter; koruma yoksa dokunulmaz', async () => {
+  const srv = await fakeServer((_r, res) => sse(res, loopChunks('reasoning')));
+  try {
+    const parts = await collect(streamChat({ server: srv.url, profile: 'ajan' }, { messages: [] }, new AbortController().signal, fast, DEFAULT_LOOP_GUARD));
+    assert.equal(parts.filter((p) => p.type === 'retry').length, 2);
+    assert.equal(srv.reqs.length, 3);
+    assert.equal(srv.reqs[2]!.body.dry_multiplier, 0.8, 'ikinci yeniden denemede DRY de eklenir');
+    const loop = parts.at(-1)!;
+    assert.ok(loop.type === 'loop' && loop.channel === 'reasoning' && loop.period === LOOP_UNIT.length);
+    const lastAttempt = parts.slice(parts.findLastIndex((p) => p.type === 'retry') + 1);
+    const reasoning = lastAttempt.filter((p) => p.type === 'reasoning').map((p) => (p as { text: string }).text).join('');
+    assert.equal(reasoning.slice(0, loop.keep).split('`tests[i]` yerine').length - 1, 1, 'kesilen metinde tek tekrar kalır');
+
+    const plain = await collect(streamChat({ server: srv.url, profile: 'ajan' }, { messages: [] }, new AbortController().signal, fast));
+    assert.equal(plain.some((p) => p.type === 'retry' || p.type === 'loop'), false);
+    assert.ok(plain.some((p) => p.type === 'finish'));
+  } finally {
+    await srv.close();
+  }
+});
+
+test('oturum: döngüde kalan yanıt kesilir, modelden yinelemeden devam etmesi istenir; çıkamazsa tur hata ile biter', async () => {
+  const root = tmpProject();
+  let mode: 'bir-kez' | 'hep' = 'bir-kez';
+  const srv = await fakeServer((r, res, n) => {
+    if (r.url === '/v1/models') {
+      res.writeHead(404);
+      res.end();
+      return;
+    }
+    if (mode === 'hep' || n < 3) return sse(res, loopChunks());
+    sse(res, [text('Düzeltildi.'), finish('stop')]);
+  });
+  try {
+    const { s, events, summary } = sessionFor(root, srv.url);
+    await s.send('testleri düzelt');
+    const sum = summary()!;
+    assert.equal(sum.error, undefined);
+    assert.equal(sum.retries, 2, 'iki döngü yeniden denemesi');
+    assert.equal(sum.steps, 2);
+    assert.equal(srv.reqs.length, 4);
+    assert.equal(srv.reqs[1]!.body.presence_penalty, 1.5);
+    assert.equal(srv.reqs[2]!.body.dry_multiplier, 0.8);
+    assert.equal(srv.reqs[3]!.body.presence_penalty, undefined, 'devam isteği varsayılan örneklemeyle');
+    assert.ok(events.some((e) => e.t === 'model_retry' && /döngüye girdi/.test(e.reason)));
+    assert.ok(events.some((e) => e.t === 'notice' && /tekrar döngüsünden çıkamadı/.test(e.text)));
+    const first = events.find((e) => e.t === 'assistant');
+    assert.ok(first && first.t === 'assistant');
+    assert.ok(first.content.startsWith('Önce testlere bakıyorum.'));
+    assert.equal(first.content.split('`tests[i]` yerine').length - 1, 1, 'geçmişe tekrarlanan kısım girmez');
+    const last = srv.reqs[3]!.body.messages as { role: string; content: string }[];
+    assert.match(last.at(-1)!.content, /Aynı cümleleri yineleme/);
+
+    // Hiç çıkamazsa: iki kez devam istenir, sonra tur hata ile biter (arka plan işi de "hata" ile durur).
+    mode = 'hep';
+    const before = srv.reqs.length;
+    await s.send('tekrar dene');
+    const fail = summary()!;
+    assert.match(fail.error ?? '', /döngüden çıkamadı/);
+    assert.equal(srv.reqs.length - before, 9, 'üç model çağrısı × (1 + 2 yeniden deneme)');
   } finally {
     await srv.close();
     rmSync(root, { recursive: true, force: true });

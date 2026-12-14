@@ -331,3 +331,10 @@ test('YONGA.md komutları, proje tanıma, çıkarım ve taslak', () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('standart kütüphane başlığı: bulunamaması derleyici kurulumunun eksikliği', async () => {
+  const { isStdHeader, missingInclude } = await import('../src/index.ts');
+  for (const h of ['vector', 'stdio.h', 'cstdint', 'windows.h', 'Windows.h']) assert.ok(isStdHeader(h), h);
+  for (const h of ['stm32f4xx_hal.h', 'UeiDaq.h', 'ring_buffer.h', 'sys/vector']) assert.ok(!isStdHeader(h), h);
+  assert.equal(missingInclude("a.cpp:1:10: fatal error: 'vector' file not found"), 'vector');
+});

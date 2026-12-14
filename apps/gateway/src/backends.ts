@@ -29,6 +29,10 @@ interface Health {
 
 export class NoBackendError extends Error {
   readonly attempts: string[];
+  /** İstemcinin ayırt edebilmesi için: zincir boş (model tanımlı değil) → yeniden denemek boşuna. */
+  get code(): 'model_atanmamis' | 'model_yanit_yok' {
+    return this.attempts.length === 0 ? 'model_atanmamis' : 'model_yanit_yok';
+  }
   constructor(profileId: string, attempts: string[]) {
     super(
       attempts.length === 0

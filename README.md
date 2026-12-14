@@ -51,6 +51,7 @@ Sunucu–istemci mimarisi:
 | Efor başına model (K1.5: hızlı Qwen3.5-9B, normal Qwen3.6-35B-A3B, yüksek Qwen4-35B-A3B, derin Qwen3.6-27B) ve elle model seçimi (web, `yonga ui`, `--model`, `/model`) | ✔ (Qwen4 dizüstünde b13007 ile CPU'da yüklenip yanıt verdi; hedef PC'de ölçülmedi) |
 | Bağımlılık denetimi ve teslim diskinden internetsiz kurulum (VC++, NVIDIA sürücüsü, motor, modeller, araçlar) | ✔ (NVIDIA sessiz kurulumu gerçek kartta denenmedi) |
 | Bu PC'ye özel motor ayarı (`yerel-ayar.json`), model ayar rehberi | ✔ |
+| Modelsiz kurulum, sonradan model ekleme; model sunucularının Gateway'e kendiliğinden tanımlanması (parolasız), `--motor-portu`, dolu port uyarısı | ✔ (14.12.2026 kabul testi, temiz ortam: modelsiz → `modeller-kur`, model paketli teslim diski, istemci rolü; hepsi `--hizmet-yok`. Hizmetli kurulum bu turda yönetici izni gerektiği için denenmedi) |
 | Ekransız sunucu: uyku kapatma, Yönetim → Sunucu sekmesi (GPU, motorlar, yüklü modeller, günlükler, yeniden başlatma) | ✔ |
 | Efor seviyeleri (hızlı / normal / yüksek / derin), profil başına düşünme bütçesi ve zaman aşımları | ✔ |
 | Gateway kuyruğu: model başına eşzamanlılık, model değişimi koruması, etkileşimli istek önceliği | ✔ |

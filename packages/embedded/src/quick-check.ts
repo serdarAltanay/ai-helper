@@ -31,6 +31,11 @@ export interface QuickCheckResult {
   warnings: number;
   /** Bulunamayan #include (derleme orada durur, sonrası denetlenemez). */
   missingHeader: string | null;
+  /**
+   * Bulunamayan başlık C/C++ standart kütüphanesinin (ya da Windows SDK'nın) başlığı: derleyicinin kendi kurulumu eksik
+   * (ör. MSVC/Windows SDK'sız bilgisayarda clang). Kod hatası değildir; hata sayısı doğrulamaya katılmaz.
+   */
+  toolchainMissing: boolean;
   timedOut: boolean;
 }
 
@@ -169,6 +174,31 @@ function guessed(o: QuickCheckOptions, cxx: boolean): Plan | null {
   return { exe, args, cwd: o.root, name: arm ? 'arm-none-eabi-gcc' : isClang ? 'clang' : 'gcc', flags: 'tahmin' };
 }
 
+const STD_HEADERS = new Set(
+  (
+    // C
+    'assert.h complex.h ctype.h errno.h fenv.h float.h inttypes.h iso646.h limits.h locale.h math.h setjmp.h signal.h ' +
+    'stdalign.h stdarg.h stdatomic.h stdbool.h stddef.h stdint.h stdio.h stdlib.h stdnoreturn.h string.h tgmath.h ' +
+    'threads.h time.h uchar.h wchar.h wctype.h ' +
+    // C++
+    'algorithm any array atomic barrier bit bitset cassert ccomplex cctype cerrno cfenv cfloat charconv chrono cinttypes ' +
+    'ciso646 climits clocale cmath codecvt compare complex concepts condition_variable coroutine csetjmp csignal cstdarg ' +
+    'cstddef cstdint cstdio cstdlib cstring ctime cuchar cwchar cwctype deque exception execution expected filesystem ' +
+    'format forward_list fstream functional future initializer_list iomanip ios iosfwd iostream istream iterator latch ' +
+    'limits list locale map memory memory_resource mutex new numbers numeric optional ostream print queue random ranges ' +
+    'ratio regex scoped_allocator semaphore set shared_mutex source_location span spanstream sstream stack stacktrace ' +
+    'stdexcept stop_token streambuf string string_view syncstream system_error thread tuple type_traits typeindex ' +
+    'typeinfo unordered_map unordered_set utility valarray variant vector version ' +
+    // Windows SDK / MS CRT
+    'windows.h windef.h winbase.h winsock2.h ws2tcpip.h tchar.h io.h direct.h process.h conio.h malloc.h crtdbg.h'
+  ).split(' '),
+);
+
+/** C/C++ standart kütüphanesinin (ya da Windows SDK'nın) başlığı mı: bulunamaması derleyici kurulumunun eksik olduğunu gösterir. */
+export function isStdHeader(h: string): boolean {
+  return STD_HEADERS.has(h.replace(/\\/g, '/').toLowerCase());
+}
+
 /** Bulunamayan #include'un adı (clang ve gcc biçimleri). */
 export function missingInclude(output: string): string | null {
   const m = /fatal error: '([^']+)' file not found/.exec(output) ?? /fatal error: ([^:\n]+): No such file or directory/.exec(output);
@@ -198,7 +228,17 @@ export async function quickCheck(o: QuickCheckOptions): Promise<QuickCheckResult
   });
   const diagnostics = parseDiagnostics(r.output, { root: o.root, buildDirs: o.project.buildDirs, tool: plan.name });
   const { errors, warnings } = countDiagnostics(diagnostics);
-  return { compiler: plan.name, flags: plan.flags, diagnostics, errors, warnings, missingHeader: missingInclude(r.output), timedOut: r.timedOut };
+  const missingHeader = missingInclude(r.output);
+  return {
+    compiler: plan.name,
+    flags: plan.flags,
+    diagnostics,
+    errors,
+    warnings,
+    missingHeader,
+    toolchainMissing: !!missingHeader && isStdHeader(missingHeader),
+    timedOut: r.timedOut,
+  };
 }
 
 // Proje derleme komutu sayılan run_command komutları (yapılandırma tek başına sayılmaz: "cmake -B build").

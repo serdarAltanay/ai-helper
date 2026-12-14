@@ -463,3 +463,22 @@ describe('Yönetim → Sunucu', () => {
     assert.equal((await gw.admin('POST', '/api/admin/sunucu/yeniden-baslat', { hedef: 'gateway' })).status, 409);
   });
 });
+
+describe('model atanmamış', () => {
+  test('zinciri boş profil 503 + code model_atanmamis döndürür (istemci yeniden denemez)', async () => {
+    await gw.setChain('hizli', []);
+    try {
+      const r = await fetch(`${gw.url}/v1/chat/completions`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ model: 'hizli', messages: user('x') }),
+      });
+      assert.equal(r.status, 503);
+      const j = (await r.json()) as { error: { code?: string; message: string } };
+      assert.equal(j.error.code, 'model_atanmamis');
+      assert.match(j.error.message, /hizli/);
+    } finally {
+      await gw.setChain('hizli', [backendId]);
+    }
+  });
+});

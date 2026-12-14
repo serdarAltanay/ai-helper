@@ -8,6 +8,7 @@ import { installTools, repair, rollback, statusText, uninstall, update, userConf
 import { bundledKatalog, suggestTier } from './katalog.ts';
 import { buildEnginePackage, buildModelPackage, findPackages, installEngine, readSavedPlan } from './paketler.ts';
 import { provisionGateway } from './saglama.ts';
+import { bekleyenSaglamaYaz, planImzasi, saglananPlanYaz, yerelYoneticiOturumu } from './yerel-saglama.ts';
 import { installWizard, parseNetworks, readPassword, WIZARD_VALUE_FLAGS } from './sihirbaz.ts';
 import { printHardware, regeneratePlan, setupServer } from './sunucu-kur.ts';
 import { detectHardware } from './donanim.ts';
@@ -115,21 +116,52 @@ function serverInstall(): Install {
   return inst;
 }
 
-/** Kaydedilmiş planla Gateway'i yeniden ayarlar (parola sorulur). */
-async function reprovision(inst: Install, a: ReturnType<typeof parse>, networks: string[]): Promise<void> {
+const networksOf = (a: ReturnType<typeof parse>) => (a.str('ag') ? parseNetworks(a.str('ag')!) : []);
+
+/**
+ * Kaydedilmiş planla Gateway'i şimdi yeniden ayarlar (model sunucuları, zincirler, efor; --ag ile izinli ağlar).
+ * Kimlik: --parola-dosyasi verilmediyse yerel yönetici oturumu (Gateway veritabanı), yazılamazsa parola sorulur.
+ * Plan yoksa (model kurulmamış) yalnızca ağlar ve efor ayarları yazılır.
+ */
+async function reprovision(inst: Install, a: ReturnType<typeof parse>, o: { modeller?: boolean } = {}): Promise<void> {
+  const networks = networksOf(a);
+  const st = readState(inst);
+  if (!supervisorAlive(st) || !st?.hazir) {
+    if (networks.length && bekleyenSaglamaYaz(inst, { networks })) log(`İzinli ağlar Gateway açılınca eklenecek: ${networks.join(', ')}`);
+    log('Gateway çalışmıyor: başlatıldığında (yonga-sunucu.cmd ya da hizmet) model sunucuları kendiliğinden tanımlanır.');
+    return;
+  }
   const plan = readSavedPlan(inst);
-  if (!plan) throw new PackageError('Motor planı yok (sunucu\\motor\\plan.json). Önce: yonga-kurulum modeller-kur <paket>');
-  if (!supervisorAlive(readState(inst))) {
-    log('Gateway çalışmıyor; model sunucuları tanımlanmadı. Başlattıktan sonra: yonga-kurulum modelleri-tanimla');
+  const oturum = a.str('parola-dosyasi') ? null : yerelYoneticiOturumu(inst);
+  const password = oturum ? null : await readPassword(a, !!process.stdin.isTTY && !a.has('evet'), false);
+  if (!oturum && !password) {
+    log('Parola verilmedi; Gateway tanımları güncellenmedi. Sonra: yonga-kurulum modelleri-tanimla --parola-dosyasi <dosya>');
     return;
   }
-  const password = await readPassword(a, !!process.stdin.isTTY && !a.has('evet'), false);
-  if (!password) {
-    log('Parola verilmedi; Gateway tanımları güncellenmedi. Sonra: yonga-kurulum modelleri-tanimla');
-    return;
-  }
-  const r = await provisionGateway({ url: `http://127.0.0.1:${gatewaySettings(inst).port}`, password, plan, networks, log });
+  const r = await provisionGateway({ url: `http://127.0.0.1:${gatewaySettings(inst).port}`, password, oturum, plan, networks, log, modeller: o.modeller });
+  if (o.modeller !== false) saglananPlanYaz(inst, planImzasi(plan));
   for (const u of r.uyarilar) log(`UYARI: ${u}`);
+}
+
+/**
+ * Plan değişti (modeller-kur): denetleyici motorları yeni plana geçirir ve model sunucularını Gateway'e
+ * kendisi tanımlar; burada sonucu beklenir. Gateway çalışmıyorsa açıldığında yapılır.
+ */
+async function applyPlan(inst: Install, a: ReturnType<typeof parse>): Promise<void> {
+  const st = readState(inst);
+  if (!supervisorAlive(st)) {
+    await reprovision(inst, a);
+    return;
+  }
+  const imza = planImzasi(readSavedPlan(inst));
+  const t0 = new Date().toISOString();
+  sendCommand(inst, 'motorlar-yeniden-yukle');
+  log('Motorlar yeni plana geçiriliyor (ana model yüklenirken birkaç dakika yanıt gelmeyebilir).');
+  const s = await waitState(inst, (s) => s.modelTanimi?.imza === imza || (!!s.modelTanimi?.hata && s.modelTanimi.zaman >= t0), 90_000);
+  if (s?.modelTanimi?.imza === imza) log('Model sunucuları ve profil zincirleri Gateway\'e tanımlandı.');
+  else if (s?.modelTanimi?.hata) log(`UYARI: model sunucuları tanımlanamadı: ${s.modelTanimi.hata}`);
+  else log('UYARI: model sunucularının tanımlanması 90 sn içinde bitmedi; durum: yonga-kurulum durum, gerekirse: yonga-kurulum modelleri-tanimla');
+  if (networksOf(a).length) await reprovision(inst, a, { modeller: false });
 }
 
 function repoRoot(): string {
@@ -231,11 +263,7 @@ async function main(): Promise<number> {
       } else if (!regeneratePlan(inst, a.str('katman'), log)) {
         throw new PackageError('Kurulu model paketi yok. Kullanım: yonga-kurulum modeller-kur <model paketi klasörü>');
       }
-      if (supervisorAlive(readState(inst))) {
-        sendCommand(inst, 'motorlar-yeniden-yukle');
-        log('Motorlar yeni plana geçiriliyor (ana model yüklenirken birkaç dakika yanıt gelmeyebilir).');
-      }
-      await reprovision(inst, a, a.str('ag') ? parseNetworks(a.str('ag')!) : []);
+      await applyPlan(inst, a);
       return 0;
     }
     case 'motor-kur': {
@@ -253,7 +281,7 @@ async function main(): Promise<number> {
     }
     case 'modelleri-tanimla': {
       const inst = serverInstall();
-      await reprovision(inst, a, a.str('ag') ? parseNetworks(a.str('ag')!) : []);
+      await reprovision(inst, a);
       return 0;
     }
     case 'denetleyici':

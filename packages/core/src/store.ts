@@ -1,16 +1,30 @@
-// Proje içindeki `.ajan/` klasörü: oturum kayıtları, checkpoint'ler, denetim kaydı.
-//   .ajan/sessions/<id>.jsonl     oturum olayları (satır başına bir JSON)
-//   .ajan/checkpoints/<id>.json   değişiklik öncesi anlık görüntü listesi
-//   .ajan/objects/ab/cdef…        içerik adresli dosya kopyaları (sha256)
-//   .ajan/audit.jsonl             her araç çağrısı
-//   .ajan/.gitignore              "*" — klasörü git'ten gizler, kullanıcının .gitignore'una dokunmaz
-import { appendFileSync, existsSync, mkdirSync, openSync, readFileSync, readSync, closeSync, readdirSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+// Proje içindeki `.yonga/` klasörü: oturum kayıtları, checkpoint'ler, denetim kaydı.
+//   .yonga/sessions/<id>.jsonl     oturum olayları (satır başına bir JSON)
+//   .yonga/checkpoints/<id>.json   değişiklik öncesi anlık görüntü listesi
+//   .yonga/objects/ab/cdef…        içerik adresli dosya kopyaları (sha256)
+//   .yonga/audit.jsonl             her araç çağrısı
+//   .yonga/.gitignore              "*" — klasörü git'ten gizler, kullanıcının .gitignore'una dokunmaz
+import { appendFileSync, existsSync, mkdirSync, openSync, readFileSync, readSync, closeSync, readdirSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import path from 'node:path';
-import type { AgentEvent, AgentMode, AgentSessionInfo } from '@ajan/protocol';
+import type { AgentEvent, AgentMode, AgentSessionInfo } from '@yonga/protocol';
+
+/** Eski adla (.ajan) oluşturulmuş durum klasörünü bir kez .yonga'ya taşır (oturumlar, checkpoint'ler, işler korunur). */
+export function migrateStateDir(root: string): void {
+  const old = path.join(root, '.ajan');
+  const dir = path.join(root, '.yonga');
+  if (!existsSync(dir) && existsSync(old)) {
+    try {
+      renameSync(old, dir);
+    } catch {
+      /* klasör kullanımda: yeni .yonga açılır, eski kayıtlar yerinde kalır */
+    }
+  }
+}
 
 export function ajanDir(root: string): string {
-  const dir = path.join(root, '.ajan');
+  migrateStateDir(root);
+  const dir = path.join(root, '.yonga');
   if (!existsSync(dir)) {
     mkdirSync(dir, { recursive: true });
     writeFileSync(path.join(dir, '.gitignore'), '*\n');
@@ -108,7 +122,8 @@ export function titleFrom(text: string): string {
 }
 
 export function listSessionIds(root: string): string[] {
-  const dir = path.join(root, '.ajan', 'sessions');
+  migrateStateDir(root);
+  const dir = path.join(root, '.yonga', 'sessions');
   if (!existsSync(dir)) return [];
   return readdirSync(dir)
     .filter((f) => f.endsWith('.jsonl'))
@@ -119,7 +134,7 @@ export function listSessionIds(root: string): string[] {
 }
 
 export function deleteSessionFiles(root: string, id: string): void {
-  for (const f of [sessionFile(root, id), path.join(root, '.ajan', 'checkpoints', `${id}.json`)]) {
+  for (const f of [sessionFile(root, id), path.join(root, '.yonga', 'checkpoints', `${id}.json`)]) {
     if (existsSync(f)) unlinkSync(f);
   }
 }

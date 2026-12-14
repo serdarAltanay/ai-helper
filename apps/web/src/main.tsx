@@ -15,7 +15,7 @@ import './styles.css';
 import { App } from './App.tsx';
 import { captureLocalKey } from './api.ts';
 
-// `ajan ui` adresindeki ?anahtar=… değerini sakla ve adres çubuğundan kaldır.
+// `yonga ui` adresindeki ?anahtar=… değerini sakla ve adres çubuğundan kaldır.
 captureLocalKey();
 
 createRoot(document.getElementById('root')!).render(

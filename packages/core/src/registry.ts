@@ -1,5 +1,5 @@
 // Araç kataloğu: çekirdek araçlar + gömülü araçlar. Mod ve yeteneklere göre modele sunulacak araçlar.
-import type { AgentMode } from '@ajan/protocol';
+import type { AgentMode } from '@yonga/protocol';
 import { CORE_TOOLS, type Capability, type ToolDef } from './tools.ts';
 import { EMBEDDED_TOOLS } from './embedded-tools.ts';
 import { reportFindingTool } from './review-tool.ts';

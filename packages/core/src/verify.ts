@@ -6,8 +6,8 @@
 //   ("derlenmedi" / "hatali"); kullanıcı doğrulanmamış kodu "hazır" sanmasın.
 //
 // Küçük modeller sistem isteminin "derle ve doğrula" kuralını sık atlıyor; bu denetim modelden bağımsız çalışır.
-import type { CommandRecord, TurnVerification } from '@ajan/protocol';
-import { BUILD_FILE_RE, C_SOURCE_RE, formatDiagnostics, isBuildCommand, type QuickCheckResult } from '@ajan/embedded';
+import type { CommandRecord, TurnVerification } from '@yonga/protocol';
+import { BUILD_FILE_RE, C_SOURCE_RE, formatDiagnostics, isBuildCommand, type QuickCheckResult } from '@yonga/embedded';
 
 /** Değişince derleme gerektiren dosya mı (C/C++ kaynak/başlık ya da CMake/Make dosyası). */
 export function isCodePath(rel: string): boolean {

@@ -3,11 +3,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import type { AgentEvent, RagSearchResult } from '@ajan/protocol';
-import { discoverTools, isBuildCommand, missingInclude, toolPath } from '@ajan/embedded';
+import type { AgentEvent, RagSearchResult } from '@yonga/protocol';
+import { detectProject, discoverTools, isBuildCommand, missingInclude, quickCheck, toolPath } from '@yonga/embedded';
 import { AgentSession, DEFAULT_AGENT_CONFIG } from '../src/session.ts';
 import { checkNote, isCodePath, nudgeText, TurnVerify } from '../src/verify.ts';
 import { NO_RELEVANT_DOCS, splitWeakHits } from '../src/tools.ts';
@@ -123,7 +123,7 @@ function session(root: string, server: string) {
 
 test('oturum: hatalı C++ yazılınca derleyici hatası araç sonucuna eklenir; derlemeden biten tura bir kez uyarı', { timeout: 120_000 }, async (t) => {
   if (!(await compiler())) return t.skip('clang/gcc bulunamadı');
-  const root = mkdtempSync(path.join(tmpdir(), 'ajan-dogrula-'));
+  const root = mkdtempSync(path.join(tmpdir(), 'yonga-dogrula-'));
   const srv = await fakeModel([
     call('c1', 'write_file', { path: 'src/a.cpp', content: 'int main() { return tanimsiz_degisken; }\n' }),
     say('Hazır ✅'),
@@ -136,6 +136,7 @@ test('oturum: hatalı C++ yazılınca derleyici hatası araç sonucuna eklenir; 
     const [first, second] = results();
     assert.match(first!.output, /Derleyici denetimi \((clang|gcc) -fsyntax-only.*\): 1 hata\. Hemen düzelt:[\s\S]*src\/a\.cpp:1/);
     assert.match(first!.output, /tanimsiz_degisken/);
+    assert.match(first!.output, /Klasör artık bir C\/C\+\+ projesi/);
     assert.match(second!.output, /Derleyici denetimi .*: hata yok\./);
     assert.equal(srv.reqs.length, 4, 'uyarıdan sonra model devam etti, ikinci bitişte yeniden uyarılmadı');
     const nudge = (srv.reqs[2]!.body.messages as { role: string; content: string }[]).at(-1)!;
@@ -146,7 +147,7 @@ test('oturum: hatalı C++ yazılınca derleyici hatası araç sonucuna eklenir; 
     // Klasör tur içinde C++ projesi oldu: uyarıdan sonraki istekte derleme aracı sunulur.
     const toolNames = (i: number) => ((srv.reqs[i]!.body.tools ?? []) as { function: { name: string } }[]).map((x) => x.function.name);
     assert.ok(!toolNames(0).includes('build'));
-    assert.ok(toolNames(2).includes('build'));
+    assert.ok(toolNames(1).includes('build'), 'kod yazılır yazılmaz derleme aracı sunulur');
   } finally {
     await srv.close();
     rmSync(root, { recursive: true, force: true });
@@ -156,7 +157,7 @@ test('oturum: hatalı C++ yazılınca derleyici hatası araç sonucuna eklenir; 
 test('oturum: derleme komutu başarılıysa uyarı yok, özet "derlendi"', { timeout: 120_000 }, async (t) => {
   const cc = await compiler();
   if (!cc) return t.skip('clang/gcc bulunamadı');
-  const root = mkdtempSync(path.join(tmpdir(), 'ajan-dogrula-'));
+  const root = mkdtempSync(path.join(tmpdir(), 'yonga-dogrula-'));
   const srv = await fakeModel([
     call('c1', 'write_file', { path: 'a.c', content: 'int main(void) { return 0; }\n' }),
     call('c2', 'run_command', { command: `${path.basename(cc).replace(/\.exe$/i, '')} -fsyntax-only a.c` }),
@@ -186,4 +187,40 @@ test('anında denetim: winsock çakışması ipucu, aynı hata ikinci dosyada k�
   assert.match(again, /20 hata; bu turda daha önce gösterilenin aynısı \(.*ws2def\.h:246: redefinition of 'sockaddr'\)/);
   assert.ok(again.length < full.length / 2, 'tekrar kısa');
   assert.match(again, /winsock2\.h/);
+});
+
+test('anında denetim: başka klasördeki proje başlıkları bulunur, başlıkta #pragma once uyarısı yok', { timeout: 60_000 }, async (t) => {
+  const tools = await discoverTools({});
+  if (!toolPath(tools, 'clang') && !toolPath(tools, 'gcc')) return t.skip('clang/gcc bulunamadı');
+  const root = mkdtempSync(path.join(tmpdir(), 'yonga-baslik-'));
+  try {
+    for (const d of ['src', 'tests', 'include/uei']) mkdirSync(path.join(root, d), { recursive: true });
+    writeFileSync(path.join(root, 'src/a.h'), '#pragma once\nint topla(int a, int b);\n');
+    writeFileSync(path.join(root, 'include/uei/b.h'), '#pragma once\nint carp(int a, int b);\n');
+    writeFileSync(path.join(root, 'tests/test_a.cpp'), '#include "a.h"\n#include "uei/b.h"\nint main() { return topla(1, 2) + carp(2, 3); }\n');
+    const check = (rel: string) => quickCheck({ root, file: path.join(root, rel), project: detectProject(root), tools });
+    const r = await check('tests/test_a.cpp');
+    assert.equal(r!.missingHeader, null);
+    assert.equal(r!.errors, 0, JSON.stringify(r!.diagnostics));
+    const h = await check('src/a.h');
+    assert.equal(h!.errors + h!.warnings, 0, JSON.stringify(h!.diagnostics));
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('oturum: boş klasörde YONGA.md derleme komutu varsa build aracı ilk istekten sunulur', { timeout: 60_000 }, async () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'yonga-bos-'));
+  writeFileSync(path.join(root, 'YONGA.md'), '# Proje\n\n## Komutlar\n- derleme: cmake --build build\n- test: ctest --test-dir build\n');
+  const srv = await fakeModel([say('tamam')]);
+  try {
+    const { s } = session(root, srv.url);
+    await s.send('iskeleti kur');
+    const names = ((srv.reqs[0]!.body.tools ?? []) as { function: { name: string } }[]).map((x) => x.function.name);
+    assert.ok(names.includes('build'), names.join(','));
+    assert.ok(names.includes('run_tests'), names.join(','));
+  } finally {
+    await srv.close();
+    rmSync(root, { recursive: true, force: true });
+  }
 });

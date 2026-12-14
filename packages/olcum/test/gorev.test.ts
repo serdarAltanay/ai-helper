@@ -91,7 +91,7 @@ describe('gorev uçtan uca (sahte ajan + sahte model)', () => {
     const inc = kosu.sonuclar.find((s) => s.id === 'node-incele')!;
     assert.equal(inc.basari, true, inc.neden ?? '');
     assert.equal(inc.inceleme!.f1, 1);
-    // Ajan modele vekil üzerinden gitti; ajan "kod" istedi, vekil hedef modele çevirdi.
+    // Ajan modele vekil üzerinden gitti; yonga "kod" istedi, vekil hedef modele çevirdi.
     assert.ok(m.istekler.every((b) => b.model === 'sahte-model'));
     for (const f of ['kosu.json', 'rapor.md', 'kayitlar/node-topla__1/ajan.jsonl', 'kayitlar/node-topla__1/vekil.jsonl', 'kayitlar/node-topla__1/adimlar.txt', 'kayitlar/node-topla__1/fark.json'])
       assert.ok(existsSync(path.join(klasor, f)), f);
@@ -251,7 +251,7 @@ describe('dogrula-set', () => {
 describe('rapor', () => {
   it('boş koşuda da tablo üretir', () => {
     const md = raporMarkdown({
-      arac: 'ajan-olcum gorev',
+      arac: 'yonga-olcum gorev',
       surum: '0',
       tarih: '2026-12-07T00:00:00Z',
       hedef: 'ollama:x',

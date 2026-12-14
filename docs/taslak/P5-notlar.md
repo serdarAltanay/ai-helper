@@ -5,7 +5,7 @@ Konum: `packages/olcum/gorevler/<kimlik>/` (44 görev) + `_ortak/` (test başlı
 P5 sırasında sözleşmede değişiklik olmadı.
 
 Özet: 15 alan, 44 görev, 439 puanlanan gizli test/bulgu. Zorluk 9 kolay · 22 orta · 13 zor; tür 24 yaz · 12 düzelt ·
-5 yeniden düzenle · 3 incele; dil 26 C · 18 C++. `ajan-olcum dogrula-set` ile 44/44 tamam (bkz. §4).
+5 yeniden düzenle · 3 incele; dil 26 C · 18 C++. `yonga-olcum dogrula-set` ile 44/44 tamam (bkz. §4).
 
 ---
 

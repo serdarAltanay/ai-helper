@@ -24,9 +24,9 @@ ve `KURULUM.md`'ye dağıtılıp silinecek.
 ```
 ProfilAyarlari = {
   varsayilan: object,                 // istek gövdesine derin birleştirilir; istemcinin verdiği alan kazanır
-  yuksek: object,                     // x-ajan-efor: yuksek isteğinde varsayilan'ın üstüne eklenir
+  yuksek: object,                     // x-yonga-efor: yuksek isteğinde varsayilan'ın üstüne eklenir
   dusunmeButcesi: int | null,         // 0 kapalı, -1 sınırsız, >0 token (yaklaşık), null = karışma
-  yuksekDusunmeButcesi: int | null,   // x-ajan-efor: yuksek'te; null ise dusunmeButcesi
+  yuksekDusunmeButcesi: int | null,   // x-yonga-efor: yuksek'te; null ise dusunmeButcesi
   baslikZamanAsimiSn: int | null,     // ilk parçaya kadar bekleme; null/0 → upstreamTimeoutSec
   durmaZamanAsimiSn: int | null       // akışta iki parça arası en uzun sessizlik; 0 sınırsız, null → upstreamIdleTimeoutSec
 }
@@ -66,10 +66,10 @@ Hepsi yönetici oturumu ister.
 
 | Başlık | Etki |
 |--------|------|
-| `x-ajan-efor: yuksek` | profilin `yuksek` gövde ekleri ve `yuksekDusunmeButcesi` |
-| `x-ajan-oncelik: arka-plan` | sunucu doluysa etkileşimli isteklerin arkasında bekler (uzun ajan işleri, toplu işler) |
+| `x-yonga-efor: yuksek` | profilin `yuksek` gövde ekleri ve `yuksekDusunmeButcesi` |
+| `x-yonga-oncelik: arka-plan` | sunucu doluysa etkileşimli isteklerin arkasında bekler (uzun ajan işleri, toplu işler) |
 
-**Yanıt başlıkları:** `x-ajan-backend` (yanıtı veren sunucu), `x-ajan-bekleme-ms` (kuyrukta beklenen süre).
+**Yanıt başlıkları:** `x-yonga-backend` (yanıtı veren sunucu), `x-yonga-bekleme-ms` (kuyrukta beklenen süre).
 
 **Akış hataları:** başlık zaman aşımında istek yedek sunucuya geçer (başka sunucu yoksa 504). Akış başladıktan sonra
 durma zaman aşımı ya da kopma olursa istemciye son olay olarak
@@ -78,12 +78,12 @@ durma zaman aşımı ya da kopma olursa istemciye son olay olarak
 **`GET /v1/models`:** her profil için
 
 ```json
-{ "id": "sohbet", "object": "model", "owned_by": "ajan", "description": "…", "available": true,
+{ "id": "sohbet", "object": "model", "owned_by": "yonga", "description": "…", "available": true,
   "context_length": 32768, "efor": "normal" }
 ```
 
 - `efor`: `hizli` → `"hizli"`, `sohbet`/`ajan` → `"normal"`, `derin` → `"derin"`, diğerleri `null`.
-  (Yüksek efor ayrı model değildir: `sohbet`/`ajan` + `x-ajan-efor: yuksek`.)
+  (Yüksek efor ayrı model değildir: `sohbet`/`ajan` + `x-yonga-efor: yuksek`.)
 - `context_length`: zincirdeki ilk erişilebilir sunucunun elle girilen değeri; yoksa otomatik:
   tek model llama-server → `GET {kök}/props` → `default_generation_settings.n_ctx`; router →
   `GET {kök}/models` içindeki modelin `memory.effective.n_ctx`'i, yoksa `/props?model=<ad>`. Kök = `baseUrl`'in
@@ -111,7 +111,7 @@ durma zaman aşımı ya da kopma olursa istemciye son olay olarak
 - **Görünürlük:** web sohbetinde bekleme nedeni yazma kutusunun altında ("sırada · Aynı model sunucusunda "derin"
   (1 istek) çalışıyor; bitince "ana" yüklenecek."); Modeller tablosunda sunucu satırının altında "Kuyruk: …";
   Sunucu sekmesinde router başına bekleyen sayısı ve model başına süren istek; denetim kaydında "(kuyrukta N sn)".
-- **P3 için:** `/v1` istemcileri bekleme süresince hiçbir şey almaz (yanıt başlığı `x-ajan-bekleme-ms` sonradan gelir).
+- **P3 için:** `/v1` istemcileri bekleme süresince hiçbir şey almaz (yanıt başlığı `x-yonga-bekleme-ms` sonradan gelir).
   K0–K3'te derin iş sürerken ajan isteği saatlerce bekleyebilir: istemci tarafı zaman aşımı bunu kaldırmalı ya da
   kullanıcıya "derin iş sürüyor" gösterilmeli (`GET /api/admin/backends` → `queued`, `queueNote`).
 - **Bilinen sınırlar:** (1) Yedeğe geçiş yalnızca hatayla olur: zincirdeki ilk sunucu model değişimi için beklerken
@@ -161,14 +161,14 @@ Yazma kutusunun altında dört düğmeli seçici: **Hızlı / Normal / Yüksek /
 |------|--------|--------|
 | Hızlı | `hizli` | — |
 | Normal | `sohbet` | — |
-| Yüksek | `sohbet` | `x-ajan-efor: yuksek` |
+| Yüksek | `sohbet` | `x-yonga-efor: yuksek` |
 | Derin | `derin` | — |
 
 - Kullanılabilir sunucusu olmayan efor soluk/seçilemez (üzerine gelince nedeni yazar). Derin seçiliyken
   "derin: yanıt uzun sürebilir" notu çıkar. Sohbet başlığının yanında "efor: …" rozeti.
 - Son seçim tarayıcıda saklanır (`ajan.efor`); eski `ajan.profil = hizli` kaydı Hızlı'ya çevrilir. Açılan sohbet
   kendi eforuyla gelir. "Düşünüyor" göstergesi değişmedi.
-- `/api/conversations/:id/messages` aynı `x-ajan-efor` başlığını kabul eder; denetim kaydına "(efor yüksek)" düşer.
+- `/api/conversations/:id/messages` aynı `x-yonga-efor` başlığını kabul eder; denetim kaydına "(efor yüksek)" düşer.
 - Sohbet akışına yeni olay: `{ type: 'bekliyor', message }` — istek Gateway kuyruğunda beklerken, `start`'tan önce
   (neden değiştikçe yeniden). Akış bu olayla açıldıysa sonraki hata HTTP kodu yerine `error` olayı olarak gelir.
 

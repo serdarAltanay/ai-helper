@@ -6,7 +6,7 @@ import { bundledKatalog, findTier, motorPlani, parseKatalog, parseYerelAyar, pro
 import { cudaAtLeast, parseCudaVersion, parseNvidiaSmi, type Donanim, type Gpu } from '../src/donanim.ts';
 import { parseMotorDosyasi } from '../src/motor.ts';
 
-const MD = 'C:\\Ajan\\modeller';
+const MD = 'C:\\Yonga\\modeller';
 const iniOf = (ini: string) => {
   // [bölüm] → { anahtar: değer }
   const out: Record<string, Record<string, string>> = {};
@@ -49,8 +49,8 @@ test('K0 planı: tek sohbet modeli, derin = ana, CPU\'da embedding/rerank', () =
   // fit-target: 8 GB kartta llama.cpp'nin 1024 MiB varsayılan payı modelin bir kısmını işlemciye itiyor (denendi)
   assert.deepEqual(ini['*'], { jinja: 'true', 'flash-attn': 'on', fit: 'on', 'fit-target': '256', offline: 'true' });
   assert.deepEqual(ini.ana, {
-    model: 'C:/Ajan/modeller/qwen3.5-9b-q4km/Qwen3.5-9B-Q4_K_M.gguf',
-    mmproj: 'C:/Ajan/modeller/qwen3.5-9b-q4km/mmproj-F16.gguf',
+    model: 'C:/Yonga/modeller/qwen3.5-9b-q4km/Qwen3.5-9B-Q4_K_M.gguf',
+    mmproj: 'C:/Yonga/modeller/qwen3.5-9b-q4km/mmproj-F16.gguf',
     'ctx-size': '32768',
     parallel: '1',
     'cache-type-k': 'q8_0',
@@ -94,12 +94,12 @@ test('K1.5 planı (20 GB, RTX 4000 Ada): efor başına model — hızlı 9B, nor
   const ini = iniOf(p.ini);
   assert.equal(p.katman.ad, 'K1.5');
   assert.deepEqual(Object.keys(ini), ['', '*', 'ana', 'hizli', 'yuksek', 'derin', 'yedek']);
-  assert.equal(ini.hizli!.model, 'C:/Ajan/modeller/qwen3.5-9b-q4km/Qwen3.5-9B-Q4_K_M.gguf');
+  assert.equal(ini.hizli!.model, 'C:/Yonga/modeller/qwen3.5-9b-q4km/Qwen3.5-9B-Q4_K_M.gguf');
   assert.equal(ini.hizli!.mmproj, undefined);
   assert.equal(ini.hizli!['load-on-startup'], 'false');
   // Qwen4: bölünmüş GGUF'un ilk parçası yüklenir, ikinci parça ve mmproj pakete girer
-  assert.equal(ini.yuksek!.model, 'C:/Ajan/modeller/qwen4-35b-a3b-q4km/Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf');
-  assert.equal(ini.yuksek!.mmproj, 'C:/Ajan/modeller/qwen4-35b-a3b-q4km/mmproj-F16.gguf');
+  assert.equal(ini.yuksek!.model, 'C:/Yonga/modeller/qwen4-35b-a3b-q4km/Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf');
+  assert.equal(ini.yuksek!.mmproj, 'C:/Yonga/modeller/qwen4-35b-a3b-q4km/mmproj-F16.gguf');
   assert.equal(ini.yuksek!.temp, '1');
   assert.deepEqual(
     p.dosyalar.filter((d) => d.modelId === 'qwen4-35b-a3b-q4km').map((d) => d.ad),
@@ -110,11 +110,11 @@ test('K1.5 planı (20 GB, RTX 4000 Ada): efor başına model — hızlı 9B, nor
   assert.deepEqual(profileChains(p).yuksek, ['yuksek', 'ana', 'yedek']);
   assert.deepEqual(profileChains(p).sohbet, ['ana', 'yedek']);
   assert.equal(ini['*']!['fit-target'], '512');
-  assert.equal(ini.ana!.model, 'C:/Ajan/modeller/qwen3.6-35b-a3b-q4km/Qwen3.6-35B-A3B-UD-Q4_K_M.gguf');
-  assert.equal(ini.ana!.mmproj, 'C:/Ajan/modeller/qwen3.6-35b-a3b-q4km/mmproj-F16.gguf');
+  assert.equal(ini.ana!.model, 'C:/Yonga/modeller/qwen3.6-35b-a3b-q4km/Qwen3.6-35B-A3B-UD-Q4_K_M.gguf');
+  assert.equal(ini.ana!.mmproj, 'C:/Yonga/modeller/qwen3.6-35b-a3b-q4km/mmproj-F16.gguf');
   assert.equal(ini.ana!['ctx-size'], '131072');
   assert.equal(ini.ana!['load-on-startup'], 'true');
-  assert.equal(ini.derin!.model, 'C:/Ajan/modeller/qwen3.6-27b-q4km/Qwen3.6-27B-Q4_K_M.gguf');
+  assert.equal(ini.derin!.model, 'C:/Yonga/modeller/qwen3.6-27b-q4km/Qwen3.6-27B-Q4_K_M.gguf');
   assert.equal(ini.derin!.mmproj, undefined, 'derin görselsiz: 27B mmproj paketlenmez');
   assert.equal(ini.derin!['reasoning-budget'], '-1');
   assert.equal(ini.derin!['load-on-startup'], 'false');

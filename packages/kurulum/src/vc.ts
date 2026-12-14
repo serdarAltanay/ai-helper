@@ -3,7 +3,7 @@
 // llama.cpp'nin Windows derlemesi bu DLL'leri ister ama klasöründe taşımaz (b13007'de llvm-objdump ile görüldü):
 // temiz bir Windows'ta llama-server "DLL bulunamadı" (0xC0000135) ile açılmaz. İki yolla karşılanır:
 //   1. Motor paketi DLL'lerin yerel kopyasını taşır (uygulama klasörüne yerel dağıtım; yönetici izni gerekmez).
-//   2. ajan-bagimliliklar paketi vc_redist.x64.exe taşır; kurulum sistemde yoksa ya da eskiyse sessizce kurar.
+//   2. yonga-bagimliliklar paketi vc_redist.x64.exe taşır; kurulum sistemde yoksa ya da eskiyse sessizce kurar.
 // Her ikisi de geliştirme bilgisayarındaki Visual Studio'nun Redist klasöründen alınır (indirme yok).
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';

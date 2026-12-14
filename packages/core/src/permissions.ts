@@ -1,7 +1,7 @@
 // İzin motoru: hangi işlem serbest, hangisi sorulur, hangisi reddedilir.
 // Komut sınıflandırması bir GÜVENLİK AĞIDIR, kum havuzu (sandbox) değildir: komutlar kullanıcının
 // yetkileriyle çalışır. Belirsiz durumda "sor" tarafında kalınır.
-import type { AgentMode } from '@ajan/protocol';
+import type { AgentMode } from '@yonga/protocol';
 
 export type Verdict = 'izin' | 'sor' | 'red';
 

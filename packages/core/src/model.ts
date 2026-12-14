@@ -54,7 +54,7 @@ export interface ModelEndpoint {
   server: string;
   /** Gateway profili: ajan, hizli, derin, sohbet … */
   profile: string;
-  /** Ek istek başlıkları (x-ajan-efor, x-ajan-oncelik). */
+  /** Ek istek başlıkları (x-yonga-efor, x-yonga-oncelik). */
   headers?: Record<string, string>;
   /** İstek gönderildikten sonra ilk veri parçasına kadar en fazla bekleme (ms). 0/undefined = sınırsız. */
   firstByteTimeoutMs?: number;
@@ -205,7 +205,7 @@ function open(ep: ModelEndpoint, path: string, body: Record<string, unknown>, si
 /** Tek bir akış denemesi. Kopma, durma ve akış içi hata ModelError olarak fırlar. */
 async function* streamOnce(ep: ModelEndpoint, body: Record<string, unknown>, signal: AbortSignal): AsyncGenerator<StreamPart> {
   const o = await open(ep, '/v1/chat/completions', { ...body, stream: true, stream_options: { include_usage: true } }, signal);
-  yield { type: 'backend', name: (o.res.headers['x-ajan-backend'] as string | undefined) ?? null };
+  yield { type: 'backend', name: (o.res.headers['x-yonga-backend'] as string | undefined) ?? null };
   const decoder = new TextDecoder();
   let buffer = '';
   let finished = false;

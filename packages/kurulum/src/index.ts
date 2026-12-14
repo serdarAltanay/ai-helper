@@ -1,4 +1,4 @@
-// @ajan/kurulum — Gateway ve ajan tarafından kullanılan parçalar.
+// @yonga/kurulum — Gateway ve ajan tarafından kullanılan parçalar.
 export {
   MANIFEST,
   SIGNATURE,

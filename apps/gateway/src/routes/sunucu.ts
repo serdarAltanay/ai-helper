@@ -7,7 +7,7 @@
 //   POST /api/admin/sunucu/yeniden-baslat       {hedef: "gateway"} | {hedef: "motor", ad}
 //   GET  /api/admin/sunucu/gunluk?dosya=&satir= son satırlar (varsayılan 200)
 import type { FastifyInstance } from 'fastify';
-import type { RouterBilgisi, SunucuDurumu } from '@ajan/protocol';
+import type { RouterBilgisi, SunucuDurumu } from '@yonga/protocol';
 import type { Deps } from '../deps.ts';
 import { audit } from '../audit.ts';
 import { requireAdmin } from '../security.ts';
@@ -110,7 +110,7 @@ export function sunucuRoutes(app: FastifyInstance, deps: Deps): void {
     const { hedef, ad } = req.body ?? {};
     const st = readSupervisor(dir);
     if (!st) return reply.code(409).send({ error: 'Denetleyici yok (geliştirme ortamı): yeniden başlatma yapılamaz.' });
-    if (!st.calisiyor) return reply.code(409).send({ error: 'Denetleyici çalışmıyor. Sunucuda: ajan-kurulum hizmet-baslat' });
+    if (!st.calisiyor) return reply.code(409).send({ error: 'Denetleyici çalışmıyor. Sunucuda: yonga-kurulum hizmet-baslat' });
     let line: string;
     if (hedef === 'gateway') line = 'yeniden-baslat';
     else if (hedef === 'motor') {

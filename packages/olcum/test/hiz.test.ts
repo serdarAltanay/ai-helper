@@ -115,7 +115,7 @@ describe('ortam ayrıştırma', () => {
   });
   it('eski sonuç dosyası (ortam alanı yok) markdown üretir', () => {
     const md = hizMarkdown({
-      arac: 'ajan-olcum hiz',
+      arac: 'yonga-olcum hiz',
       tarih: 't',
       hedef: 'h',
       model: 'm',

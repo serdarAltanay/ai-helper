@@ -1,4 +1,4 @@
-// @ajan/olcum: ölçüm düzeneğinin programatik arayüzü (CLI: src/cli.ts).
+// @yonga/olcum: ölçüm düzeneğinin programatik arayüzü (CLI: src/cli.ts).
 export * from './ajanCikti.ts';
 export * from './anlik.ts';
 export * from './araclar.ts';

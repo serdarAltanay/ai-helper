@@ -1,4 +1,4 @@
-// Kullanıcı klasöründeki ayarlar ve durum:  %USERPROFILE%\.ajan\   (AJAN_HOME ile değiştirilebilir)
+// Kullanıcı klasöründeki ayarlar ve durum:  %USERPROFILE%\.yonga\   (YONGA_HOME ile değiştirilebilir)
 //   config.json   kalıcı ayarlar (Gateway adresi, varsayılan mod, bağlam sınırı…)
 //   state.json    son kullanılan klasörler ve oturum dizini (oturum kimliği → proje klasörü)
 //   ui-anahtar    yerel arayüz erişim anahtarı (her çalıştırmada aynı kalır)
@@ -7,16 +7,16 @@ import { randomBytes } from 'node:crypto';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { AgentEffort, AgentMode, RecentFolder } from '@ajan/protocol';
-import { DEFAULT_AGENT_CONFIG, isEffort, type AgentConfig } from '@ajan/core';
-import { compareVersions, Install } from '@ajan/kurulum';
+import type { AgentEffort, AgentMode, RecentFolder } from '@yonga/protocol';
+import { DEFAULT_AGENT_CONFIG, isEffort, type AgentConfig } from '@yonga/core';
+import { compareVersions, Install } from '@yonga/kurulum';
 
 export const VERSION: string = (
   JSON.parse(readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'package.json'), 'utf8')) as { version: string }
 ).version;
 
-/** Paketle gelen araçlar: kurulumda <kök>araclar (başlatıcı AJAN_ARACLAR'ı ayarlar), geliştirmede depo kökündeki tools. */
-export const BUNDLED_TOOLS = process.env.AJAN_ARACLAR ?? path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'tools');
+/** Paketle gelen araçlar: kurulumda <kök>araclar (başlatıcı YONGA_ARACLAR'ı ayarlar), geliştirmede depo kökündeki tools. */
+export const BUNDLED_TOOLS = process.env.YONGA_ARACLAR ?? path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'tools');
 
 /** Kurulu kopya ve Gateway daha yeni sürüm sunuyorsa o sürüm; aksi hâlde null. */
 export function newerVersion(gatewayVersion: string | null | undefined): string | null {
@@ -36,11 +36,11 @@ export interface UserConfig {
   /** Normal eforun Gateway profili. */
   profil: string;
   hizliProfili: string;
-  /** Yüksek eforun profili; "" = normal profil + x-ajan-efor: yuksek (yüksek profili olmayan eski Gateway). */
+  /** Yüksek eforun profili; "" = normal profil + x-yonga-efor: yuksek (yüksek profili olmayan eski Gateway). */
   yuksekProfili: string;
   derinProfili: string;
   /**
-   * Elle seçilen model (Gateway'deki sunucu adı; liste: ajan modeller). "otomatik": efora göre. Seçilen model önce
+   * Elle seçilen model (Gateway'deki sunucu adı; liste: yonga modeller). "otomatik": efora göre. Seçilen model önce
    * denenir, yanıt vermezse eforun zinciri sürer; düşünme ve zaman aşımları efordan gelir.
    */
   model: string;
@@ -55,7 +55,7 @@ export interface UserConfig {
   modelDurmaSn: Auto<number>;
   /** Geçici model hatalarında yeniden deneme penceresi (sn): etkileşimli kullanım. */
   yenidenDenemeSn: number;
-  /** Aynı pencere, arka plan işlerinde (ajan is). */
+  /** Aynı pencere, arka plan işlerinde (yonga is). */
   isYenidenDenemeSn: number;
   /** Arka plan işlerinin varsayılan süresi, ör. "12sa", "90dk". */
   isSuresi: string;
@@ -121,12 +121,21 @@ function explicitNum(c: UserConfig, key: keyof UserConfig, zeroOk = false): numb
   return v;
 }
 
+/** Ayar klasörü: YONGA_HOME, eski AJAN_HOME, ~/.yonga; ~/.yonga yoksa ve eski ~/.ajan varsa o kullanılır. */
+export function defaultHomeDir(): string {
+  const env = process.env.YONGA_HOME ?? process.env.AJAN_HOME;
+  if (env) return env;
+  const fresh = path.join(homedir(), '.yonga');
+  const legacy = path.join(homedir(), '.ajan');
+  return !existsSync(fresh) && existsSync(legacy) ? legacy : fresh;
+}
+
 export class Home {
   readonly dir: string;
   readonly config: UserConfig;
 
   constructor() {
-    this.dir = process.env.AJAN_HOME ?? path.join(homedir(), '.ajan');
+    this.dir = defaultHomeDir();
     mkdirSync(this.dir, { recursive: true });
     const file = path.join(this.dir, 'config.json');
     let user: Partial<UserConfig> = {};
@@ -140,7 +149,7 @@ export class Home {
       writeFileSync(file, JSON.stringify(DEFAULTS, null, 2) + '\n');
     }
     this.config = { ...DEFAULTS, ...user };
-    if (process.env.AJAN_SUNUCU) this.config.sunucu = process.env.AJAN_SUNUCU;
+    if (process.env.YONGA_SUNUCU) this.config.sunucu = process.env.YONGA_SUNUCU;
     if (!isMode(this.config.mod)) this.config.mod = 'sor';
     if (!isEffort(this.config.efor)) this.config.efor = 'normal';
   }
@@ -244,7 +253,7 @@ export class Home {
   }
 
   uiToken(): string {
-    if (process.env.AJAN_UI_ANAHTAR) return process.env.AJAN_UI_ANAHTAR;
+    if (process.env.YONGA_UI_ANAHTAR) return process.env.YONGA_UI_ANAHTAR;
     const file = path.join(this.dir, 'ui-anahtar');
     if (existsSync(file)) {
       const t = readFileSync(file, 'utf8').trim();

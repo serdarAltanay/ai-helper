@@ -1,17 +1,17 @@
 // Bağımlılık denetimi ve çevrimdışı kurulum.
 //
 // Hedef bilgisayar internete hiç çıkmaz: her bağımlılık teslim diskindeki imzalı paketlerle gelir. Kurulum (KUR.cmd)
-// ve "ajan-kurulum bagimliliklar" her bağımlılığı denetler; eksik, eski ya da bozuk olanı teslim diskinden kurar.
+// ve "yonga-kurulum bagimliliklar" her bağımlılığı denetler; eksik, eski ya da bozuk olanı teslim diskinden kurar.
 //
 //   bağımlılık          roller             teslim diskindeki kaynak
 //   windows             hepsi              — (kurulamaz: Windows 10 1809 / Server 2019 ve üstü, x64, sistem araçları)
-//   uygulama            hepsi              ajan-<sürüm>            Node.js, node_modules, web arayüzü (onarım)
-//   vc-calisma-zamani   hepsi (sunucuda    ajan-bagimliliklar      vc_redist.x64.exe (yönetici). Motor paketi DLL'lerin
+//   uygulama            hepsi              yonga-<sürüm>            Node.js, node_modules, web arayüzü (onarım)
+//   vc-calisma-zamani   hepsi (sunucuda    yonga-bagimliliklar      vc_redist.x64.exe (yönetici). Motor paketi DLL'lerin
 //                       zorunlu)                                   yerel kopyasını da taşır; o varsa motor yine açılır.
-//   nvidia-surucu       tek, sunucu        ajan-bagimliliklar      isteğe bağlı sürücü kurulumu (yönetici)
-//   motor               tek, sunucu        ajan-motor              llama.cpp + CUDA DLL'leri; --version ve --list-devices
-//   modeller            tek, sunucu        ajan-modeller           katmanın GGUF dosyaları
-//   araclar             tek, istemci       ajan-araclar            clang, cmake, ninja, cppcheck (+ python, git, qemu)
+//   nvidia-surucu       tek, sunucu        yonga-bagimliliklar      isteğe bağlı sürücü kurulumu (yönetici)
+//   motor               tek, sunucu        yonga-motor              llama.cpp + CUDA DLL'leri; --version ve --list-devices
+//   modeller            tek, sunucu        yonga-modeller           katmanın GGUF dosyaları
+//   araclar             tek, istemci       yonga-araclar            clang, cmake, ninja, cppcheck (+ python, git, qemu)
 //
 // Sistem bileşeni kurulumları (vc, nvidia) imzalı manifestte tanımlıdır; dosya önce özeti doğrulanarak geçici
 // klasöre kopyalanır, sonra çalıştırılır.
@@ -103,7 +103,7 @@ function enYeni(ps: FoundPackage[]): FoundPackage | null {
 }
 
 function ogePaketi(o: Ortam, ad: string): FoundPackage | null {
-  return enYeni(o.paketler.filter((p) => p.urun === 'ajan-bagimliliklar' && p.platform === PLATFORM && p.bagimliliklar?.includes(ad)));
+  return enYeni(o.paketler.filter((p) => p.urun === 'yonga-bagimliliklar' && p.platform === PLATFORM && p.bagimliliklar?.includes(ad)));
 }
 
 function readJson<T>(file: string): T | null {
@@ -151,7 +151,7 @@ async function uygulamaDenetle(o: Ortam): Promise<BagimlilikDurumu> {
   const base = { ad: 'uygulama' as const, baslik: BASLIK.uygulama, zorunlu: true };
   if (!o.inst) return { ...base, durum: 'eksik', surum: null, ayrinti: 'kurulu değil', kaynak: null };
   const v = o.inst.active();
-  const kaynak = o.paketler.find((p) => p.urun === 'ajan' && p.surum === v && p.platform === PLATFORM)?.dir ?? null;
+  const kaynak = o.paketler.find((p) => p.urun === 'yonga' && p.surum === v && p.platform === PLATFORM)?.dir ?? null;
   const vd = o.inst.versionDir(v);
   try {
     const { manifest } = readSignedManifest(vd, o.inst.trustedKey());
@@ -186,9 +186,9 @@ function vcDenetle(o: Ortam): BagimlilikDurumu {
 /** Motorun istediği en düşük CUDA sürümü: kurulu motordan, yoksa teslim diskindeki en yeni motor paketinden. */
 function motorCuda(o: Ortam): string | null {
   const dir = o.inst?.engineDir();
-  const meta = dir ? readJson<{ arka?: string; cuda?: string }>(path.join(dir, '.ajan-motor.json')) : null;
+  const meta = dir ? readJson<{ arka?: string; cuda?: string }>(path.join(dir, '.yonga-motor.json')) : null;
   if (meta) return meta.arka === 'cuda' ? (meta.cuda ?? null) : null;
-  const pk = enYeni(o.paketler.filter((p) => p.urun === 'ajan-motor' && p.platform === PLATFORM));
+  const pk = enYeni(o.paketler.filter((p) => p.urun === 'yonga-motor' && p.platform === PLATFORM));
   return pk?.motor?.arka === 'cuda' ? (pk.motor.cuda ?? null) : null;
 }
 
@@ -223,11 +223,11 @@ function nvidiaDenetle(o: Ortam): BagimlilikDurumu {
 
 function motorDenetle(o: Ortam): BagimlilikDurumu {
   const base = { ad: 'motor' as const, baslik: BASLIK.motor, zorunlu: true };
-  const pk = enYeni(o.paketler.filter((p) => p.urun === 'ajan-motor' && p.platform === PLATFORM));
+  const pk = enYeni(o.paketler.filter((p) => p.urun === 'yonga-motor' && p.platform === PLATFORM));
   const kaynak = pk?.dir ?? null;
   const dir = o.inst?.engineDir() ?? null;
   if (!dir || !existsSync(dir)) return { ...base, durum: 'eksik', surum: null, ayrinti: 'kurulu değil', kaynak };
-  const meta = readJson<{ surum?: string; llamaCpp?: string; arka?: string; cuda?: string }>(path.join(dir, '.ajan-motor.json'));
+  const meta = readJson<{ surum?: string; llamaCpp?: string; arka?: string; cuda?: string }>(path.join(dir, '.yonga-motor.json'));
   const surum = meta?.surum ?? path.basename(dir);
   const server = path.join(dir, exe('llama-server'));
   if (!existsSync(server)) return { ...base, durum: 'bozuk', surum, ayrinti: `${path.basename(server)} yok`, kaynak };
@@ -257,8 +257,8 @@ function motorDenetle(o: Ortam): BagimlilikDurumu {
 function modellerDenetle(o: Ortam): BagimlilikDurumu {
   const base = { ad: 'modeller' as const, baslik: BASLIK.modeller, zorunlu: true };
   const plan = o.inst ? readSavedPlan(o.inst) : null;
-  const paketler = o.paketler.filter((p) => p.urun === 'ajan-modeller');
-  if (!o.inst || !plan) return { ...base, durum: 'eksik', surum: null, ayrinti: 'model paketi kurulmamış (ajan-kurulum modeller-kur <paket>)', kaynak: null };
+  const paketler = o.paketler.filter((p) => p.urun === 'yonga-modeller');
+  if (!o.inst || !plan) return { ...base, durum: 'eksik', surum: null, ayrinti: 'model paketi kurulmamış (yonga-kurulum modeller-kur <paket>)', kaynak: null };
   const kaynak = enYeni(paketler.filter((p) => p.katman === plan.katman))?.dir ?? null;
   let katalog;
   try {
@@ -351,10 +351,10 @@ export function aracBul(adlar: string[], toolsDir: string | null, pathDegeri: st
 
 function araclarDenetle(o: Ortam): BagimlilikDurumu {
   const base = { ad: 'araclar' as const, baslik: BASLIK.araclar, zorunlu: false };
-  const pk = enYeni(o.paketler.filter((p) => p.urun === 'ajan-araclar' && p.platform === PLATFORM));
+  const pk = enYeni(o.paketler.filter((p) => p.urun === 'yonga-araclar' && p.platform === PLATFORM));
   const kaynak = pk?.dir ?? null;
   const toolsDir = o.inst?.toolsDir ?? null;
-  const info = toolsDir ? readJson<{ surum?: string }>(path.join(toolsDir, '.ajan-araclar.json')) : null;
+  const info = toolsDir ? readJson<{ surum?: string }>(path.join(toolsDir, '.yonga-araclar.json')) : null;
   const pathDegeri = o.pathDegeri ?? process.env.PATH ?? '';
   const bilinen = o.bilinenKlasorler ?? bilinenAracKlasorleri();
   const bul = (tablo: Record<string, string[]>) => Object.entries(tablo).filter(([, adlar]) => !aracBul(adlar, toolsDir, pathDegeri, bilinen)).map(([id]) => id);
@@ -421,14 +421,14 @@ export interface KurmaSonucu {
  */
 export async function ogeKur(inst: Install, paketDir: string, ad: string, log: Log): Promise<{ yenidenBaslatma: boolean }> {
   const { manifest: m } = readSignedManifest(paketDir, inst.trustedKey());
-  if (m.urun !== 'ajan-bagimliliklar') throw new PackageError(`${paketDir} bir bağımlılık paketi değil (${m.urun}).`);
+  if (m.urun !== 'yonga-bagimliliklar') throw new PackageError(`${paketDir} bir bağımlılık paketi değil (${m.urun}).`);
   const oge: KurulumOgesi | undefined = m.bagimliliklar?.find((b) => b.ad === ad);
   if (!oge) throw new PackageError(`Bağımlılık paketinde "${ad}" yok.`);
   const f = m.dosyalar[oge.dosya];
   if (!f || !Array.isArray(oge.argumanlar) || !oge.argumanlar.every((x) => typeof x === 'string') || !Array.isArray(oge.basariKodlari)) {
     throw new PackageError(`Bağımlılık paketindeki "${ad}" tanımı geçersiz.`);
   }
-  const tmp = mkdtempSync(path.join(os.tmpdir(), 'ajan-bagimlilik-'));
+  const tmp = mkdtempSync(path.join(os.tmpdir(), 'yonga-bagimlilik-'));
   try {
     const dosya = path.join(tmp, path.basename(oge.dosya));
     await copyVerified(path.join(paketDir, ...oge.dosya.split('/')), dosya, f, oge.dosya);
@@ -530,7 +530,7 @@ export async function eksikleriKur(o: Ortam, log: Log, secim?: { sadece?: Bagiml
 export const NVIDIA_SESSIZ = ['-s', '-noreboot', '-noeula'];
 
 /**
- * ajan-bagimliliklar paketi: sistem bileşenlerinin kurulum programları + imzalı kurulum tanımları.
+ * yonga-bagimliliklar paketi: sistem bileşenlerinin kurulum programları + imzalı kurulum tanımları.
  *   vcRedist: vc_redist.x64.exe (verilmezse Visual Studio'nun Redist klasöründen alınır; null: eklenmez)
  *   nvidia:   NVIDIA sürücü kurulum programı (isteğe bağlı; hedef GPU için doğru sürücü seçilmeli)
  */
@@ -549,7 +549,7 @@ export async function buildDepsPackage(o: {
   if (o.vcRedist === undefined && !vc) o.log("UYARI: Visual Studio'da vc_redist.x64.exe bulunamadı; --vc-redist <dosya> ile verin.");
   for (const f of [vc, o.nvidia]) if (f && !existsSync(f)) throw new PackageError(`Dosya bulunamadı: ${f}`);
   if (!vc && !o.nvidia) throw new PackageError('Pakete konacak bileşen yok: --vc-redist ya da --nvidia verin.');
-  const dir = path.join(o.outDir, `ajan-bagimliliklar-${o.surum}-${PLATFORM}`);
+  const dir = path.join(o.outDir, `yonga-bagimliliklar-${o.surum}-${PLATFORM}`);
   if (existsSync(dir)) {
     if (!o.overwrite) throw new PackageError(`${dir} zaten var. Silin ya da --uzerine-yaz kullanın.`);
     rmSync(dir, { recursive: true, force: true });
@@ -591,17 +591,17 @@ export async function buildDepsPackage(o: {
     o.log(`NVIDIA sürücüsü: ${o.nvidia}${surum ? ` (${surum})` : ''}`);
   }
   const satirlar = [
-    `Ajan bağımlılık paketi ${o.surum} (${PLATFORM})`,
+    `Yonga bağımlılık paketi ${o.surum} (${PLATFORM})`,
     '',
     'İçindekiler:',
     ...ogeler.map((b) => `  ${b.baslik}${b.surum ? ` ${b.surum}` : ''}  (${b.dosya})`),
     '',
     'İlk kurulumda KUR.cmd bu paketi kendisi bulur ve eksik bileşenleri kurar. Sonradan denetlemek ve kurmak için',
-    '(yönetici olarak):  ajan-kurulum bagimliliklar --kur --teslim "<teslim diski>"',
+    '(yönetici olarak):  yonga-kurulum bagimliliklar --kur --teslim "<teslim diski>"',
     '',
   ];
   writeFileSync(path.join(dir, 'BENIOKU.txt'), satirlar.join('\r\n'));
-  const manifest = await signPackage(dir, o.keyFile, { urun: 'ajan-bagimliliklar', surum: o.surum, bagimliliklar: ogeler }, o.log);
+  const manifest = await signPackage(dir, o.keyFile, { urun: 'yonga-bagimliliklar', surum: o.surum, bagimliliklar: ogeler }, o.log);
   o.log(`Tamam: ${ogeler.length} bileşen, ${(totalSize(manifest) / 1048576).toFixed(1)} MB`);
   return { dir, manifest };
 }

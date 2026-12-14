@@ -1,9 +1,9 @@
 {
-  "name": "@ajan/embedded",
+  "name": "@yonga/embedded",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Gömülü geliştirme yardımcıları: araç zinciri keşfi, derleyici/analiz çıktısı ayrıştırma, ELF bellek raporu, proje tanıma, AJAN.md. Bağımlılık yok (yalnızca Node).",
+  "description": "Gömülü geliştirme yardımcıları: araç zinciri keşfi, derleyici/analiz çıktısı ayrıştırma, ELF bellek raporu, proje tanıma, YONGA.md. Bağımlılık yok (yalnızca Node).",
   "exports": {
     ".": "./src/index.ts"
   },

@@ -1,12 +1,12 @@
 // Kurulum paketinin giriş noktası (paket içinde app\baslat.mjs olarak bulunur):
 //
-//   node baslat.mjs ajan [...]        ajan komutu
+//   node baslat.mjs yonga [...]       yonga komutu
 //   node baslat.mjs gateway           Gateway
 //   node baslat.mjs kurulum [...]     kurulum / güncelleme / denetleyici
 //   node baslat.mjs olcum [...]       ölçüm düzeneği (hız, görev seti)
 //
-// Geliştirme ortamında npm, @ajan/* paketleri için node_modules altında bağlantı (junction) oluşturur.
-// Pakette bağlantı yoktur (zip ve USB kopyalarında bozulabilir); @ajan/* adları burada doğrudan
+// Geliştirme ortamında npm, @yonga/* paketleri için node_modules altında bağlantı (junction) oluşturur.
+// Pakette bağlantı yoktur (zip ve USB kopyalarında bozulabilir); @yonga/* adları burada doğrudan
 // app\packages\<ad> ve app\apps\<ad> klasörlerine çözülür. Yalnızca node: modülleri kullanılır.
 import { registerHooks } from 'node:module';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -38,20 +38,20 @@ registerHooks({
 
 // Paket / kurulum konumu. Alt süreçlerden miras kalan değerler her zaman yeniden hesaplanır.
 const versionDir = path.dirname(app);
-delete process.env.AJAN_PAKET_DIZINI;
-delete process.env.AJAN_KURULUM_KOKU;
+delete process.env.YONGA_PAKET_DIZINI;
+delete process.env.YONGA_KURULUM_KOKU;
 if (existsSync(path.join(versionDir, 'MANIFEST.json'))) {
-  process.env.AJAN_PAKET_DIZINI = versionDir;
-  process.env.AJAN_WEB_DIST = path.join(app, 'apps', 'web', 'dist');
+  process.env.YONGA_PAKET_DIZINI = versionDir;
+  process.env.YONGA_WEB_DIST = path.join(app, 'apps', 'web', 'dist');
   const root = path.dirname(path.dirname(versionDir));
   if (path.basename(path.dirname(versionDir)) === 'surumler' && existsSync(path.join(root, 'aktif'))) {
-    process.env.AJAN_KURULUM_KOKU = root;
-    process.env.AJAN_ARACLAR = path.join(root, 'araclar');
+    process.env.YONGA_KURULUM_KOKU = root;
+    process.env.YONGA_ARACLAR = path.join(root, 'araclar');
   }
 }
 
 const targets = {
-  ajan: 'apps/agent/src/main.ts',
+  yonga: 'apps/agent/src/main.ts',
   gateway: 'apps/gateway/src/main.ts',
   kurulum: 'packages/kurulum/src/cli.ts',
   olcum: 'packages/olcum/src/bin.ts',

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { AgentInfo, AgentSessionInfo, ConversationSummary, Me } from '@ajan/protocol';
+import type { AgentInfo, AgentSessionInfo, ConversationSummary, Me } from '@yonga/protocol';
 import { agentApi, api, ApiError, type ChatProfile } from './api.ts';
 import { isAgentRoute, useRoute } from './router.ts';
 import { Sidebar } from './components/Sidebar.tsx';
@@ -49,7 +49,7 @@ export function App() {
         const ip = /\(([^)]+)\)/.exec(err.message)?.[1];
         setFatal({ text: 'Bu bilgisayarın erişim izni yok.', ip });
       } else if (err instanceof ApiError && err.status === 401) {
-        // `ajan ui` yerel sunucusu: adres anahtarsız ya da eski anahtarla açılmış.
+        // `yonga ui` yerel sunucusu: adres anahtarsız ya da eski anahtarla açılmış.
         setFatal({ text: err.message });
       } else {
         setFatal({ text: `Sunucuya ulaşılamadı: ${(err as Error).message}` });
@@ -73,7 +73,7 @@ export function App() {
     }
   }, []);
 
-  // Yerel ajan: arayüz `ajan ui` üzerinden açıldıysa /agent/api vardır; Gateway'den açıldıysa yoktur.
+  // Yerel ajan: arayüz `yonga ui` üzerinden açıldıysa /agent/api vardır; Gateway'den açıldıysa yoktur.
   const loadAgent = useCallback(async () => {
     try {
       setAgentInfo(await agentApi.info());
@@ -123,7 +123,7 @@ export function App() {
       <div className="center-msg">
         <div className="row" style={{ marginBottom: 18 }}>
           <BrandMark className="brand-mark" />
-          <span className="brand-name">Ajan</span>
+          <span className="brand-name">Yonga</span>
         </div>
         <h1 style={{ font: '400 22px var(--font-serif)', margin: '0 0 10px' }}>{fatal.text}</h1>
         {fatal.ip && (

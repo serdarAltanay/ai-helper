@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { DenetleyiciBilgisi, MotorBilgisi, RouterBilgisi, SunucuDurumu } from '@ajan/protocol';
+import type { DenetleyiciBilgisi, MotorBilgisi, RouterBilgisi, SunucuDurumu } from '@yonga/protocol';
 import { api } from '../api.ts';
 import { IconRefresh } from '../icons.tsx';
 import { fmtBytes, fmtDateTime, fmtDuration } from '../util.ts';

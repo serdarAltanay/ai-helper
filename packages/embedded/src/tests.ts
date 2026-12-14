@@ -1,5 +1,5 @@
 // Birim testi çıktılarından özet: CTest, Unity, GoogleTest, CppUTest.
-import type { TestReport } from '@ajan/protocol';
+import type { TestReport } from '@yonga/protocol';
 
 const ANSI = /\x1b\[[0-9;]*[A-Za-z]/g;
 

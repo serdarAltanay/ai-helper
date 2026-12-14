@@ -18,7 +18,7 @@ import { regeneratePlan } from '../src/sunucu-kur.ts';
 import { denetle, eksikleriKur } from '../src/bagimlilik.ts';
 import { rmSync } from 'node:fs';
 
-const tmp = () => mkdtempSync(path.join(tmpdir(), 'ajan-paket-'));
+const tmp = () => mkdtempSync(path.join(tmpdir(), 'yonga-paket-'));
 const quiet = () => {};
 const sha = (b: Buffer | string) => createHash('sha256').update(b).digest('hex');
 const write = (f: string, data: string | Buffer) => {
@@ -110,7 +110,7 @@ test('ağ yardımcıları: ağ adresi, yerel ağlar (sanal bağdaştırıcılar 
 });
 
 test('pickModelPack: önerilen katman, yoksa altındaki en büyük, o da yoksa en küçük', () => {
-  const p = (katman: string): FoundPackage => ({ dir: `D:\\ajan-modeller-${katman}`, urun: 'ajan-modeller', surum: '2026.12.1', platform: 'hepsi', katman, boyut: 1 });
+  const p = (katman: string): FoundPackage => ({ dir: `D:\\yonga-modeller-${katman}`, urun: 'yonga-modeller', surum: '2026.12.1', platform: 'hepsi', katman, boyut: 1 });
   const packs = [p('K0'), p('K2'), p('K4')];
   assert.equal(pickModelPack(packs, 'K2')?.katman, 'K2');
   assert.equal(pickModelPack(packs, 'K1')?.katman, 'K0');
@@ -130,8 +130,8 @@ test('motor paketi: üretim, CUDA sürücü denetimi, kurulum, aynı sürümde k
   const out = path.join(base, 'cikti');
   const src = fakeLlama(path.join(base, 'llama'), true);
   const { dir, manifest } = await buildEnginePackage({ source: src, llamaCpp: 'b13007', cuda: '12.4', outDir: out, keyFile, overwrite: false, log: quiet });
-  assert.equal(path.basename(dir), `ajan-motor-b13007-cuda12.4-${process.platform}-${process.arch}`);
-  assert.equal(manifest.urun, 'ajan-motor');
+  assert.equal(path.basename(dir), `yonga-motor-b13007-cuda12.4-${process.platform}-${process.arch}`);
+  assert.equal(manifest.urun, 'yonga-motor');
   assert.equal(manifest.surum, '13007.124');
   assert.deepEqual(manifest.motor, { llamaCpp: 'b13007', arka: 'cuda', cuda: '12.4' });
   assert.ok(manifest.dosyalar['motor/ggml-cuda.dll']);
@@ -149,7 +149,7 @@ test('motor paketi: üretim, CUDA sürücü denetimi, kurulum, aynı sürümde k
   assert.equal(inst.engineDir(), path.join(inst.engineRoot, '13007.124'));
   const exe = path.join(inst.engineDir()!, process.platform === 'win32' ? 'llama-server.exe' : 'llama-server');
   assert.equal(readFileSync(exe, 'utf8'), 'sahte sunucu');
-  assert.equal(JSON.parse(readFileSync(path.join(inst.engineDir()!, '.ajan-motor.json'), 'utf8')).llamaCpp, 'b13007');
+  assert.equal(JSON.parse(readFileSync(path.join(inst.engineDir()!, '.yonga-motor.json'), 'utf8')).llamaCpp, 'b13007');
 
   // Aynı sürüm, sağlam → kopyalanmaz, değişmedi
   const r2 = await installEngine({ inst, packageDir: dir, cuda: '13.0', log: quiet });
@@ -169,7 +169,7 @@ test('motor paketi: üretim, CUDA sürücü denetimi, kurulum, aynı sürümde k
   // Başka anahtarla imzalı paket ya da yanlış ürün reddedilir
   const other = emptyInstall(path.join(base, 'kok3'), generateKeys().publicPem);
   await assert.rejects(installEngine({ inst: other, packageDir: dir, log: quiet }), /imza/);
-  await assert.rejects(installModels({ inst, packageDir: dir, log: quiet }), /ajan-modeller paketi değil/);
+  await assert.rejects(installModels({ inst, packageDir: dir, log: quiet }), /yonga-modeller paketi değil/);
 });
 
 test('model paketi: üretim (sabit bağlantı), katalog özeti denetimi, kurulum, aynı dosyayı atlama, motor planı', async () => {
@@ -195,10 +195,10 @@ test('model paketi: üretim (sabit bağlantı), katalog özeti denetimi, kurulum
   const badSrc = path.join(base, 'kaynak-bozuk');
   for (const [rel, data] of Object.entries(files)) write(path.join(badSrc, ...rel.split('/')), rel.endsWith('mmproj-F16.gguf') ? Buffer.alloc(data.length, 7) : data);
   await assert.rejects(buildModelPackage({ sources: [badSrc], katman: 'K0', katalogFile: katFile, outDir: out, keyFile, overwrite: false, log: quiet }), /özetle tutmayan[\s\S]*mmproj-F16/);
-  assert.equal(existsSync(path.join(out, 'ajan-modeller-K0-2026.12.9')), false);
+  assert.equal(existsSync(path.join(out, 'yonga-modeller-K0-2026.12.9')), false);
 
   const r = await buildModelPackage({ sources: [src], katman: 'k0', katalogFile: katFile, outDir: out, keyFile, overwrite: false, log: quiet });
-  assert.equal(path.basename(r.dir), 'ajan-modeller-K0-2026.12.9');
+  assert.equal(path.basename(r.dir), 'yonga-modeller-K0-2026.12.9');
   assert.equal(r.bagli + r.kopyalanan, 4);
   assert.equal(r.manifest.platform, 'hepsi');
   assert.deepEqual(r.manifest.modeller, { katman: 'K0', katalog: '2026.12.9', modeller: ['qwen3.5-9b-q4km', 'qwen3-embedding-0.6b-q8', 'qwen3-reranker-0.6b-q8'] });
@@ -269,7 +269,7 @@ test('model paketi: üretim (sabit bağlantı), katalog özeti denetimi, kurulum
 
   // Teslim diskinde paket bulma
   const found = findPackages(out);
-  assert.deepEqual(found.map((f) => [f.urun, f.katman]), [['ajan-modeller', 'K0']]);
+  assert.deepEqual(found.map((f) => [f.urun, f.katman]), [['yonga-modeller', 'K0']]);
 });
 
 // ------------------------------------------------------------------ gerçek Gateway
@@ -289,8 +289,8 @@ async function startGateway(base: string): Promise<{ url: string; child: ChildPr
   const port = await freePort();
   const cfg = path.join(base, 'gateway.config.json');
   writeFileSync(cfg, JSON.stringify({ healthIntervalSec: 3600, backupKeepDays: 0, auditRetentionDays: 1 }));
-  const env: NodeJS.ProcessEnv = { ...process.env, AJAN_CONFIG: cfg, AJAN_HOST: '127.0.0.1', AJAN_PORT: String(port), AJAN_DATA_DIR: path.join(base, 'veri'), AJAN_WEB_DIST: path.join(base, 'web-yok') };
-  delete env.AJAN_DEV_SEED;
+  const env: NodeJS.ProcessEnv = { ...process.env, YONGA_CONFIG: cfg, YONGA_HOST: '127.0.0.1', YONGA_PORT: String(port), YONGA_DATA_DIR: path.join(base, 'veri'), YONGA_WEB_DIST: path.join(base, 'web-yok') };
+  delete env.YONGA_DEV_SEED;
   const main = path.resolve(import.meta.dirname, '..', '..', '..', 'apps', 'gateway', 'src', 'main.ts');
   const child = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', main], { cwd: base, env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
   let out = '';
@@ -416,7 +416,7 @@ test('Gateway sağlama: parola, izinli ağ, model sunucuları, zincirler; tekrar
 async function appPackage(dir: string, keys: { publicPem: string; privatePem: string }): Promise<string> {
   for (const [rel, c] of Object.entries({ 'node/node.exe': 'sahte node', 'app/baslat.mjs': '// giriş', 'kur.cmd': '@echo off' })) write(path.join(dir, ...rel.split('/')), c);
   writeFileSync(path.join(dir, PACKAGE_KEY), keys.publicPem);
-  const m = await buildManifest(dir, { urun: 'ajan', surum: '1.0.0', anahtar: fingerprint(keys.publicPem) });
+  const m = await buildManifest(dir, { urun: 'yonga', surum: '1.0.0', anahtar: fingerprint(keys.publicPem) });
   const bytes = manifestBytes(m);
   writeFileSync(path.join(dir, MANIFEST), bytes);
   writeFileSync(path.join(dir, SIGNATURE), signBytes(bytes, keys.privatePem));
@@ -427,18 +427,18 @@ test('sihirbaz, sessiz tek bilgisayar kurulumu (hizmetsiz): teslim diskindeki mo
   const base = tmp();
   const { keys, keyFile } = setup(base);
   const disk = path.join(base, 'teslim');
-  const app = await appPackage(path.join(disk, `ajan-1.0.0-${process.platform}-${process.arch}`), keys);
+  const app = await appPackage(path.join(disk, `yonga-1.0.0-${process.platform}-${process.arch}`), keys);
   const eng = await buildEnginePackage({ source: fakeLlama(path.join(base, 'llama'), false), llamaCpp: 'b13007', outDir: disk, keyFile, overwrite: false, log: quiet });
   const { katalog } = fakeK0(path.join(base, 'kaynak'));
   writeFileSync(path.join(base, 'katalog.json'), JSON.stringify(katalog));
   const mods = await buildModelPackage({ sources: [path.join(base, 'kaynak')], katman: 'K0', katalogFile: path.join(base, 'katalog.json'), outDir: disk, keyFile, overwrite: false, log: quiet });
-  assert.deepEqual(findPackages(disk).map((p) => p.urun).sort(), ['ajan', 'ajan-modeller', 'ajan-motor']);
+  assert.deepEqual(findPackages(disk).map((p) => p.urun).sort(), ['yonga', 'yonga-modeller', 'yonga-motor']);
 
-  const prevHome = process.env.AJAN_HOME;
-  process.env.AJAN_HOME = path.join(base, 'home');
+  const prevHome = process.env.YONGA_HOME;
+  process.env.YONGA_HOME = path.join(base, 'home');
   try {
     const logs: string[] = [];
-    const root = path.join(base, 'Ajan');
+    const root = path.join(base, 'Yonga');
     const flags: Record<string, string | true> = { rol: 'tek', hedef: root, 'hizmet-yok': true, evet: true, 'path-yok': true, 'kisayol-yok': true };
     const args = { str: (k: string) => (typeof flags[k] === 'string' ? (flags[k] as string) : null), has: (k: string) => k in flags };
     assert.equal(await installWizard(args, app, (s) => logs.push(s)), 0);
@@ -448,7 +448,7 @@ test('sihirbaz, sessiz tek bilgisayar kurulumu (hizmetsiz): teslim diskindeki mo
     assert.equal(inst.info().rol, 'tek');
     assert.deepEqual(inst.info().gecmis.map((g) => g.islem), ['kur', 'motor', 'modeller']);
     // Sunucu ve istemci başlatıcıları birlikte
-    for (const f of ['ajan.cmd', 'ajan-kurulum.cmd', 'ajan-sunucu.cmd', 'ajan-olcum.cmd']) assert.ok(existsSync(path.join(root, f)), f);
+    for (const f of ['yonga.cmd', 'yonga-kurulum.cmd', 'yonga-sunucu.cmd', 'yonga-olcum.cmd']) assert.ok(existsSync(path.join(root, f)), f);
     // Gateway yalnızca bu bilgisayardan erişilir
     const gcfg = JSON.parse(readFileSync(path.join(root, 'sunucu', 'gateway.config.json'), 'utf8'));
     assert.equal(gcfg.host, '127.0.0.1');
@@ -457,9 +457,9 @@ test('sihirbaz, sessiz tek bilgisayar kurulumu (hizmetsiz): teslim diskindeki mo
     assert.ok(existsSync(path.join(root, 'modeller', 'qwen3.5-9b-q4km', 'Qwen3.5-9B-Q4_K_M.gguf')));
     // Ajan aynı bilgisayardaki Gateway'e bağlanır
     assert.equal(JSON.parse(readFileSync(path.join(base, 'home', 'config.json'), 'utf8')).sunucu, 'http://127.0.0.1:8780');
-    assert.ok(logs.some((l) => /ajan-sunucu\.cmd/.test(l)), 'hizmetsiz kurulumda nasıl başlatılacağı yazılmalı');
+    assert.ok(logs.some((l) => /yonga-sunucu\.cmd/.test(l)), 'hizmetsiz kurulumda nasıl başlatılacağı yazılmalı');
   } finally {
-    if (prevHome === undefined) delete process.env.AJAN_HOME;
-    else process.env.AJAN_HOME = prevHome;
+    if (prevHome === undefined) delete process.env.YONGA_HOME;
+    else process.env.YONGA_HOME = prevHome;
   }
 });

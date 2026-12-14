@@ -11,7 +11,7 @@ export type ProfileId = 'sohbet' | 'ajan' | 'hizli' | 'yuksek' | 'derin' | 'embe
 /**
  * Efor seviyesi; her biri ayrı profildir ve profilin zinciri o eforun modelini gösterir (katmana göre farklı boyutta):
  * hızlı = hizli (küçük model ya da ana model, düşünme kapalı) · normal = sohbet/ajan · yüksek = yuksek (uzun düşünme;
- * eski istemciler sohbet/ajan + `x-ajan-efor: yuksek` gönderir) · derin = derin (sınırsız düşünme, saatler süren iş).
+ * eski istemciler sohbet/ajan + `x-yonga-efor: yuksek` gönderir) · derin = derin (sınırsız düşünme, saatler süren iş).
  */
 export type Efor = 'hizli' | 'normal' | 'yuksek' | 'derin';
 
@@ -19,11 +19,11 @@ export type Efor = 'hizli' | 'normal' | 'yuksek' | 'derin';
 export interface ProfilAyarlari {
   /** İstek gövdesine derin birleştirilir; istemcinin verdiği alan her zaman kazanır. */
   varsayilan: Record<string, unknown>;
-  /** `x-ajan-efor: yuksek` başlıklı isteklerde varsayılanın üstüne eklenir. */
+  /** `x-yonga-efor: yuksek` başlıklı isteklerde varsayılanın üstüne eklenir. */
   yuksek: Record<string, unknown>;
   /** Düşünme bütçesi (token): 0 = kapalı, -1 = sınırsız, >0 = Gateway akışta sınırlar; null = dokunma. */
   dusunmeButcesi: number | null;
-  /** `x-ajan-efor: yuksek` isteklerinde düşünme bütçesi (null ise dusunmeButcesi). */
+  /** `x-yonga-efor: yuksek` isteklerinde düşünme bütçesi (null ise dusunmeButcesi). */
   yuksekDusunmeButcesi: number | null;
   /** Model sunucusundan ilk yanıta kadar en uzun bekleme (sn); null = genel upstreamTimeoutSec. */
   baslikZamanAsimiSn: number | null;
@@ -35,7 +35,7 @@ export interface ProfilAyarlari {
 export interface V1Model {
   id: ProfileId;
   object: 'model';
-  owned_by: 'ajan';
+  owned_by: 'yonga';
   description: string;
   available: boolean;
   /** Zincirdeki ilk erişilebilir sunucunun bağlam uzunluğu (elle girilen ya da llama-server'dan); bilinmiyorsa null. */
@@ -89,7 +89,7 @@ export interface Backend {
   etiket: string;
   /** Kuyrukta bekleyen istek sayısı (arka plan dahil). */
   queued: number;
-  /** Bekleyenlerden `x-ajan-oncelik: arka-plan` olanlar. */
+  /** Bekleyenlerden `x-yonga-oncelik: arka-plan` olanlar. */
   queuedBackground: number;
   /** İlk bekleyenin neden beklediği (ör. aynı router'da başka model çalışıyor); bekleyen yoksa null. */
   queueNote: string | null;
@@ -112,7 +112,7 @@ export interface BackendInput {
 
 /**
  * GET /api/modeller: sohbette ve ajanda elle seçilebilen modeller (bir sohbet profilinin zincirindeki etkin sunucular).
- * Seçilen sunucunun adı istekte `x-ajan-model` başlığıyla (web sohbetinde gövdede `model`) gönderilir; o sunucu önce
+ * Seçilen sunucunun adı istekte `x-yonga-model` başlığıyla (web sohbetinde gövdede `model`) gönderilir; o sunucu önce
  * denenir, yanıt vermezse profilin zinciriyle sürer. Efor (düşünme, zaman aşımı) yine profilden gelir.
  */
 export interface SecilebilirModel {

@@ -1,10 +1,10 @@
 # Gömülü C/C++ görev seti
 
-`ajan-olcum gorev` ve `ajan-olcum dogrula-set` bu klasördeki görevleri kullanır. Her alt klasör bir görevdir;
+`yonga-olcum gorev` ve `yonga-olcum dogrula-set` bu klasördeki görevleri kullanır. Her alt klasör bir görevdir;
 `_` ile başlayan klasörler görev değildir (`_ortak/`: test başlıkları ve yardımcı betikler, komutlarda `{ortak}`).
 
 ```
-npm run olcum -- dogrula-set --ajan-ayar C:\Users\<kullanıcı>\.ajan\config.json --paralel 4     (setin kendisini sına)
+npm run olcum -- dogrula-set --ajan-ayar C:\Users\<kullanıcı>\.yonga\config.json --paralel 4     (setin kendisini sına)
 npm run olcum -- gorev --hedef profil:otomatik --filtre z1                                       (modeli koştur)
 npm run olcum -- gorev --hedef profil:otomatik --filtre dsp,isr --tekrar 3
 ```

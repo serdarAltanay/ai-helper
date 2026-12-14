@@ -264,7 +264,7 @@ describe('kayıt vekili — Claude çevirisi (sahte Anthropic sunucusu)', () => 
   });
 });
 
-describe('ajan --json çıktısı', () => {
+describe('yonga --json çıktısı', () => {
   it('olaylar, araç hataları, izin retleri ve özet satırı', () => {
     const metin = [
       '{"t":"session","id":"s1"}',

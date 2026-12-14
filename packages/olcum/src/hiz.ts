@@ -63,7 +63,7 @@ export interface HucreSonucu {
 }
 
 export interface HizSonucu {
-  arac: 'ajan-olcum hiz';
+  arac: 'yonga-olcum hiz';
   tarih: string;
   hedef: string;
   model: string;
@@ -395,7 +395,7 @@ export async function hizOlc(o: HizSecenekleri): Promise<{ sonuc: HizSonucu; jso
     uyarilar.push('llama.cpp bazı isteklerde istem önbelleği kullandı (cache_n > 64); istem işleme hızı iyimser olabilir.');
 
   const sonuc: HizSonucu = {
-    arac: 'ajan-olcum hiz',
+    arac: 'yonga-olcum hiz',
     tarih: new Date().toISOString(),
     hedef: o.hedef,
     model: o.model,

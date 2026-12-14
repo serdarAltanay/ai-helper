@@ -1,6 +1,6 @@
-// Arka plan işleri listesi (ajan is …): durum, ilerleme, durdurma, devam, günlük ve rapor.
+// Arka plan işleri listesi (yonga is …): durum, ilerleme, durdurma, devam, günlük ve rapor.
 import { useEffect, useRef, useState } from 'react';
-import type { JobState, JobStatus } from '@ajan/protocol';
+import type { JobState, JobStatus } from '@yonga/protocol';
 import { navigate } from '../../router.ts';
 import { AssistantBody } from '../Message.tsx';
 import { baseName } from './FolderPicker.tsx';

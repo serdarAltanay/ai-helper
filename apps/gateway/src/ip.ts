@@ -1,5 +1,5 @@
 import { BlockList, isIPv4, isIPv6 } from 'node:net';
-import type { Role } from '@ajan/protocol';
+import type { Role } from '@yonga/protocol';
 
 /** Soketten gelen adresi karşılaştırılabilir hale getirir (::ffff:10.0.0.5 -> 10.0.0.5). */
 export function normalizeIp(raw: string | undefined | null): string {

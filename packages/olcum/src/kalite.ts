@@ -2,7 +2,7 @@
 // Ajanın sonucu ile başvuru çözümü aynı yolla ölçülür; raporda fark gösterilir.
 import { readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { parseDiagnostics } from '@ajan/embedded';
+import { parseDiagnostics } from '@yonga/embedded';
 import type { AracSeti } from './araclar.ts';
 import { komutCalistir, surecOrtami } from './calistir.ts';
 import { korunanMi } from './gorevSet.ts';
@@ -14,7 +14,7 @@ export interface KaliteSonucu {
   not?: string;
 }
 
-const ATLANAN_KLASOR = /^(\.ajan|\.git|build|cmake-build.*|out|bin|obj|_?derleme)$/i;
+const ATLANAN_KLASOR = /^(\.yonga|\.ajan|\.git|build|cmake-build.*|out|bin|obj|_?derleme)$/i;
 
 /**
  * Kaynak dosyalar (göreli). haric: glob listesi — görevin korunan yolları (testler, sabit arayüz) verilir ki kalite

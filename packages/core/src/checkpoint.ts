@@ -1,5 +1,5 @@
 // Checkpoint ve geri alma. Git olmadan da çalışır.
-// Her turda bir dosya İLK KEZ değiştirilmeden önce özgün içeriği `.ajan/objects` altına kopyalanır.
+// Her turda bir dosya İLK KEZ değiştirilmeden önce özgün içeriği `.yonga/objects` altına kopyalanır.
 // Geri alırken, seçilen turdan itibaren dokunulan her dosya o turdan önceki hâline döner.
 // Ajanın son yazdığı içerik `after` olarak saklanır: dosya sonradan elle değiştirildiyse bu bir
 // çakışmadır ve zorlanmadıkça o dosyaya dokunulmaz.
@@ -7,7 +7,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
-import type { UndoResult } from '@ajan/protocol';
+import type { UndoResult } from '@yonga/protocol';
 import { ajanDir } from './store.ts';
 
 interface Entry {

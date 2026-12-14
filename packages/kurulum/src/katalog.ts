@@ -174,7 +174,7 @@ export function findTier(k: Katalog, ad: string): Katman {
 /**
  * Bu bilgisayara özel motor ayarları: <kök>\sunucu\motor\yerel-ayar.json. Katalogdaki katmanın üstüne uygulanır;
  * model paketi güncellense de korunur (katalog.json paketle değişir, bu dosya değişmez). Ayar rehberi:
- * docs/MODEL-AYARI.md. Uygulamak için: ajan-kurulum modeller-kur
+ * docs/MODEL-AYARI.md. Uygulamak için: yonga-kurulum modeller-kur
  */
 export type EkDeger = string | number | boolean;
 export interface YerelRolAyari {
@@ -663,6 +663,6 @@ export function suggestTier(k: Katalog, h: Donanim): KatmanOnerisi {
     );
   }
   if (h.gpular.length > 1) uyarilar.push(`${h.gpular.length} GPU var; toplam bellek sayıldı. Model katmanları GPU'lara bölünür (bağlantı hızına göre yavaşlayabilir).`);
-  if (!katman.dogrulandi) uyarilar.push(`${katman.ad} katmanı bu sürümde hedef donanımda ölçülmedi; kurulumdan sonra ajan-olcum ile doğrulayın.`);
+  if (!katman.dogrulandi) uyarilar.push(`${katman.ad} katmanı bu sürümde hedef donanımda ölçülmedi; kurulumdan sonra yonga-olcum ile doğrulayın.`);
   return { katman, nedenler, uyarilar };
 }

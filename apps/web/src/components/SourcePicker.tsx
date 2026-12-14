@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Collection } from '@ajan/protocol';
+import type { Collection } from '@yonga/protocol';
 import { api } from '../api.ts';
 import { IconCheck } from '../icons.tsx';
 

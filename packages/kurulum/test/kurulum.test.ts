@@ -21,7 +21,7 @@ import {
 import { Install } from '../src/layout.ts';
 import { install, rollback, update, verifyInstall } from '../src/install.ts';
 
-const tmp = () => mkdtempSync(path.join(tmpdir(), 'ajan-kurulum-'));
+const tmp = () => mkdtempSync(path.join(tmpdir(), 'yonga-kurulum-'));
 const quiet = () => {};
 
 /** Sahte paket: node\node.exe (metin), app\..., imzalı manifest. */
@@ -34,7 +34,7 @@ async function makePackage(dir: string, version: string, keys: { publicPem: stri
     writeFileSync(f, content);
   }
   writeFileSync(path.join(dir, PACKAGE_KEY), keys.publicPem);
-  const m = await buildManifest(dir, { urun: 'ajan', surum: version, anahtar: fingerprint(keys.publicPem) });
+  const m = await buildManifest(dir, { urun: 'yonga', surum: version, anahtar: fingerprint(keys.publicPem) });
   const bytes = manifestBytes(m);
   writeFileSync(path.join(dir, MANIFEST), bytes);
   writeFileSync(path.join(dir, SIGNATURE), signBytes(bytes, keys.privatePem));
@@ -77,12 +77,12 @@ test('istemci: kurulum → güncelleme → geri alma; kurcalanmış paket redded
   const p1 = await makePackage(path.join(base, 'p1'), '1.0.0', keys, { 'app/a.ts': 'bir', 'app/sabit.ts': 'değişmeyen' });
   const p2 = await makePackage(path.join(base, 'p2'), '1.1.0', keys, { 'app/a.ts': 'iki', 'app/sabit.ts': 'değişmeyen', 'app/yeni.ts': 'yeni' });
   const root = path.join(base, 'kurulum');
-  process.env.AJAN_HOME = path.join(base, 'home');
+  process.env.YONGA_HOME = path.join(base, 'home');
 
   const inst = await install({ packageDir: p1, role: 'istemci', root, server: 'http://10.0.0.5:8780/', addPath: false, shortcut: false, log: quiet });
   assert.equal(inst.active(), '1.0.0');
-  assert.ok(existsSync(path.join(root, 'ajan.cmd')));
-  assert.match(readFileSync(path.join(root, 'ajan.cmd'), 'utf8'), /baslat\.mjs" ajan %\* & call exit \/b %%ERRORLEVEL%%\r\n$/);
+  assert.ok(existsSync(path.join(root, 'yonga.cmd')));
+  assert.match(readFileSync(path.join(root, 'yonga.cmd'), 'utf8'), /baslat\.mjs" yonga %\* & call exit \/b %%ERRORLEVEL%%\r\n$/);
   assert.equal(JSON.parse(readFileSync(path.join(base, 'home', 'config.json'), 'utf8')).sunucu, 'http://10.0.0.5:8780');
   await assert.rejects(install({ packageDir: p1, role: 'istemci', root, addPath: false, shortcut: false, log: quiet }), /zaten kurulum var/);
 
@@ -121,12 +121,12 @@ test('istemci: kurulum → güncelleme → geri alma; kurcalanmış paket redded
     ['kur:1.0.0', 'guncelle:1.1.0', 'geri-al:1.0.0', 'geri-al:1.1.0', 'guncelle:1.3.0', 'guncelle:1.4.0'],
   );
   rmSync(base, { recursive: true, force: true });
-  delete process.env.AJAN_HOME;
+  delete process.env.YONGA_HOME;
 });
 
 test('Install.current yalnızca kurulu kopyada dolu', () => {
-  const saved = process.env.AJAN_KURULUM_KOKU;
-  delete process.env.AJAN_KURULUM_KOKU;
+  const saved = process.env.YONGA_KURULUM_KOKU;
+  delete process.env.YONGA_KURULUM_KOKU;
   assert.equal(Install.current(), null);
-  if (saved) process.env.AJAN_KURULUM_KOKU = saved;
+  if (saved) process.env.YONGA_KURULUM_KOKU = saved;
 });

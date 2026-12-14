@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
-import type { ChatMessage, ChatSource, ChatStreamEvent, Conversation, ConversationSummary, Efor, ProfileId } from '@ajan/protocol';
+import type { ChatMessage, ChatSource, ChatStreamEvent, Conversation, ConversationSummary, Efor, ProfileId } from '@yonga/protocol';
 import type { Deps } from '../deps.ts';
 import { nowIso } from '../db.ts';
 import { audit } from '../audit.ts';
@@ -58,7 +58,7 @@ function sourceBlock(sources: ChatSource[]): string {
 const CHAT_PROFILES: ProfileId[] = ['sohbet', 'ajan', 'hizli', 'yuksek', 'derin'];
 const EFORLAR: Efor[] = ['hizli', 'normal', 'yuksek', 'derin'];
 
-/** Profil + `x-ajan-efor` başlığından sohbetin efor seviyesi. */
+/** Profil + `x-yonga-efor` başlığından sohbetin efor seviyesi. */
 function eforOf(profileId: ProfileId, yuksek: boolean): Efor {
   if (profileId === 'hizli') return 'hizli';
   if (profileId === 'derin') return 'derin';
@@ -189,7 +189,7 @@ export function chatRoutes(app: FastifyInstance, deps: Deps): void {
       const sunucu = secim ? registry.secilenSunucu(secim) : null;
       if (secim && !sunucu) return reply.code(400).send({ error: `Seçilen model "${secim}" bulunamadı ya da devre dışı.` });
 
-      const yuksek = eforBasligi(req.headers['x-ajan-efor']) === 'yuksek';
+      const yuksek = eforBasligi(req.headers['x-yonga-efor']) === 'yuksek';
       const efor = eforOf(profileId, yuksek);
       const now = nowIso();
       const userMsgId = Number(

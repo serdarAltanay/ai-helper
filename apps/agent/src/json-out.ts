@@ -1,10 +1,10 @@
-// `--json` çıktısı: satır başına bir JSON. Bu biçim ölçüm düzeneğinin (ajan-olcum, P4) sözleşmesidir — değiştirmeyin.
+// `--json` çıktısı: satır başına bir JSON. Bu biçim ölçüm düzeneğinin (yonga-olcum, P4) sözleşmesidir — değiştirmeyin.
 //
 //   Olay satırları: oturum olayları (AgentEvent) olduğu gibi, `t` alanıyla. Akış parçaları (delta, reasoning)
 //   yazılmaz; yanıtın tamamı `assistant` olayında gelir.
 //   Son satır:
 //   {"tur":"ozet","basari":bool,"adim":n,"token":{"istem":n,"uretim":n},"sureMs":n,"degisenDosyalar":[...],"oturum":"<id>","hata":"..."?}
-import type { AgentEvent } from '@ajan/protocol';
+import type { AgentEvent } from '@yonga/protocol';
 
 const SKIP = new Set<AgentEvent['t']>(['delta', 'reasoning']);
 

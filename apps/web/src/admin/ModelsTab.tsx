@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useState, type FormEvent } from 'react';
-import type { Backend, Profile, ProfilAyarlari } from '@ajan/protocol';
+import type { Backend, Profile, ProfilAyarlari } from '@yonga/protocol';
 import { api } from '../api.ts';
 import { IconDown, IconRefresh, IconTrash, IconUp, IconX } from '../icons.tsx';
 import type { Notify } from '../App.tsx';

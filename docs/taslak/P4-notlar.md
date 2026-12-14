@@ -1,6 +1,6 @@
-# P4 — Ölçüm düzeneği (`ajan-olcum`) — taslak notlar
+# P4 — Ölçüm düzeneği (`yonga-olcum`) — taslak notlar
 
-Paket: `packages/olcum` (`@ajan/olcum`). Dış bağımlılık yok (Node 24 + `@ajan/embedded`'in araç keşfi ve tanı
+Paket: `packages/olcum` (`@yonga/olcum`). Dış bağımlılık yok (Node 24 + `@yonga/embedded`'in araç keşfi ve tanı
 ayrıştırıcısı). Komut satırı:
 
 ```
@@ -26,7 +26,7 @@ Bütün seçenekler: `npm run olcum -- yardim`.
 ```
 npm run olcum -- hiz --hedef http://127.0.0.1:8800 --baglam 1k,8k,32k --eszamanli 1,2 --tekrar 3
 npm run olcum -- hiz --hedef http://127.0.0.1:11434/v1 --model qwen3.5:9b --baglam 1k,8k,32k     (Ollama)
-npm run olcum -- hiz --hedef http://127.0.0.1:8780 --model ajan --anahtar-env AJAN_ANAHTAR       (Gateway)
+npm run olcum -- hiz --hedef http://127.0.0.1:8780 --model yonga --anahtar-env YONGA_ANAHTAR       (Gateway)
 ```
 
 - `--model` verilmezse `/v1/models`'taki ilk model. `--govde '{"chat_template_kwargs":{"enable_thinking":false}}'`
@@ -102,7 +102,7 @@ Bir görev koşusu:
    Gateway'i taklit eder (`/api/health`, `/v1/models` → `context_length` = `--baglam`, `/api/rag/search` → boş) ve
    `/v1/chat/completions` isteklerini hedefe iletir; her çağrının süresi, ilk token, istem/üretim/önbellek token'ları,
    bitiş nedeni `vekil.jsonl`'a yazılır. Uç `usage` vermezse parça sayısından tahmin edilir ve "~" ile işaretlenir.
-3. Ajan geçici bir `AJAN_HOME` ile (config: `sunucu` = vekil, `mod: otomatik`, `baglamSiniri`, `araclar`, `maksAdim?`)
+3. Ajan geçici bir `YONGA_HOME` ile (config: `sunucu` = vekil, `mod: otomatik`, `baglamSiniri`, `araclar`, `maksAdim?`)
    çalıştırılır: `node apps/agent/src/main.ts "<istem>" --mod otomatik --json --efor <e> --sunucu <vekil>`.
    `--json` çıktısı (P3 sözleşmesi) `ajan.jsonl`'a yazılır; araç hataları `tool_result ok:false` satırlarından sayılır.
 4. Süre `sureSn × --sure-carpani` ile sınırlı; aşılırsa süreç ağacı `taskkill /pid … /t /f` ile öldürülür (görüntü
@@ -111,7 +111,7 @@ Bir görev koşusu:
    başvuru çözümü aynı şekilde ölçülür, fark raporlanır; korunan yollar — testler, sabit arayüz — ölçüme girmez) →
    gizli testler kopyalanır → adımlar çalıştırılır → puan.
 6. Çıktı: `olcum-sonuclari/gorev-<tarih>-<hedef>/kosu.json`, `rapor.md`, `kayitlar/<görev>__<n>/` (`ajan.jsonl`,
-   `ajan-stderr.txt`, `vekil.jsonl`, `adimlar.txt`, `fark.json`). Geçici klasör silinir (`--sakla` ile kalır).
+   `yonga-stderr.txt`, `vekil.jsonl`, `adimlar.txt`, `fark.json`). Geçici klasör silinir (`--sakla` ile kalır).
 
 Rapor: özet (başarı, ortalama kısmi puan, token, araç hatası, korunan ihlali, maliyet), alan ve zorluk tabloları, görev
 tablosu (puan, test, süre, adım, token, çağrı, araç hatası, uyarı farkı, korunan, neden), makine ve güç durumu.
@@ -146,7 +146,7 @@ tablosu (puan, test, süre, adım, token, çağrı, araç hatası, uyarı farkı
 ## 3. `dogrula-set`
 
 ```
-npm run olcum -- dogrula-set --ajan-ayar C:\Users\<kullanıcı>\.ajan\config.json --paralel 4 --ayrinti
+npm run olcum -- dogrula-set --ajan-ayar C:\Users\<kullanıcı>\.yonga\config.json --paralel 4 --ayrinti
 ```
 
 Her görev için: tanım ve klasör denetimi → başlangıç hali geçmemeli → `cozum/` üstüne kopyalanınca geçmeli (puan 1) →
@@ -203,8 +203,8 @@ Teknik ayrıntılar (`src/claude.ts`, `src/vekil.ts`):
 **P1 (kurulum / paket listesi)** — `packages/kurulum`'a dokunulmadı; eklenmesi önerilenler:
 
 - Uygulama kopyasına `packages/olcum/src` ve `packages/olcum/gorevler` (çalışma zamanı bağımlılığı yok). Kurulu sistemde
-  `ajan-olcum.cmd` başlatıcısı (`node <kök>\packages\olcum\src\cli.ts %*`) ve varsayılan set için `OLCUM_SET`.
-- Görevlerin istediği araçlar: clang/clang++, cppcheck, qemu-system-arm, cmake, ninja, python. Araç keşfi `AJAN_ARACLAR`
+  `yonga-olcum.cmd` başlatıcısı (`node <kök>\packages\olcum\src\cli.ts %*`) ve varsayılan set için `OLCUM_SET`.
+- Görevlerin istediği araçlar: clang/clang++, cppcheck, qemu-system-arm, cmake, ninja, python. Araç keşfi `YONGA_ARACLAR`
   ve ajan `config.json → araclar` ile aynı kuralları kullanır (`--ajan-ayar`).
 - `nvidia-smi` sürücüyle gelir (`System32`); ek paket gerekmez.
 - Katalogdaki katman başına `fitPayiMiB` değerleri (K1–K4) hedef PC'lerde `hiz` ile doğrulanabilir.
@@ -215,7 +215,7 @@ aynı GGUF'tan model: `Modelfile` → `FROM <gguf yolu>` + `PARAMETER num_ctx 32
 göstermeli. `hiz` ve `gorev` bunları denetleyip uyarır.
 
 **P3 (ajan)** — `--json` sözleşmesi (`apps/agent/src/json-out.ts`) düzenekle uyumlu; gerçek ajanla uçtan uca denendi.
-Düzenek ajana geçici `AJAN_HOME/config.json` ile `sunucu`, `mod`, `baglamSiniri`, `araclar`, `maksAdim` verir; bu anahtar
+Düzenek ajana geçici `YONGA_HOME/config.json` ile `sunucu`, `mod`, `baglamSiniri`, `araclar`, `maksAdim` verir; bu anahtar
 adları değişirse `src/gorev.ts` güncellenmeli.
 
 **P2 (Gateway)** — `profil:<ad>` hedefinde vekil isteğin `model` alanını profil adıyla değiştirip Gateway'e iletir;

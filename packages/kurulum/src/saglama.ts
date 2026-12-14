@@ -12,7 +12,7 @@ type Log = (s: string) => void;
 export interface ProfilAyarlari {
   /** İstek gövdesine (istemci aynı alanı vermediyse) derin birleştirilir. */
   varsayilan: Record<string, unknown>;
-  /** x-ajan-efor: yuksek başlığında varsayılanın üstüne eklenir. */
+  /** x-yonga-efor: yuksek başlığında varsayılanın üstüne eklenir. */
   yuksek: Record<string, unknown>;
   /** Düşünme bütçesi (token): 0 kapalı, -1 sınırsız, >0 Gateway sınırlar. */
   dusunmeButcesi: number;
@@ -25,7 +25,7 @@ export interface ProfilAyarlari {
 
 /**
  * Efor seviyeleri (her biri kendi profili ve zinciri; katmanda eforun ayrı modeli olabilir): hızlı = hizli (düşünme
- * kapalı) · normal = sohbet/ajan · yüksek = yuksek (uzun düşünme; eski istemcilerin sohbet/ajan + x-ajan-efor: yuksek
+ * kapalı) · normal = sohbet/ajan · yüksek = yuksek (uzun düşünme; eski istemcilerin sohbet/ajan + x-yonga-efor: yuksek
  * isteklerinde o profilin "yuksek" alanları geçerli) · derin = derin (sınırsız düşünme, saatlerce sürebilen iş).
  */
 export const PROFIL_AYARLARI: Record<string, ProfilAyarlari> = {

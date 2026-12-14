@@ -10,6 +10,7 @@ import type { Install } from './layout.ts';
 import { PackageError } from './manifest.ts';
 import { installEngine, installModels, readInstalledModels, readSavedPlan, writeEnginePlan, type SavedPlan } from './paketler.ts';
 import { provisionGateway } from './saglama.ts';
+import { bekleyenSaglamaYaz, planImzasi, yerelYoneticiOturumu } from './yerel-saglama.ts';
 import {
   engineStatusLines,
   gatewaySettings,
@@ -193,6 +194,7 @@ export async function setupServer(inst: Install, o: ServerSetupOptions): Promise
     log('Motor paketi kurulu değil: modeller kuruldu ama motor başlatılmayacak (yonga-kurulum motor-kur <paket>).');
   }
 
+  const t0 = new Date().toISOString();
   if (o.service) {
     if (!isWindows) throw new PackageError('Hizmet kurulumu yalnızca Windows içindir; Linux için docs/KURULUM.md (systemd).');
     if (!isAdmin()) throw new PackageError('Hizmet kurmak için yönetici izni gerekir (kur.cmd çift tıklanınca kendisi ister).');
@@ -222,14 +224,22 @@ export async function setupServer(inst: Install, o: ServerSetupOptions): Promise
     }
   }
 
-  if (o.service && o.adminPassword) {
-    log('');
-    if (!plan) {
-      uyarilar.push('Motor planı olmadığı için model sunucuları tanımlanmadı.');
-    } else {
-      const r = await provisionGateway({ url: `http://127.0.0.1:${gs.port}`, password: o.adminPassword, plan, networks: o.networks ?? [], log });
+  // Model sunucuları, zincirler ve efor ayarlarını denetleyici Gateway hazır olunca kendisi tanımlar (yerel-saglama.ts);
+  // burada yalnızca parola ve izinli ağlar yazılır. Hizmet yoksa Gateway çalışmıyor: ilk açılışta uygulanır.
+  const networks = o.networks ?? [];
+  if (o.service) {
+    const oturum = o.adminPassword ? null : networks.length ? yerelYoneticiOturumu(inst) : null;
+    if (o.adminPassword || oturum) {
+      log('');
+      const r = await provisionGateway({ url: `http://127.0.0.1:${gs.port}`, password: o.adminPassword, oturum, plan, networks, log, modeller: false });
       uyarilar.push(...r.uyarilar);
     }
+    const imza = planImzasi(plan);
+    const s = await waitState(inst, (s) => s.modelTanimi?.imza === imza || (!!s.modelTanimi?.hata && s.modelTanimi.zaman >= t0), 90_000);
+    if (s?.modelTanimi?.imza === imza) log(plan ? 'Model sunucuları ve profil zincirleri Gateway\'e tanımlandı.' : 'Profil ayarları Gateway\'e yazıldı (model yok).');
+    else uyarilar.push(`Model sunucuları Gateway'e tanımlanamadı${s?.modelTanimi?.hata ? `: ${s.modelTanimi.hata}` : ' (90 sn içinde bitmedi)'}. Sonra: yonga-kurulum modelleri-tanimla`);
+  } else if (bekleyenSaglamaYaz(inst, { password: o.adminPassword, networks })) {
+    log(`${o.adminPassword ? 'Yönetici parolası' : ''}${o.adminPassword && networks.length ? ' ve ' : ''}${networks.length ? `izinli ağlar (${networks.join(', ')})` : ''} Gateway ilk açıldığında uygulanacak.`);
   }
 
   if (o.service && plan && o.waitEngines !== false) {

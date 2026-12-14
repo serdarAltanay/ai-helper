@@ -62,6 +62,8 @@ export interface SupervisorState {
   motorlar: MotorDurumu[];
   /** motor.json okunamadıysa nedeni (motorlar o zaman eski hâliyle kalır). */
   motorHatasi?: string | null;
+  /** Model planının Gateway'e son tanımlanışı (yerel-saglama.ts): tanımlanan planın imzası ya da hata. */
+  modelTanimi?: { imza: string | null; hata: string | null; zaman: string } | null;
   /** GPU/RAM/disk anlık görüntüsü (15 sn'de bir). */
   sistem?: SistemDurumu | null;
 }
@@ -395,6 +397,39 @@ export async function runSupervisor(inst: Install, o: { task: boolean }): Promis
   process.on('exit', () => {
     for (const m of allEngines.durumlar()) if (m.pid) killTree(m.pid);
   });
+  // Model planı değiştiyse model sunucuları Gateway'e kendiliğinden tanımlanır (Gateway hazır olunca, motorlar yeniden
+  // yüklenince). Aynı anda bir tane; sürerken yeni istek gelirse bitince bir kez daha.
+  let saglaniyor = false;
+  let saglaTekrar = false;
+  const sagla = async (): Promise<void> => {
+    if (saglaniyor) {
+      saglaTekrar = true;
+      return;
+    }
+    saglaniyor = true;
+    try {
+      do {
+        saglaTekrar = false;
+        if (!state.hazir || !state.port) return;
+        const { otomatikSagla, planImzasi } = await import('./yerel-saglama.ts');
+        const { readSavedPlan } = await import('./paketler.ts');
+        const imza = planImzasi(readSavedPlan(inst));
+        try {
+          const r = await otomatikSagla(inst, { port: state.port, log: (s) => note(`model tanımı: ${s}`) });
+          for (const u of r.uyarilar) note(`model tanımı uyarısı: ${u}`);
+          state.modelTanimi = { imza, hata: null, zaman: new Date().toISOString() };
+        } catch (err) {
+          const hata = (err as Error).message;
+          note(`model sunucuları Gateway'e tanımlanamadı: ${hata}`);
+          state.modelTanimi = { imza: null, hata, zaman: new Date().toISOString() };
+        }
+        save();
+      } while (saglaTekrar);
+    } finally {
+      saglaniyor = false;
+    }
+  };
+
   const loadEngines = async () => {
     try {
       const r = await allEngines.yukle();
@@ -447,6 +482,7 @@ export async function runSupervisor(inst: Install, o: { task: boolean }): Promis
       if (m?.olay === 'hazir') {
         Object.assign(state, { durum: 'calisiyor', hazir: true, port: m.port ?? null, sonHata: null });
         save();
+        void sagla();
       }
     });
     c.on('error', (err) => {
@@ -546,7 +582,10 @@ export async function runSupervisor(inst: Install, o: { task: boolean }): Promis
       } else if (cmd === 'motor-yeniden-baslat') await allEngines.yenidenBaslat(arg);
       else if (cmd === 'motor-durdur') await allEngines.durdur(arg);
       else if (cmd === 'motor-basla') allEngines.basla(arg);
-      else if (cmd === 'motorlar-yeniden-yukle') await loadEngines();
+      else if (cmd === 'motorlar-yeniden-yukle') {
+        await loadEngines();
+        void sagla();
+      }
       else if (cmd === 'kapat') await shutdown('komut');
       else note(`bilinmeyen komut: ${line}`);
     } catch (err) {

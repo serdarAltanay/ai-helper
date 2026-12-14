@@ -45,12 +45,16 @@ test('TurnVerify: değişiklik, denetim, derleme sırası ve durum', () => {
 });
 
 test('anında denetim notu', () => {
-  const base = { compiler: 'clang', flags: 'tahmin' as const, warnings: 0, timedOut: false, missingHeader: null };
+  const base = { compiler: 'clang', flags: 'tahmin' as const, warnings: 0, timedOut: false, missingHeader: null, toolchainMissing: false };
   const err = { file: 'a.cpp', line: 3, col: 5, severity: 'hata' as const, message: "use of undeclared identifier 'x'", code: null, tool: 'clang' };
   assert.match(checkNote({ ...base, diagnostics: [err], errors: 1 }), /Derleyici denetimi \(clang -fsyntax-only, tahmini include yolları\): 1 hata\. Hemen düzelt:\n.*a\.cpp:3/s);
   assert.match(checkNote({ ...base, diagnostics: [], errors: 0 }), /hata yok\.$/);
   const miss = checkNote({ ...base, diagnostics: [{ ...err, message: "'UeiDaq.h' file not found" }], errors: 1, missingHeader: 'UeiDaq.h' });
   assert.match(miss, /`UeiDaq\.h` bulunamadığı için.*uydurma, kullanıcıdan SDK başlıklarını iste/s);
+  // Standart kütüphane yoksa (MSVC/Windows SDK'sız bilgisayar) kod hatası sayılmaz.
+  const std = checkNote({ ...base, diagnostics: [{ ...err, message: "'vector' file not found" }], errors: 1, missingHeader: 'vector', toolchainMissing: true });
+  assert.match(std, /Derleyici denetimi yapılamadı: clang .*<vector>.*senin kodunun hatası değil.*DERLENMEDİ/s);
+  assert.doesNotMatch(std, /Hemen düzelt/);
 });
 
 test('doküman araması: yeniden sıralama puanı düşük parçalar ilgisiz sayılır', () => {
@@ -177,7 +181,7 @@ test('oturum: derleme komutu başarılıysa uyarı yok, özet "derlendi"', { tim
 
 test('anında denetim: winsock çakışması ipucu, aynı hata ikinci dosyada kısaltılır', () => {
   const ws = { file: 'C:/Program Files (x86)/Windows Kits/10/Include/10.0.26100.0/shared/ws2def.h', line: 246, col: 16, severity: 'hata' as const, message: "redefinition of 'sockaddr'", code: null, tool: 'clang', notes: ['winsock.h:482: previous definition is here'] };
-  const r = { compiler: 'clang', flags: 'tahmin' as const, warnings: 0, timedOut: false, missingHeader: null, diagnostics: [ws, ...Array.from({ length: 9 }, (_, i) => ({ ...ws, line: 448 + i, message: 'expected identifier' }))], errors: 20 };
+  const r = { compiler: 'clang', flags: 'tahmin' as const, warnings: 0, timedOut: false, missingHeader: null, toolchainMissing: false, diagnostics: [ws, ...Array.from({ length: 9 }, (_, i) => ({ ...ws, line: 448 + i, message: 'expected identifier' }))], errors: 20 };
   const shown = new Set<string>();
   const full = checkNote(r, shown);
   assert.match(full, /20 hata\. Hemen düzelt:/);

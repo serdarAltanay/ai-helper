@@ -15,6 +15,7 @@ import { buildEnginePackage, buildModelPackage, engineVersion, findPackages, par
 import { localNetworks, networkAddress, PROFIL_AYARLARI, provisionGateway } from '../src/saglama.ts';
 import { installWizard, parseNetworks, pickModelPack } from '../src/sihirbaz.ts';
 import { regeneratePlan } from '../src/sunucu-kur.ts';
+import { bekleyenSaglamaYaz, otomatikSagla, parolaOzeti, planImzasi, saglananPlan } from '../src/yerel-saglama.ts';
 import { denetle, eksikleriKur } from '../src/bagimlilik.ts';
 import { rmSync } from 'node:fs';
 
@@ -285,11 +286,11 @@ async function freePort(): Promise<number> {
   });
 }
 
-async function startGateway(base: string): Promise<{ url: string; child: ChildProcess; output: () => string }> {
+async function startGateway(base: string, dataDir = path.join(base, 'veri')): Promise<{ url: string; child: ChildProcess; output: () => string }> {
   const port = await freePort();
   const cfg = path.join(base, 'gateway.config.json');
   writeFileSync(cfg, JSON.stringify({ healthIntervalSec: 3600, backupKeepDays: 0, auditRetentionDays: 1 }));
-  const env: NodeJS.ProcessEnv = { ...process.env, YONGA_CONFIG: cfg, YONGA_HOST: '127.0.0.1', YONGA_PORT: String(port), YONGA_DATA_DIR: path.join(base, 'veri'), YONGA_WEB_DIST: path.join(base, 'web-yok') };
+  const env: NodeJS.ProcessEnv = { ...process.env, YONGA_CONFIG: cfg, YONGA_HOST: '127.0.0.1', YONGA_PORT: String(port), YONGA_DATA_DIR: dataDir, YONGA_WEB_DIST: path.join(base, 'web-yok') };
   delete env.YONGA_DEV_SEED;
   const main = path.resolve(import.meta.dirname, '..', '..', '..', 'apps', 'gateway', 'src', 'main.ts');
   const child = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', main], { cwd: base, env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
@@ -405,6 +406,46 @@ test('Gateway sağlama: parola, izinli ağ, model sunucuları, zincirler; tekrar
     assert.equal(PROFIL_AYARLARI.yuksek!.dusunmeButcesi, 32768);
     assert.equal(PROFIL_AYARLARI.derin!.dusunmeButcesi, -1);
     assert.equal(PROFIL_AYARLARI.hizli!.dusunmeButcesi, 0);
+  } finally {
+    gw.child.kill();
+  }
+});
+
+test('kendiliğinden tanımlama: bekleyen parola ve ağ, plan değişince yeniden, değişmezse dokunulmaz', { timeout: 120_000 }, async () => {
+  const base = tmp();
+  const { keys } = setup(base);
+  const inst = emptyInstall(path.join(base, 'kok'), keys.publicPem);
+  const gw = await startGateway(base, path.join(inst.serverDir, 'veri'));
+  try {
+    const port = Number(new URL(gw.url).port);
+    const [p1, p2, p3] = [await freePort(), await freePort(), await freePort()];
+    const k = bundledKatalog();
+    writeEnginePlan(inst, k, motorPlani(k, 'K1', { modelDir: path.join(base, 'm'), portlar: { router: p1, embedding: p2, rerank: p3 } }), path.join(base, 'm'));
+    const password = `t-${randomBytes(9).toString('hex')}`;
+    assert.match(parolaOzeti(password), /^scrypt\$32768\$8\$1\$[A-Za-z0-9+/=]+\$[A-Za-z0-9+/=]+$/);
+    assert.ok(bekleyenSaglamaYaz(inst, { password, networks: ['10.9.0.0/16'] }));
+    assert.equal(bekleyenSaglamaYaz(inst, {}), false);
+
+    const logs: string[] = [];
+    const r1 = await otomatikSagla(inst, { port, log: (l) => logs.push(l) });
+    assert.equal(r1.tanimlandi, true);
+    // Özet Gateway'in biçiminde: aşağıdaki adminGet bu parolayla giriş yapabiliyor
+    assert.ok(logs.includes('Yönetici parolası belirlendi (kurulumda verilen).'), logs.join('\n'));
+    assert.equal(existsSync(path.join(inst.serverDir, 'bekleyen-saglama.json')), false, 'bekleyen dosya silinir');
+    const [backends, ips] = (await adminGet(gw.url, password, ['/api/admin/backends', '/api/admin/ips'])) as [{ name: string; baseUrl: string }[], { address: string }[]];
+    assert.equal(backends.find((b) => b.name === 'yerel-ana')!.baseUrl, `http://127.0.0.1:${p1}/v1`);
+    assert.ok(ips.some((i) => i.address === '10.9.0.0/16'));
+    assert.equal(saglananPlan(inst), planImzasi(readSavedPlan(inst)));
+
+    // Plan aynı: yöneticinin değişikliklerine dokunulmaz
+    assert.equal((await otomatikSagla(inst, { port, log: quiet })).tanimlandi, false);
+    // Plan değişti (motor portu): yeniden tanımlanır
+    const p4 = await freePort();
+    writeEnginePlan(inst, k, motorPlani(k, 'K1', { modelDir: path.join(base, 'm'), portlar: { router: p4, embedding: p2, rerank: p3 } }), path.join(base, 'm'));
+    assert.equal((await otomatikSagla(inst, { port, log: quiet })).tanimlandi, true);
+    const [b2] = (await adminGet(gw.url, password, ['/api/admin/backends'])) as [{ name: string; baseUrl: string }[]];
+    assert.equal(b2.find((b) => b.name === 'yerel-ana')!.baseUrl, `http://127.0.0.1:${p4}/v1`);
+    assert.equal(b2.length, backends.length, 'kopya kayıt yok');
   } finally {
     gw.child.kill();
   }

@@ -183,13 +183,23 @@ test('araçlar: araç paketi düzeninde (kök, *\\bin, *) ve PATH\'te arama; Sto
   write(path.join(store, exe('python')), 'saplama');
   const gitDir = path.join(base, 'git', 'cmd');
   write(path.join(gitDir, exe('git')), 'x');
-  const o = (paketler: FoundPackage[] = []): Ortam => ({ rol: 'istemci', inst, paketler, donanim: hw(false), yonetici: false, pathDegeri: [store, gitDir].join(path.delimiter), bilinenKlasorler: [] });
+  let std: boolean | null = null;
+  const o = (paketler: FoundPackage[] = []): Ortam => ({ rol: 'istemci', inst, paketler, donanim: hw(false), yonetici: false, pathDegeri: [store, gitDir].join(path.delimiter), bilinenKlasorler: [], hostStdDene: () => std });
 
   assert.equal(aracBul(['python3', 'python'], inst.toolsDir, store), null, 'WindowsApps saplaması');
   assert.equal(aracBul(['git'], inst.toolsDir, gitDir), path.join(gitDir, exe('git')));
   let [a] = await denetle(o(), ['araclar']);
   assert.deepEqual([a!.durum, a!.surum, a!.zorunlu], ['tamam', '2026.12.1', false]);
   assert.match(a!.ayrinti, /isteğe bağlı eksik: python, qemu-system-arm/);
+  assert.doesNotMatch(a!.ayrinti, /Build Tools/);
+  if (WIN) {
+    // MSVC/Windows SDK'sız bilgisayar: araçlar tamam, ama Windows programı derlenemeyeceği söylenir.
+    std = false;
+    [a] = await denetle(o(), ['araclar']);
+    assert.equal(a!.durum, 'tamam');
+    assert.match(a!.ayrinti, /Windows programı derleyemez.*Visual Studio Build Tools.*gömülü \(ARM\) derleme çalışır/);
+    std = null;
+  }
 
   rmSync(path.join(inst.toolsDir, 'cppcheck'), { recursive: true });
   [a] = await denetle(o(), ['araclar']);

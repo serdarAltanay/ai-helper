@@ -64,6 +64,8 @@ export interface Ortam {
   nvidiaAygiti?: () => boolean;
   /** Sürücü kurulduktan sonra donanımı yeniden okur; verilmezse detectHardware */
   donanimYenile?: () => Donanim;
+  /** clang Windows (host) C++ standart kütüphanesini bulabiliyor mu; verilmezse hostStdDene */
+  hostStdDene?: (clang: string) => boolean | null;
 }
 
 /** Denetim ve kurulum sırası (her biri öncekilere dayanabilir: motor VC'ye, VC uygulamaya değil). */
@@ -350,6 +352,26 @@ export function aracBul(adlar: string[], toolsDir: string | null, pathDegeri: st
   return null;
 }
 
+/**
+ * clang ile küçük bir Windows C++ programı denetlenir (-fsyntax-only). clang'ın kendisi araç paketinde gelir ama Windows
+ * programlarının standart kütüphanesi (MSVC başlıkları) ve Windows SDK gelmez: onlar Visual Studio Build Tools'la kurulur.
+ * Yoksa gömülü (ARM, çıplak metal) derleme yine çalışır. true: var, false: yok, null: denenemedi.
+ */
+export function hostStdDene(clang: string): boolean | null {
+  const r = spawnSync(clang, ['-fsyntax-only', '-x', 'c++', '-'], {
+    input: '#include <cstdio>\n#include <vector>\nint main() { std::vector<int> v; std::printf("%zu", v.size()); }\n',
+    timeout: 30_000,
+    windowsHide: true,
+    encoding: 'utf8',
+  });
+  if (r.error) return null;
+  if (r.status === 0) return true;
+  return /file not found|No such file/i.test(r.stderr ?? '') ? false : null;
+}
+
+export const HOST_STD_YOK =
+  "clang Windows programı derleyemez: MSVC başlıkları ve Windows SDK yok (Visual Studio Build Tools gerekir); gömülü (ARM) derleme çalışır";
+
 function araclarDenetle(o: Ortam): BagimlilikDurumu {
   const base = { ad: 'araclar' as const, baslik: BASLIK.araclar, zorunlu: false };
   const pk = enYeni(o.paketler.filter((p) => p.urun === 'yonga-araclar' && p.platform === PLATFORM));
@@ -367,7 +389,9 @@ function araclarDenetle(o: Ortam): BagimlilikDurumu {
     return { ...base, durum: info ? 'eski' : 'eksik', surum, ayrinti: `${info ? `teslim diskinde daha yeni araç paketi: ${pk.surum}` : 'araç paketi kurulmamış'}${yok.length ? `; bulunamayan: ${yok.join(', ')}` : ''}`, kaynak };
   }
   if (yok.length) return { ...base, durum: 'eksik', surum, ayrinti: `bulunamayan: ${yok.join(', ')}; ${not}`, kaynak };
-  return { ...base, durum: 'tamam', surum: surum ?? 'sistemde', ayrinti: not, kaynak };
+  const clang = process.platform === 'win32' ? aracBul(ANA_ARACLAR.clang!, toolsDir, pathDegeri, bilinen) : null;
+  const std = clang ? (o.hostStdDene ?? hostStdDene)(clang) : null;
+  return { ...base, durum: 'tamam', surum: surum ?? 'sistemde', ayrinti: std === false ? `${not}; ${HOST_STD_YOK}` : not, kaynak };
 }
 
 async function tekDenetle(o: Ortam, ad: BagimlilikAdi): Promise<BagimlilikDurumu> {

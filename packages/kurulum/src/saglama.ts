@@ -71,8 +71,9 @@ interface Backend {
 class Client {
   private cookie = '';
   private readonly base: string;
-  constructor(base: string) {
+  constructor(base: string, cookie = '') {
     this.base = base;
+    this.cookie = cookie;
   }
   async call<T = unknown>(method: string, path: string, body?: unknown): Promise<{ status: number; json: T }> {
     let res: Response;
@@ -111,15 +112,33 @@ export interface ProvisionResult {
  * plan: kaydedilmiş motor planı (sunucu\motor\plan.json). networks: kullanıcı rolüyle izin verilecek ağlar (CIDR).
  * Gateway "derin" profilini ya da profil ayarlarını tanımıyorsa (eski sürüm) uyarı verilir, kurulum sürer.
  */
-export async function provisionGateway(o: { url: string; password: string; plan: SavedPlan; networks: string[]; log: Log }): Promise<ProvisionResult> {
+/**
+ * Gateway'i kurulum planına göre ayarlar: yönetici parolası, izinli ağlar, model sunucuları, zincirler, efor ayarları.
+ * `plan` null ise (model yok) yalnızca parola, ağlar ve efor ayarları yazılır; kurulumun önceki sunucuları kapatılır.
+ * `modeller: false`: yalnızca parola ve ağlar (model sunucularını denetleyici tanımlar: yerel-saglama.ts).
+ * Kimlik: `password` (ilk kurulumda belirlenir, sonra giriş) ya da `oturum` (yerel yönetici oturumu, yerel-saglama.ts).
+ */
+export async function provisionGateway(o: {
+  url: string;
+  password?: string | null;
+  oturum?: string | null;
+  plan: SavedPlan | null;
+  networks: string[];
+  log: Log;
+  modeller?: boolean;
+}): Promise<ProvisionResult> {
   const { log, plan } = o;
-  const c = new Client(o.url.replace(/\/+$/, ''));
+  const c = new Client(o.url.replace(/\/+$/, ''), o.oturum ? `yonga_admin=${o.oturum}` : '');
   const uyarilar: string[] = [];
 
   const me = await c.call<{ admin?: { setupRequired?: boolean } }>('GET', '/api/me');
   if (me.status !== 200) throw new PackageError(`Gateway yanıt vermedi (/api/me ${me.status}).`);
   let parolaBelirlendi = false;
-  if (me.json.admin?.setupRequired) {
+  if (o.oturum) {
+    /* yerel oturum: parola adımı yok */
+  } else if (!o.password) {
+    throw new PackageError('Yönetici parolası gerekli.');
+  } else if (me.json.admin?.setupRequired) {
     const r = await c.call('POST', '/api/admin/setup', { password: o.password });
     if (r.status !== 200) throw new PackageError(`Yönetici parolası belirlenemedi: ${errText(r.json)}`);
     parolaBelirlendi = true;
@@ -141,12 +160,15 @@ export async function provisionGateway(o: { url: string; password: string; plan:
       else uyarilar.push(`İzinli ağ eklenemedi (${net}): ${errText(r.json)}`);
     }
 
+    if (o.modeller === false) return { parolaBelirlendi, sunucular: {}, uyarilar };
+
     // Model sunucuları (aynı sunucuyu gösteren roller tek kayıt)
     const list = await c.call<Backend[]>('GET', '/api/admin/backends');
     const existing = Array.isArray(list.json) ? list.json : [];
     const ids: Record<string, number> = {};
     const byName = new Map<string, NonNullable<SavedPlan['roller'][RolAdi]>>();
-    for (const r of Object.values(plan.roller)) if (r && !byName.has(r.sunucuAdi)) byName.set(r.sunucuAdi, r);
+    for (const r of Object.values(plan?.roller ?? {})) if (r && !byName.has(r.sunucuAdi)) byName.set(r.sunucuAdi, r);
+    if (!plan) log('Model yok: model sunucuları ve zincirler tanımlanmadı (model eklenince: yonga-kurulum modeller-ekle <klasör> ya da modeller-kur <paket>).');
     for (const [name, r] of byName) {
       // etiket: model seçicide görünen ad (eski Gateway bilinmeyen alanı yok sayar)
       const body = { name, baseUrl: r.baseUrl, model: r.model, enabled: true, etiket: r.modelAdi };
@@ -180,10 +202,10 @@ export async function provisionGateway(o: { url: string; password: string; plan:
     }
 
     // Profil zincirleri
-    for (const [profile, roles] of Object.entries(plan.zincirler)) {
-      const chain = [...new Set(roles.map((rol) => ids[plan.roller[rol]!.sunucuAdi]!))];
+    for (const [profile, roles] of Object.entries(plan?.zincirler ?? {})) {
+      const chain = [...new Set(roles.map((rol) => ids[plan!.roller[rol]!.sunucuAdi]!))];
       const r = await c.call('PUT', `/api/admin/profiles/${profile}/chain`, { chain });
-      if (r.status === 200) log(`Zincir: ${profile} → ${roles.map((rol) => plan.roller[rol]!.sunucuAdi).join(' → ') || '(boş: bu iş için model yok)'}`);
+      if (r.status === 200) log(`Zincir: ${profile} → ${roles.map((rol) => plan!.roller[rol]!.sunucuAdi).join(' → ') || '(boş: bu iş için model yok)'}`);
       else if (r.status === 404) uyarilar.push(`Gateway "${profile}" profilini tanımıyor (bu sürümde yok); zincir yazılmadı.`);
       else throw new PackageError(`${profile} zinciri yazılamadı: ${errText(r.json)}`);
     }

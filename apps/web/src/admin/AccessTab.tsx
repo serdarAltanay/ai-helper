@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import type { AllowedIp, Me, Role } from '@ajan/protocol';
+import type { AllowedIp, Me, Role } from '@yonga/protocol';
 import { api } from '../api.ts';
 import { fmtDateTime } from '../util.ts';
 import { IconTrash } from '../icons.tsx';

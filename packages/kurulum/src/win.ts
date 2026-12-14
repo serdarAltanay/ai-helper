@@ -6,8 +6,8 @@ import { readlinkSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-export const TASK_NAME = 'Ajan Gateway';
-export const FIREWALL_RULE = 'Ajan-Gateway';
+export const TASK_NAME = 'Yonga Gateway';
+export const FIREWALL_RULE = 'Yonga-Gateway';
 
 export interface CmdResult {
   ok: boolean;
@@ -45,38 +45,38 @@ export function isAdmin(): boolean {
  */
 export function userPath(action: 'ekle' | 'cikar', dir: string): CmdResult {
   return ps(
-    `$d = $env:AJAN_DIZIN.TrimEnd('\\')
+    `$d = $env:YONGA_DIZIN.TrimEnd('\\')
 $k = Get-Item 'HKCU:\\Environment'
 $p = $k.GetValue('Path', '', 'DoNotExpandEnvironmentNames')
 $kind = if ($k.GetValueNames() -contains 'Path') { $k.GetValueKind('Path') } else { 'ExpandString' }
 $parts = @($p -split ';' | Where-Object { $_ -ne '' })
 $has = @($parts | Where-Object { $_.TrimEnd('\\') -eq $d }).Count -gt 0
-if ($env:AJAN_ISLEM -eq 'ekle') { if ($has) { 'vardi'; return }; $parts += $d } else { if (-not $has) { 'yoktu'; return }; $parts = @($parts | Where-Object { $_.TrimEnd('\\') -ne $d }) }
+if ($env:YONGA_ISLEM -eq 'ekle') { if ($has) { 'vardi'; return }; $parts += $d } else { if (-not $has) { 'yoktu'; return }; $parts = @($parts | Where-Object { $_.TrimEnd('\\') -ne $d }) }
 Set-ItemProperty -Path 'HKCU:\\Environment' -Name Path -Value ($parts -join ';') -Type $kind
-[Environment]::SetEnvironmentVariable('AJAN_YOL_DUYURU', '1', 'User')
-[Environment]::SetEnvironmentVariable('AJAN_YOL_DUYURU', $null, 'User')
+[Environment]::SetEnvironmentVariable('YONGA_YOL_DUYURU', '1', 'User')
+[Environment]::SetEnvironmentVariable('YONGA_YOL_DUYURU', $null, 'User')
 'tamam'`,
-    { AJAN_DIZIN: dir, AJAN_ISLEM: action },
+    { YONGA_DIZIN: dir, YONGA_ISLEM: action },
   );
 }
 
-/** Başlat menüsünde "Ajan" kısayolu (ajan.cmd ui). Kısayol yolunu döner. */
+/** Başlat menüsünde "Yonga" kısayolu (yonga.cmd ui). Kısayol yolunu döner. */
 export function createShortcut(target: string, args: string, description: string): CmdResult {
   return ps(
-    `$lnk = Join-Path ([Environment]::GetFolderPath('Programs')) 'Ajan.lnk'
+    `$lnk = Join-Path ([Environment]::GetFolderPath('Programs')) 'Yonga.lnk'
 $s = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk)
-$s.TargetPath = $env:AJAN_HEDEF
-$s.Arguments = $env:AJAN_ARG
+$s.TargetPath = $env:YONGA_HEDEF
+$s.Arguments = $env:YONGA_ARG
 $s.WorkingDirectory = $env:USERPROFILE
-$s.Description = $env:AJAN_ACIKLAMA
+$s.Description = $env:YONGA_ACIKLAMA
 $s.Save()
 $lnk`,
-    { AJAN_HEDEF: target, AJAN_ARG: args, AJAN_ACIKLAMA: description },
+    { YONGA_HEDEF: target, YONGA_ARG: args, YONGA_ACIKLAMA: description },
   );
 }
 
 export function removeShortcut(): CmdResult {
-  return ps(`$lnk = Join-Path ([Environment]::GetFolderPath('Programs')) 'Ajan.lnk'; if (Test-Path $lnk) { Remove-Item $lnk; 'silindi' } else { 'yoktu' }`);
+  return ps(`$lnk = Join-Path ([Environment]::GetFolderPath('Programs')) 'Yonga.lnk'; if (Test-Path $lnk) { Remove-Item $lnk; 'silindi' } else { 'yoktu' }`);
 }
 
 function xmlEscape(s: string): string {
@@ -141,7 +141,7 @@ export function taskXml(o: { command: string; args: string; workdir: string; use
 
 export function createTask(xml: string): CmdResult {
   // schtasks /XML, UTF-16 LE (BOM'lu) dosya bekler.
-  const file = path.join(tmpdir(), `ajan-gorev-${process.pid}.xml`);
+  const file = path.join(tmpdir(), `yonga-gorev-${process.pid}.xml`);
   writeFileSync(file, Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(xml, 'utf16le')]));
   try {
     return runTool('schtasks', ['/Create', '/TN', TASK_NAME, '/XML', file, '/F']);
@@ -196,10 +196,10 @@ export function cmdQuote(s: string): string {
  */
 export function relaunchElevated(cmdFile: string, args: string[]): CmdResult {
   const line = [cmdQuote(cmdFile), ...args.map(cmdQuote)].join(' ');
-  return ps('Start-Process -FilePath $env:AJAN_CMD -ArgumentList $env:AJAN_ARGS -WorkingDirectory $env:AJAN_CWD -Verb RunAs', {
-    AJAN_CMD: process.env.ComSpec ?? 'cmd.exe',
-    AJAN_ARGS: `/k "${line}"`,
-    AJAN_CWD: path.dirname(cmdFile),
+  return ps('Start-Process -FilePath $env:YONGA_CMD -ArgumentList $env:YONGA_ARGS -WorkingDirectory $env:YONGA_CWD -Verb RunAs', {
+    YONGA_CMD: process.env.ComSpec ?? 'cmd.exe',
+    YONGA_ARGS: `/k "${line}"`,
+    YONGA_CWD: path.dirname(cmdFile),
   });
 }
 

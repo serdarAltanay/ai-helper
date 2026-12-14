@@ -1,7 +1,7 @@
 // clangd ile kod gezinme: tanım, başvurular, tip/boyut bilgisi, dosya taslağı, sembol arama, çağrı hiyerarşisi,
 // tek dosya tanılaması. Proje başına tek bir clangd süreci açılır ve oturumlar arasında paylaşılır; 10 dakika
 // kullanılmazsa kapanır. Arka plan dizini (tüm proje başvuruları için) derleme veritabanının yanına,
-// projenin .ajan/cdb/.cache/clangd klasörüne yazılır; proje dosyalarına dokunulmaz.
+// projenin .yonga/cdb/.cache/clangd klasörüne yazılır; proje dosyalarına dokunulmaz.
 import { readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -204,7 +204,7 @@ export interface ClangdOptions {
   clangd: string;
   /** Proje kökü. */
   root: string;
-  /** compile_commands.json'un bulunduğu klasör (uyarlanmış kopya: .ajan/cdb). Yoksa clangd varsayılan bayraklarla çalışır. */
+  /** compile_commands.json'un bulunduğu klasör (uyarlanmış kopya: .yonga/cdb). Yoksa clangd varsayılan bayraklarla çalışır. */
   cdbDir: string | null;
   /** Dizini tetiklemek için ilk açılacak dosya (derleme veritabanından). */
   warmupFile?: string | null;
@@ -258,7 +258,7 @@ export class Clangd {
         'initialize',
         {
           processId: process.pid,
-          clientInfo: { name: 'ajan' },
+          clientInfo: { name: 'yonga' },
           rootUri: root,
           workspaceFolders: [{ uri: root, name: path.basename(opts.root) }],
           capabilities: {

@@ -3,7 +3,7 @@
 // GNU ld ve lld bağlayıcı hataları (tanımsız sembol, bölge taşması) / CMake / make / ninja.
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import type { Diagnostic, DiagSeverity } from '@ajan/protocol';
+import type { Diagnostic, DiagSeverity } from '@yonga/protocol';
 
 const ANSI = /\x1b\[[0-9;]*[A-Za-z]/g;
 

@@ -1,5 +1,5 @@
 import { memo, useMemo, useState, type MouseEvent } from 'react';
-import type { ChatSource } from '@ajan/protocol';
+import type { ChatSource } from '@yonga/protocol';
 import { renderMarkdown } from '../markdown.ts';
 import { copyText } from '../util.ts';
 

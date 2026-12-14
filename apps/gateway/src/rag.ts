@@ -11,8 +11,8 @@
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import type { Collection, CollectionInput, DocumentInfo, DocumentStatus, RagHit, RagSearchRequest, RagSearchResult } from '@ajan/protocol';
-import { chunkDocument, DocError, extractDocument, kindOf, SUPPORTED_HINT } from '@ajan/documents';
+import type { Collection, CollectionInput, DocumentInfo, DocumentStatus, RagHit, RagSearchRequest, RagSearchResult } from '@yonga/protocol';
+import { chunkDocument, DocError, extractDocument, kindOf, SUPPORTED_HINT } from '@yonga/documents';
 import type { Db } from './db.ts';
 import { getSetting, nowIso, setSetting, tx } from './db.ts';
 import type { BackendRegistry } from './backends.ts';

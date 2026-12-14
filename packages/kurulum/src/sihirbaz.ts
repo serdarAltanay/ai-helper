@@ -86,7 +86,7 @@ export function askHidden(q: string): Promise<string> {
 
 /**
  * Yönetici parolası: --parola-dosyasi (ilk satır) ya da etkileşimli gizli giriş (iki kez). Etkileşim yoksa ve dosya
- * verilmediyse null (model sunucuları sonra "ajan-kurulum modelleri-tanimla" ile tanımlanır).
+ * verilmediyse null (model sunucuları sonra "yonga-kurulum modelleri-tanimla" ile tanımlanır).
  */
 export async function readPassword(a: Args, interactive: boolean, confirm: boolean): Promise<string | null> {
   const f = a.str('parola-dosyasi');
@@ -149,7 +149,7 @@ export async function installWizard(a: Args, packageDir: string, log: Log): Prom
   const interactive = !!process.stdin.isTTY && !a.has('evet');
   let role = a.str('rol') as Role | null;
   if (!role && interactive) {
-    log('Ajan kurulumu\n');
+    log('Yonga kurulumu\n');
     log('  1) Tek bilgisayar — sunucu ve ajan bu bilgisayarda (yönetici izni gerekir)');
     log('  2) Sunucu         — diğer bilgisayarlar bağlanır; kurulumdan sonra ekransız çalışabilir (yönetici izni gerekir)');
     log('  3) Geliştirici    — sunucuya bağlanan ajan (yönetici izni gerekmez)\n');
@@ -187,7 +187,7 @@ export async function installWizard(a: Args, packageDir: string, log: Log): Prom
         const r = await fetch(`${server.replace(/\/+$/, '')}/api/me`, { signal: AbortSignal.timeout(5000) });
         log(r.ok ? `Sunucuya ulaşıldı: ${server}` : `UYARI: sunucu yanıt verdi ama erişim reddedildi (${r.status}); yönetici bu bilgisayarın IP'sine izin vermeli.`);
       } catch {
-        log(`UYARI: ${server} adresine şu an ulaşılamıyor (kurulum sürüyor; adres sonra ~/.ajan/config.json'dan düzeltilebilir).`);
+        log(`UYARI: ${server} adresine şu an ulaşılamıyor (kurulum sürüyor; adres sonra ~/.yonga/config.json'dan düzeltilebilir).`);
       }
     }
     await install({ packageDir, role, root, server, addPath: !a.has('path-yok'), shortcut: !a.has('kisayol-yok'), log });
@@ -197,8 +197,8 @@ export async function installWizard(a: Args, packageDir: string, log: Log): Prom
   // ---------------------------------------------------------------- sunucu / tek
   const diskRoot = path.dirname(packageDir);
   const found = findPackages(diskRoot);
-  const engines = found.filter((p) => p.urun === 'ajan-motor' && p.platform === PLATFORM).sort((x, y) => (x.surum < y.surum ? 1 : -1));
-  const modelPacks = found.filter((p) => p.urun === 'ajan-modeller');
+  const engines = found.filter((p) => p.urun === 'yonga-motor' && p.platform === PLATFORM).sort((x, y) => (x.surum < y.surum ? 1 : -1));
+  const modelPacks = found.filter((p) => p.urun === 'yonga-modeller');
 
   log('\nDonanım:');
   const hw = printHardware((l) => log(`  ${l}`), path.parse(root).root);
@@ -244,7 +244,7 @@ export async function installWizard(a: Args, packageDir: string, log: Log): Prom
       const msg = `${modelDir} diskinde ${gb(d.bosMiB * 1048576)} boş; model paketi ${gb(packSize)} ister.`;
       if (!interactive) throw new PackageError(`${msg} --model-klasoru ile başka bir disk verin.`);
       log(`UYARI: ${msg}`);
-      modelDir = path.resolve(await ask('Model klasörü (başka bir disk)', 'D:\\Ajan-modeller'));
+      modelDir = path.resolve(await ask('Model klasörü (başka bir disk)', 'D:\\Yonga-modeller'));
     }
   }
 

@@ -18,7 +18,7 @@ import type {
   ToolchainEntry,
   TurnSummary,
   UndoResult,
-} from '@ajan/protocol';
+} from '@yonga/protocol';
 import { completeChat, profileMeta, selectableModels, streamChat, usableContext, type ChatMessage, type ModelEndpoint, type ProfileMeta, type RetryPolicy } from './model.ts';
 import { EFFORT_DEFAULTS, effortRoute } from './effort.ts';
 import { PathGuard } from './paths.ts';
@@ -26,7 +26,7 @@ import { Checkpoints } from './checkpoint.ts';
 import { decide, type ActionKind, type Grants } from './permissions.ts';
 import { isInputError, type DocsHooks, type EmbeddedEnv, type GateRequest, type GateResult, type ToolContext, type ToolOutcome } from './tools.ts';
 import { findTool, toolsFor, type Caps } from './registry.ts';
-import { C_SOURCE_RE, detectProject, discoverTools, inferCommands, isCProject, quickCheck, toolPath, toolPathDirs, type QuickCheckResult } from '@ajan/embedded';
+import { C_SOURCE_RE, detectProject, discoverTools, inferCommands, isCProject, quickCheck, toolPath, toolPathDirs, type QuickCheckResult } from '@yonga/embedded';
 import { checkNote, isCodePath, nudgeText, TurnVerify } from './verify.ts';
 import { agentSystemPrompt, embeddedPromptInfo, readProjectNotes } from './prompt.ts';
 import { auditAppend, newSessionId, readSessionEvents, SessionLog, titleFrom } from './store.ts';
@@ -50,7 +50,7 @@ export interface AgentConfig {
   profile: string;
   /** Hızlı eforun profili. */
   fastProfile: string;
-  /** Yüksek eforun profili ('' = normal profil + x-ajan-efor: yuksek). */
+  /** Yüksek eforun profili ('' = normal profil + x-yonga-efor: yuksek). */
   highProfile: string;
   /** Derin eforun profili. */
   deepProfile: string;
@@ -71,7 +71,7 @@ export interface AgentConfig {
   idleTimeoutSec: number | null;
   /** Geçici model hatalarında (ağ, 5xx, kopma) ilk hatadan itibaren yeniden deneme penceresi (sn). */
   retryWindowSec: number;
-  /** Her model isteğine eklenen başlıklar (ör. arka plan işinde x-ajan-oncelik). */
+  /** Her model isteğine eklenen başlıklar (ör. arka plan işinde x-yonga-oncelik). */
   extraHeaders?: Record<string, string>;
   /** Gözetimsiz çalışma (arka plan işi): onay gerektiren işlemler sorulmadan reddedilir, nedeni modele bildirilir. */
   unattended?: boolean;
@@ -79,10 +79,10 @@ export interface AgentConfig {
   jobInfo?: { deadline: string } | null;
   /** Kod inceleme kipi: inceleme istemi ve report_finding aracı (plan modunda). */
   review?: boolean;
-  /** Profili doğrudan seç (efor eşlemesinin yerine; ör. ajan incele --profil). */
+  /** Profili doğrudan seç (efor eşlemesinin yerine; ör. yonga incele --profil). */
   profileOverride?: string | null;
   /**
-   * Elle seçilen model (Gateway'deki sunucu adı, GET /api/modeller). null: efora göre. İstek x-ajan-model başlığıyla
+   * Elle seçilen model (Gateway'deki sunucu adı, GET /api/modeller). null: efora göre. İstek x-yonga-model başlığıyla
    * gider; seçilen model önce denenir, yanıt vermezse eforun zinciri sürer. Düşünme ve zaman aşımı efordan gelir.
    */
   model?: string | null;
@@ -117,7 +117,7 @@ export const DEFAULT_AGENT_CONFIG: AgentConfig = {
   commandTimeoutSec: 300,
   newFileEol: '\n',
   sendReasoning: true,
-  appName: 'Ajan',
+  appName: 'Yonga',
   version: '0.5.0',
 };
 
@@ -367,7 +367,7 @@ export class AgentSession {
   /** Etkin efora göre model ucu, yeniden deneme politikası ve adım sınırı. */
   modelPlan(): { ep: ModelEndpoint; policy: RetryPolicy; maxSteps: number } {
     const c = this.cfg;
-    // Eski Gateway'de "yuksek" profili yoksa yüksek efor normal profile x-ajan-efor: yuksek başlığıyla gider
+    // Eski Gateway'de "yuksek" profili yoksa yüksek efor normal profile x-yonga-efor: yuksek başlığıyla gider
     const route = effortRoute(this.effort, { normal: c.profile, hizli: c.fastProfile, yuksek: this.highMissing ? undefined : c.highProfile, derin: c.deepProfile });
     const d = EFFORT_DEFAULTS[this.effort];
     const ms = (v: number | null, def: number) => Math.max(0, v ?? def) * 1000;
@@ -375,7 +375,7 @@ export class AgentSession {
       ep: {
         server: c.server,
         profile: c.profileOverride || route.profile,
-        headers: { ...route.headers, ...c.extraHeaders, ...(this.modelChoice ? { 'x-ajan-model': this.modelChoice } : {}) },
+        headers: { ...route.headers, ...c.extraHeaders, ...(this.modelChoice ? { 'x-yonga-model': this.modelChoice } : {}) },
         firstByteTimeoutMs: ms(c.firstByteTimeoutSec, d.firstByteSec),
         idleTimeoutMs: ms(c.idleTimeoutSec, d.idleSec),
       },
@@ -531,11 +531,13 @@ export class AgentSession {
     const rel = this.guard.rel(abs);
     if (!isCodePath(rel)) return out;
     v.codeChanged();
-    if (!C_SOURCE_RE.test(rel)) return out;
+    // Boş klasörde başlayan tur kod/CMake yazınca derleme araçları bir sonraki adımdan itibaren sunulur.
+    const note = (await this.upgradeEnv()) ? `\n[Klasör artık bir C/C++ projesi: derlemek için build, testler için run_tests aracını kullan.]` : '';
+    if (!C_SOURCE_RE.test(rel)) return note ? { ...out, output: out.output + note } : out;
     const r = await this.quickCheckFile(abs, signal);
-    if (!r) return out;
+    if (!r) return note ? { ...out, output: out.output + note } : out;
     if (!r.timedOut) v.checked(rel, r.errors);
-    return { ...out, output: out.output + checkNote(r, v.shown) };
+    return { ...out, output: out.output + checkNote(r, v.shown) + note };
   }
 
   private async quickCheckFile(abs: string, signal: AbortSignal): Promise<QuickCheckResult | null> {
@@ -568,16 +570,17 @@ export class AgentSession {
     return 'değişen dosyaları run_command ile derleyiciyle derle (proje çok dosyalıysa bir CMakeLists.txt de yaz ve onunla derle)';
   }
 
-  /** Oturum boş/C dışı bir klasörde başladıysa ve sonradan C/C++ projesi olduysa derleme araçlarını aç. */
-  private async upgradeEnv(): Promise<void> {
-    if (!this.env || this.env.caps.cpp) return;
+  /** Oturum boş/C dışı bir klasörde başladıysa ve sonradan C/C++ projesi olduysa derleme araçlarını açar (açtıysa true). */
+  private async upgradeEnv(): Promise<boolean> {
+    if (!this.env || this.env.caps.cpp) return false;
     try {
-      if (!isCProject(detectProject(this.root))) return;
+      if (!isCProject(detectProject(this.root))) return false;
     } catch {
-      return;
+      return false;
     }
     this.env = null;
     await this.prepareEnv();
+    return !!(this.env as { caps: Caps } | null)?.caps.cpp; // prepareEnv this.env'i yeniden kurar
   }
 
   // ------------------------------------------------------------ ortam (araç zinciri, proje)

@@ -43,7 +43,7 @@ export function eksikAraclar(g: Gorev, arac: AracSeti): string[] {
 }
 
 async function calistir(g: Gorev, arac: AracSeti, cozumlu: boolean, sakla: boolean, log?: (s: string) => void): Promise<CalismaPuani & { kalite?: KaliteSonucu }> {
-  const tmp = mkdtempSync(path.join(os.tmpdir(), `ajan-olcum-dogrula-${cozumlu ? 'c' : 'b'}-`));
+  const tmp = mkdtempSync(path.join(os.tmpdir(), `yonga-olcum-dogrula-${cozumlu ? 'c' : 'b'}-`));
   try {
     icerigiKopyala(path.join(g.klasor, 'baslangic'), tmp);
     if (cozumlu) icerigiKopyala(path.join(g.klasor, 'cozum'), tmp);

@@ -8,7 +8,7 @@
 // çalışıyorsa ve istenen model bellekte değilse istek, çalışanlar bitene dek bekler. Router modeli zaten yüklü
 // tutuyorsa (models-max 2) beklemez. Yüklü modeller router'ın /models yanıtından okunur; router değilse kısıt yok.
 //
-// Sıra: etkileşimli istekler (sohbet, ajan turu) arka plan işlerinin (`x-ajan-oncelik: arka-plan`) önüne girer;
+// Sıra: etkileşimli istekler (sohbet, ajan turu) arka plan işlerinin (`x-yonga-oncelik: arka-plan`) önüne girer;
 // aynı öncelikte geliş sırası korunur. Model değişimi bekleyen istek arkasındakileri de bekletir (aç kalmasın).
 // İstemci bekleme sırasında bağlantıyı keserse istek kuyruktan düşer ve sunucuya hiç gitmez.
 

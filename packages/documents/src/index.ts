@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { decodeText } from '@ajan/core';
+import { decodeText } from '@yonga/core';
 import { readDocx } from './docx.ts';
 import { readXlsx } from './xlsx.ts';
 import { readPdf, pdfPageCount, type PdfOptions } from './pdf.ts';

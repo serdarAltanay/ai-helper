@@ -61,7 +61,7 @@ export function regeneratePlan(inst: Install, tier: string | null | undefined, l
   const plan = motorPlani(katalog, katman, { modelDir: installed.modelDir, ...(yerel ? { yerel } : {}), dosyaVar: dosyaDiskte(bozuk) });
   if (tier && katman !== installed.katman && !plan.roller.ana) {
     // Elle seçilen katmanın hiçbir sohbet modeli yoksa çalışan sistem boş plana geçmesin (yanlış --katman)
-    throw new PackageError(`${katman} katmanının hiçbir sohbet modeli bu bilgisayarda yok; plan değiştirilmedi. Önce modellerini kurun: ajan-kurulum modeller-kur <paket>`);
+    throw new PackageError(`${katman} katmanının hiçbir sohbet modeli bu bilgisayarda yok; plan değiştirilmedi. Önce modellerini kurun: yonga-kurulum modeller-kur <paket>`);
   }
   if (yerel) log(`Yerel motor ayarı uygulandı: ${yerelAyarYolu(inst)}`);
   const r = writeEnginePlan(inst, katalog, plan, installed.modelDir);
@@ -122,11 +122,11 @@ export async function waitForMainModel(inst: Install, plan: SavedPlan, log: Log,
     const st = readState(inst);
     const router = st?.motorlar.find((m) => m.ad === 'router');
     if (router?.durum === 'hata' && (router.yenidenBaslatma ?? 0) >= 3) {
-      log(`Motor art arda başlatılamadı: ${router.sonHata ?? '-'}  (günlük: ajan-kurulum motor gunluk router)`);
+      log(`Motor art arda başlatılamadı: ${router.sonHata ?? '-'}  (günlük: yonga-kurulum motor gunluk router)`);
       return false;
     }
     if (s === 'unloaded' && Date.now() - t0 > 60_000) {
-      log('Ana model yüklenemedi (router modeli boşalttı). Günlük: ajan-kurulum motor gunluk router');
+      log('Ana model yüklenemedi (router modeli boşalttı). Günlük: yonga-kurulum motor gunluk router');
       return false;
     }
     if (Date.now() - lastLog > 30_000) {
@@ -135,7 +135,7 @@ export async function waitForMainModel(inst: Install, plan: SavedPlan, log: Log,
     }
     await new Promise((r) => setTimeout(r, 2000));
   }
-  log('Ana model zaman aşımında hazır olmadı; arka planda yüklenmeye devam ediyor. Durum: ajan-kurulum motor durum');
+  log('Ana model zaman aşımında hazır olmadı; arka planda yüklenmeye devam ediyor. Durum: yonga-kurulum motor durum');
   return false;
 }
 
@@ -164,7 +164,7 @@ export async function setupServer(inst: Install, o: ServerSetupOptions): Promise
     plan = regeneratePlan(inst, o.tier, log);
     if (!plan) log('Model paketi kurulu değil: motorlar başlatılmayacak (model sunucuları Yönetim → Modeller\'den elle de tanımlanabilir).');
   } else if (readInstalledModels(inst)) {
-    log('Motor paketi kurulu değil: modeller kuruldu ama motor başlatılmayacak (ajan-kurulum motor-kur <paket>).');
+    log('Motor paketi kurulu değil: modeller kuruldu ama motor başlatılmayacak (yonga-kurulum motor-kur <paket>).');
   }
 
   if (o.service) {

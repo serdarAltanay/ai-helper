@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { AuditEntry } from '@ajan/protocol';
+import type { AuditEntry } from '@yonga/protocol';
 import { api } from '../api.ts';
 import { fmtDateTime } from '../util.ts';
 import { IconRefresh } from '../icons.tsx';

@@ -1,4 +1,4 @@
-# Ajan — Çevrimdışı Gömülü C++ Yapay Zekâ Asistanı
+# Yonga — Çevrimdışı Gömülü C++ Yapay Zekâ Asistanı
 
 İnternetsiz (air-gapped) ortamda çalışmak üzere tasarlanmış, gömülü C/C++ ekipleri için yapay zekâ asistanı.
 
@@ -9,14 +9,14 @@ Sunucu–istemci mimarisi:
 - Erişim, yönetim panelinden girilen **IP izin listesi** ile denetlenir.
 - Kurulum teslim diskinden yapılır; motor, modeller ve sistem bağımlılıkları dahil her şey imzalı paketlerdedir.
 
-> Ad (`Ajan`) geçicidir; `gateway.config.json` içindeki `appName` ile değiştirilebilir.
+> Ürünün adı **Yonga**, komutu `yonga`. Web arayüzünde görünen ad `gateway.config.json` içindeki `appName` ile değiştirilebilir.
 
 - Mimari: [docs/MIMARI.md](docs/MIMARI.md)
 - Kurulum, güncelleme, bağımlılıklar, ekransız sunucu: [docs/KURULUM.md](docs/KURULUM.md)
 - Model katmanları, seçim ve yedeklilik: [docs/MODELLER.md](docs/MODELLER.md)
 - Model ayarı (hız, bellek, bağlam, düşünme): [docs/MODEL-AYARI.md](docs/MODEL-AYARI.md)
 - Ölçüm düzeneği ve C/C++ görev seti: [docs/OLCUM.md](docs/OLCUM.md)
-- Ajan kullanım kılavuzu: [docs/AJAN.md](docs/AJAN.md)
+- Ajan kullanım kılavuzu: [docs/YONGA.md](docs/YONGA.md)
 - Doküman koleksiyonları ve arama (RAG): [docs/DOKUMANLAR.md](docs/DOKUMANLAR.md)
 - Araştırma raporu: [reports/](reports/) — ayrıntılı notlar [research_notes/](research_notes/)
 
@@ -30,15 +30,15 @@ Sunucu–istemci mimarisi:
 | Web: Sohbet, Yönetim (Erişim, Modeller, Denetim, Sistem) | ✔ |
 | Ajan çekirdeği: araçlar, izin modları (sor / otomatik / plan), tur bazında geri alma, tur özeti | ✔ |
 | Ajan bağlam yönetimi: tam döküm, eski çıktıları budama, yapılandırılmış özetleme, geçmişte arama | ✔ |
-| Ajan terminal arayüzü (`ajan`) | ✔ |
-| Ajan web arayüzü (`ajan ui`): yerel klasör seçimi, izin kartları, diff, geri alma, görev listesi | ✔ |
+| Ajan terminal arayüzü (`yonga`) | ✔ |
+| Ajan web arayüzü (`yonga ui`): yerel klasör seçimi, izin kartları, diff, geri alma, görev listesi | ✔ |
 | Doküman okuma: PDF (sayfa, yer imi, üst/alt bilgi temizliği), DOCX, XLSX, Markdown/metin | ✔ |
 | Doküman koleksiyonları: yükleme, işleme kuyruğu, hibrit arama (BM25 + vektör + yeniden sıralama) | ✔ |
 | Sohbette kaynaklı yanıt ([n] alıntıları), yönetim panelinde Dokümanlar sekmesi ve arama testi | ✔ |
 | Ajan: `read_document`, `search_docs`, `write_docx` (Markdown → Word) | ✔ |
 | Taranmış PDF için OCR, sayfa görselini görsel modele okutma, PDF/diyagram üretimi | Sonraki faz |
 | Gömülü araçlar: `build` (yapılandırılmış hata listesi + flash/RAM ve fark), `analyze` (cppcheck / clang-tidy / MISRA), `run_tests`, `memory_report` | ✔ |
-| Araç zinciri keşfi (PATH dışındaki VS / Arm GNU / STM32CubeCLT kurulumları), `ajan araclar`, `ajan init` (AJAN.md taslağı) | ✔ |
+| Araç zinciri keşfi (PATH dışındaki VS / Arm GNU / STM32CubeCLT kurulumları), `yonga araclar`, `yonga init` (YONGA.md taslağı) | ✔ |
 | clangd ile kod gezinme (`code_nav`): tanım, başvurular, çağıranlar, tip/ofset bilgisi, taslak | ✔ |
 | QEMU/Renode simülasyonu (`simulate`): seri port, semihosting, hedef üzerinde Unity/GoogleTest | ✔ (QEMU 11.1.0 ve Renode 1.17.1 ile denendi) |
 | MISRA kural metinleri ve onaylı sapmalar (`misra-kurallari`, `misra-sapmalar`) | ✔ (cppcheck 2.22.0 + Python 3.14 ile denendi) |
@@ -48,14 +48,14 @@ Sunucu–istemci mimarisi:
 | Kurulum sihirbazı: tek bilgisayar / sunucu / geliştirici, donanım algılama ve katman önerisi, sessiz kurulum | ✔ (K0 dizüstünde yönetici kurulumuyla denendi) |
 | Model motoru (llama.cpp router + embedding + rerank) denetleyicinin yönetiminde; motor ve model paketleri | ✔ |
 | Model katmanları K0–K4 ve K1.5 (RTX 4000 Ada 20 GB, Qwen3.6-35B-A3B) | K0 ölçüldü; K1.5 kullanıcı testinde çalıştı, ölçüm bekliyor; diğerleri [D] |
-| Efor başına model (K1.5: hızlı Qwen3.5-9B, normal Qwen3.6-35B-A3B, yüksek Qwen4-35B-A3B, derin Qwen3.6-27B) ve elle model seçimi (web, `ajan ui`, `--model`, `/model`) | ✔ (Qwen4 dizüstünde b13007 ile CPU'da yüklenip yanıt verdi; hedef PC'de ölçülmedi) |
+| Efor başına model (K1.5: hızlı Qwen3.5-9B, normal Qwen3.6-35B-A3B, yüksek Qwen4-35B-A3B, derin Qwen3.6-27B) ve elle model seçimi (web, `yonga ui`, `--model`, `/model`) | ✔ (Qwen4 dizüstünde b13007 ile CPU'da yüklenip yanıt verdi; hedef PC'de ölçülmedi) |
 | Bağımlılık denetimi ve teslim diskinden internetsiz kurulum (VC++, NVIDIA sürücüsü, motor, modeller, araçlar) | ✔ (NVIDIA sessiz kurulumu gerçek kartta denenmedi) |
 | Bu PC'ye özel motor ayarı (`yerel-ayar.json`), model ayar rehberi | ✔ |
 | Ekransız sunucu: uyku kapatma, Yönetim → Sunucu sekmesi (GPU, motorlar, yüklü modeller, günlükler, yeniden başlatma) | ✔ |
 | Efor seviyeleri (hızlı / normal / yüksek / derin), profil başına düşünme bütçesi ve zaman aşımları | ✔ |
 | Gateway kuyruğu: model başına eşzamanlılık, model değişimi koruması, etkileşimli istek önceliği | ✔ |
-| Ajan: kopmaya dayanıklı model çağrısı, arka plan işleri (`ajan is`, 12 saate kadar), `ajan incele`, `--json` | ✔ |
-| Ölçüm düzeneği (`ajan-olcum`): hız, görev seti, Ollama ve Claude kıyası | ✔ (Claude yolları sahte API ile sınandı) |
+| Ajan: kopmaya dayanıklı model çağrısı, arka plan işleri (`yonga is`, 12 saate kadar), `yonga incele`, `--json` | ✔ |
+| Ölçüm düzeneği (`yonga-olcum`): hız, görev seti, Ollama ve Claude kıyası | ✔ (Claude yolları sahte API ile sınandı) |
 | Gömülü C/C++ görev seti: 44 görev, 15 alan | ✔ (`dogrula-set` 44/44) |
 | LoRA ince ayarı (isteğe bağlı) | Yapılmadı (gerekçe: [MODEL-AYARI.md](docs/MODEL-AYARI.md) §9) |
 
@@ -70,14 +70,14 @@ Sunucu–istemci mimarisi:
 ```
 apps/gateway     Merkezi servis (Fastify + node:sqlite). TypeScript doğrudan Node ile çalışır, derleme yok.
 apps/gateway/dev Sahte model sunucusu (mock-llm) — GPU olmadan test ve bakım için
-apps/web         Web arayüzü (Vite + React). `npm run build` ile derlenir, Gateway ve `ajan ui` tarafından sunulur.
-apps/agent       `ajan` komutu: terminal arayüzü + `ajan ui` yerel sunucusu (127.0.0.1)
+apps/web         Web arayüzü (Vite + React). `npm run build` ile derlenir, Gateway ve `yonga ui` tarafından sunulur.
+apps/agent       `yonga` komutu: terminal arayüzü + `yonga ui` yerel sunucusu (127.0.0.1)
 packages/core    Ajan çekirdeği: döngü, araçlar, izinler, checkpoint, bağlam yönetimi (çalışma anı bağımlılığı yok)
 packages/documents PDF/DOCX/XLSX okuma, parçalama, Markdown → DOCX yazma (tek bağımlılık: pdfjs-dist, Apache-2.0)
 packages/embedded Araç keşfi, derleyici/analiz/test çıktısı ayrıştırma, ELF + linker script bellek raporu, proje tanıma (bağımlılık yok)
-packages/kurulum `ajan-kurulum`: paket üretimi ve imza, kurulum sihirbazı, güncelleme, geri alma, denetleyici,
+packages/kurulum `yonga-kurulum`: paket üretimi ve imza, kurulum sihirbazı, güncelleme, geri alma, denetleyici,
                  model motoru ve katalog (katalog.json), bağımlılık denetimi (bağımlılık yok)
-packages/olcum   `ajan-olcum`: hız ölçümü, görev seti koşturucu, puanlama, Claude/Ollama kıyası; gorevler/ (44 görev)
+packages/olcum   `yonga-olcum`: hız ölçümü, görev seti koşturucu, puanlama, Claude/Ollama kıyası; gorevler/ (44 görev)
 packages/protocol Ortak tipler (yalnızca tip)
 scripts/dev.ts   Geliştirme ortamını tek komutla başlatır
 docs/            Mimari ve model dokümanları
@@ -143,7 +143,7 @@ gerekmez. Ayrıntı, güncelleme, geri alma ve yedekler: [docs/KURULUM.md](docs/
    | Araçlar | `npm run paket:araclar -- <klasör> --surum …` |
    | Sistem bileşenleri | `npm run paket:bagimliliklar -- --surum …` |
 
-2. **Sunucu ya da tek bilgisayar:** teslim diskindeki `ajan-<sürüm>-win32-x64\kur.cmd` dosyasını çift tıklayın.
+2. **Sunucu ya da tek bilgisayar:** teslim diskindeki `yonga-<sürüm>-win32-x64\kur.cmd` dosyasını çift tıklayın.
    Sihirbaz şunları yapar:
    - Rolü sorar, donanımı algılar ve model katmanını önerir.
    - Eksik sistem bileşenlerini diskten kurar.
@@ -152,23 +152,23 @@ gerekmez. Ayrıntı, güncelleme, geri alma ve yedekler: [docs/KURULUM.md](docs/
    - Açılışta oturum açmadan başlayan hizmeti kurar.
    - Gateway'deki model sunucularını ve zincirleri kendisi tanımlar.
 
-   Kurulum `C:\Ajan` altına yapılır.
+   Kurulum `C:\Yonga` altına yapılır.
 3. **Geliştirici bilgisayarları** (yönetici hakkı gerekmez; paket bir ağ paylaşımından da çalışır):
 
    ```powershell
    .\kur.cmd --rol istemci --sunucu http://<sunucu>:8780
    ```
 
-4. Kontrol: `C:\Ajan\ajan-kurulum bagimliliklar` (her bileşen `tamam` olmalı) ve `ajan-olcum hiz …`
+4. Kontrol: `C:\Yonga\yonga-kurulum bagimliliklar` (her bileşen `tamam` olmalı) ve `yonga-olcum hiz …`
    ([MODEL-AYARI.md](docs/MODEL-AYARI.md)).
 5. Güncelleme:
-   - Sunucuda `C:\Ajan\ajan-kurulum guncelle <yeni paket>`; motor ve modeller için `motor-kur` ve `modeller-kur`.
-   - Geliştirici bilgisayarlarında `ajan guncelle`; yeni sürüm Gateway'den alınır.
+   - Sunucuda `C:\Yonga\yonga-kurulum guncelle <yeni paket>`; motor ve modeller için `motor-kur` ve `modeller-kur`.
+   - Geliştirici bilgisayarlarında `yonga guncelle`; yeni sürüm Gateway'den alınır.
 
 `gateway.config.json` alanları: `host`, `port`, `dataDir`, `webDist`, `appName`, `healthIntervalSec`,
 `upstreamTimeoutSec`, `upstreamIdleTimeoutSec`, `supervisorDir`, `nvidiaSmi`, `auditRetentionDays`, `backupDir`,
 `backupKeepDays`. Ortam değişkenleri dosyayı ezer:
-`AJAN_HOST`, `AJAN_PORT`, `AJAN_DATA_DIR`, `AJAN_WEB_DIST`, `AJAN_CONFIG` (dosya yolu).
+`YONGA_HOST`, `YONGA_PORT`, `YONGA_DATA_DIR`, `YONGA_WEB_DIST`, `YONGA_CONFIG` (dosya yolu).
 
 Paketsiz (depodan) çalıştırmak da mümkündür: `npm run build`, sonra `npm start` (Gateway, `apps/gateway`);
 ajan için `apps\agent\bin` klasörünü `PATH`'e ekleyin. Bu yol geliştirme içindir; güncelleme ve geri alma yoktur.
@@ -176,16 +176,16 @@ ajan için `apps\agent\bin` klasörünü `PATH`'e ekleyin. Bu yol geliştirme i�
 ## Ajanı geliştirici bilgisayarında kullanma
 
 Ajan, dosyalara erişebilmek için **geliştiricinin kendi bilgisayarında** çalışır; modele Gateway üzerinden ulaşır.
-Ayrıntılı kılavuz: [docs/AJAN.md](docs/AJAN.md).
+Ayrıntılı kılavuz: [docs/YONGA.md](docs/YONGA.md).
 
-1. Paketle kurun (yukarıda 4. adım). Kurulum `PATH`'i ve Gateway adresini (`%USERPROFILE%\.ajan\config.json` →
+1. Paketle kurun (yukarıda 4. adım). Kurulum `PATH`'i ve Gateway adresini (`%USERPROFILE%\.yonga\config.json` →
    `sunucu`) ayarlar; yeni bir komut istemi açın.
 2. Kullanım:
-   - Terminal: proje klasöründe `ajan` (etkileşimli) veya `ajan "görev"` (tek seferlik).
-   - Arayüz: `ajan ui` → tarayıcıda **Ajan** sekmesi açılır, çalışma klasörünü oradan seçersiniz.
+   - Terminal: proje klasöründe `yonga` (etkileşimli) veya `yonga "görev"` (tek seferlik).
+   - Arayüz: `yonga ui` → tarayıcıda **Ajan** sekmesi açılır, çalışma klasörünü oradan seçersiniz.
 5. Gömülü projede ilk kez:
-   - `ajan araclar` ile derleyici, CMake ve analiz araçlarının bulunduğunu kontrol edin.
-   - `ajan init` ile AJAN.md taslağını oluşturup "Hedef" ve "Komutlar" bölümlerini düzeltin.
+   - `yonga araclar` ile derleyici, CMake ve analiz araçlarının bulunduğunu kontrol edin.
+   - `yonga init` ile YONGA.md taslağını oluşturup "Hedef" ve "Komutlar" bölümlerini düzeltin.
 
 ## Bakım notları
 
@@ -194,5 +194,5 @@ Ayrıntılı kılavuz: [docs/AJAN.md](docs/AJAN.md).
 - **Model sunucusu arızası:** Modeller sekmesinde kırmızı nokta + son hata görünür. İstekler zincirdeki sıradaki sunucuya otomatik aktarılır.
 - **Gateway'i GPU'suz test etmek:** `node apps/gateway/dev/mock-llm.ts 8790` ile sahte sunucuyu başlatıp zincire ekleyin.
 - **Kendinizi kilitlediyseniz:** sunucunun kendisinden (localhost) erişim her zaman yöneticidir.
-- **Parolayı unuttuysanız:** servisi durdurun (`C:\Ajan\ajan-kurulum hizmet-durdur`), `ajan.db` içindeki `settings` tablosundan `admin_password_hash` satırını silin, servisi başlatıp (`hizmet-baslat`) localhost'tan yeniden kurun.
-- **OpenAI uyumlu erişim:** VS Code eklentileri ve ajan, `http://<sunucu>:8780/v1` adresine bağlanır; `model` alanına profil adı yazılır (`sohbet`, `ajan`, `hizli`, `yuksek`, `derin`, `embedding`, `rerank`). `x-ajan-efor: yuksek` başlığı `sohbet`/`ajan` profilinde yüksek eforun ayarlarını seçer. `x-ajan-model: <ad>` belirli bir model sunucusunu önce dener (adlar: `GET /api/modeller`). IP izin listesi burada da geçerlidir.
+- **Parolayı unuttuysanız:** servisi durdurun (`C:\Yonga\yonga-kurulum hizmet-durdur`), `yonga.db` içindeki `settings` tablosundan `admin_password_hash` satırını silin, servisi başlatıp (`hizmet-baslat`) localhost'tan yeniden kurun.
+- **OpenAI uyumlu erişim:** VS Code eklentileri ve ajan, `http://<sunucu>:8780/v1` adresine bağlanır; `model` alanına profil adı yazılır (`sohbet`, `ajan`, `hizli`, `yuksek`, `derin`, `embedding`, `rerank`). `x-yonga-efor: yuksek` başlığı `sohbet`/`ajan` profilinde yüksek eforun ayarlarını seçer. `x-yonga-model: <ad>` belirli bir model sunucusunu önce dener (adlar: `GET /api/modeller`). IP izin listesi burada da geçerlidir.

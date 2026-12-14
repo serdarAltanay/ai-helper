@@ -1,5 +1,5 @@
 // Ajan ekranına özel ek uçlar (efor ve arka plan işleri). Yerel ajan anahtarı api.ts ile aynı yerden okunur.
-import type { AgentEffort, AgentMode, AgentSessionInfo, JobState } from '@ajan/protocol';
+import type { AgentEffort, AgentMode, AgentSessionInfo, JobState } from '@yonga/protocol';
 
 const KEY_STORE = 'ajan.yerelAnahtar';
 const A = '/agent/api';
@@ -9,7 +9,7 @@ function headers(json: boolean): Record<string, string> {
   if (json) h['content-type'] = 'application/json';
   try {
     const k = localStorage.getItem(KEY_STORE);
-    if (k) h['x-ajan-anahtar'] = k;
+    if (k) h['x-yonga-anahtar'] = k;
   } catch {
     /* depolama kapalı */
   }

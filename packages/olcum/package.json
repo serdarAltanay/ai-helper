@@ -1,11 +1,11 @@
 {
-  "name": "@ajan/olcum",
+  "name": "@yonga/olcum",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Ölçüm düzeneği (ajan-olcum): hız kıyası, görev setiyle ajan başarımı, kayıt vekili, puanlama ve rapor. Bağımlılık yok (yalnızca Node + @ajan/embedded).",
+  "description": "Ölçüm düzeneği (yonga-olcum): hız kıyası, görev setiyle ajan başarımı, kayıt vekili, puanlama ve rapor. Bağımlılık yok (yalnızca Node + @yonga/embedded).",
   "bin": {
-    "ajan-olcum": "src/cli.ts"
+    "yonga-olcum": "src/cli.ts"
   },
   "exports": {
     ".": "./src/index.ts"

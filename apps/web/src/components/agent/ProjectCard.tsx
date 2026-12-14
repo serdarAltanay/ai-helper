@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { FolderInspection } from '@ajan/protocol';
+import type { FolderInspection } from '@yonga/protocol';
 import { agentApi } from '../../api.ts';
 import type { Notify } from '../../App.tsx';
 
-/** Seçili klasörün kısa profili: derleme sistemi, hedef, komutlar, araç zinciri, AJAN.md. */
+/** Seçili klasörün kısa profili: derleme sistemi, hedef, komutlar, araç zinciri, YONGA.md. */
 export function ProjectCard({ folder, notify }: { folder: string; notify: Notify }) {
   const [info, setInfo] = useState<FolderInspection | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -25,11 +25,11 @@ export function ProjectCard({ folder, notify }: { folder: string; notify: Notify
     void load();
   }, [load]);
 
-  async function createAjanMd() {
+  async function createYongaMd() {
     setCreating(true);
     try {
-      await agentApi.initAjanMd(folder);
-      notify('AJAN.md taslağı oluşturuldu. Hedef ve komutları kontrol edip düzeltin.');
+      await agentApi.initYongaMd(folder);
+      notify('YONGA.md taslağı oluşturuldu. Hedef ve komutları kontrol edip düzeltin.');
       await load();
     } catch (err) {
       notify((err as Error).message, true);
@@ -73,9 +73,9 @@ export function ProjectCard({ folder, notify }: { folder: string; notify: Notify
       <div className="pc-row">
         <span className="label pc-label">Derleme</span>
         <span className="pc-cmd mono" title={build ?? ''}>
-          {build ?? 'tahmin edilemedi — AJAN.md "derleme:" satırı gerekli'}
+          {build ?? 'tahmin edilemedi — YONGA.md "derleme:" satırı gerekli'}
         </span>
-        {build && <span className={`badge ${fromMd ? 'plain' : ''}`}>{p.commands.derleme ? 'AJAN.md' : 'tahmin'}</span>}
+        {build && <span className={`badge ${fromMd ? 'plain' : ''}`}>{p.commands.derleme ? 'YONGA.md' : 'tahmin'}</span>}
       </div>
       {test && (
         <div className="pc-row">
@@ -83,7 +83,7 @@ export function ProjectCard({ folder, notify }: { folder: string; notify: Notify
           <span className="pc-cmd mono" title={test}>
             {test}
           </span>
-          <span className="badge plain">{p.commands.test ? 'AJAN.md' : 'tahmin'}</span>
+          <span className="badge plain">{p.commands.test ? 'YONGA.md' : 'tahmin'}</span>
         </div>
       )}
       <div className="pc-row">
@@ -103,16 +103,16 @@ export function ProjectCard({ folder, notify }: { folder: string; notify: Notify
             </div>
           ))}
           <div className="faint pc-hint">
-            Bulunamayan bir aracın yolunu <span className="mono">~/.ajan/config.json</span> → <span className="mono">"araclar"</span> ile verin.
+            Bulunamayan bir aracın yolunu <span className="mono">~/.yonga/config.json</span> → <span className="mono">"araclar"</span> ile verin.
           </div>
         </div>
       )}
-      {!p.hasAjanMd && (
-        <div className="pc-row pc-ajanmd">
-          <span className="muted">AJAN.md yok. Hedefi, komutları ve proje kurallarını kalıcı yapmak için taslak oluşturun.</span>
+      {!p.hasYongaMd && (
+        <div className="pc-row pc-yongamd">
+          <span className="muted">YONGA.md yok. Hedefi, komutları ve proje kurallarını kalıcı yapmak için taslak oluşturun.</span>
           <span className="grow" />
-          <button className="btn sm" disabled={creating} onClick={() => void createAjanMd()}>
-            AJAN.md oluştur
+          <button className="btn sm" disabled={creating} onClick={() => void createYongaMd()}>
+            YONGA.md oluştur
           </button>
         </div>
       )}

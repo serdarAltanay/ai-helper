@@ -1,4 +1,4 @@
-# Ölçüm Düzeneği (`ajan-olcum`) ve C/C++ Görev Seti
+# Ölçüm Düzeneği (`yonga-olcum`) ve C/C++ Görev Seti
 
 Kurulumdan sonra iki soruyu cevaplamak içindir:
 
@@ -9,7 +9,7 @@ Kurulumdan sonra iki soruyu cevaplamak içindir:
 Model ayarı yaparken ölçümün nasıl kullanılacağı: [MODEL-AYARI.md](MODEL-AYARI.md).
 
 ```
-ajan-olcum <komut> [seçenekler]              kurulu sistemde (C:\Ajan\ajan-olcum.cmd)
+yonga-olcum <komut> [seçenekler]              kurulu sistemde (C:\Yonga\yonga-olcum.cmd)
 npm run olcum -- <komut> [seçenekler]        geliştirme deposunda
 ```
 
@@ -30,7 +30,7 @@ npm run olcum -- <komut> [seçenekler]        geliştirme deposunda
 | `2` | Kullanım hatası |
 | `3` | Onay gerekli (ücretli hedef, `--onay` verilmedi) |
 
-Bütün seçenekler: `ajan-olcum yardim`. Sonuçlar varsayılan olarak çalışılan klasörde `olcum-sonuclari\` altına yazılır
+Bütün seçenekler: `yonga-olcum yardim`. Sonuçlar varsayılan olarak çalışılan klasörde `olcum-sonuclari\` altına yazılır
 (`--cikti` ile değişir). Düzeneğin dış bağımlılığı yoktur; Node ve ajanın araç keşfini kullanır.
 
 ---
@@ -38,9 +38,9 @@ Bütün seçenekler: `ajan-olcum yardim`. Sonuçlar varsayılan olarak çalış�
 ## 1. `hiz` — uç hızı
 
 ```
-ajan-olcum hiz --hedef http://127.0.0.1:8800 --model ana --baglam 1k,8k,32k --eszamanli 1,2 --tekrar 3
-ajan-olcum hiz --hedef http://127.0.0.1:8780 --model ajan --anahtar-env AJAN_ANAHTAR       (Gateway)
-ajan-olcum hiz --hedef http://127.0.0.1:11434/v1 --model qwen3.5:9b --baglam 1k,8k,32k     (Ollama)
+yonga-olcum hiz --hedef http://127.0.0.1:8800 --model ana --baglam 1k,8k,32k --eszamanli 1,2 --tekrar 3
+yonga-olcum hiz --hedef http://127.0.0.1:8780 --model yonga --anahtar-env YONGA_ANAHTAR       (Gateway)
+yonga-olcum hiz --hedef http://127.0.0.1:11434/v1 --model qwen3.5:9b --baglam 1k,8k,32k     (Ollama)
 ```
 
 - Kurulu sunucuda motor portları şunlardır:
@@ -75,7 +75,7 @@ ajan-olcum hiz --hedef http://127.0.0.1:11434/v1 --model qwen3.5:9b --baglam 1k,
 **Ölçüm ortamı:** düzenek başta ve sonda güç kaynağını (pil/priz) ve güç planını yazar. Ölçüm boyunca 2 sn'de bir
 `nvidia-smi` örneği alır: saat, güç, bellek, sıcaklık, kullanım. GPU belleği %97'yi aşarsa "katmanlar işlemciye taşmış
 olabilir" uyarısı verir. llama.cpp'de katman yerleşimi API'den okunamaz; motor günlüğüne bakın
-(`ajan-kurulum motor gunluk router`).
+(`yonga-kurulum motor gunluk router`).
 
 **Adil kıyas (llama-server ↔ Ollama ↔ başka uç):**
 
@@ -110,11 +110,11 @@ bağlam sıkıştırmadan sonra tam ödenir. Tek yuvada "2 eşzamanlı" gerçek 
 ## 2. `gorev` — görev setiyle ajan başarımı
 
 ```
-ajan-olcum gorev --hedef profil:otomatik --tekrar 3
-ajan-olcum gorev --hedef profil:ajan --filtre z1 --efor normal
-ajan-olcum gorev --hedef openai:http://127.0.0.1:8800/v1#ana --filtre isr,protokol
-ajan-olcum gorev --hedef ollama:qwen3.5:9b --tekrar 3
-ajan-olcum karsilastir olcum-sonuclari\gorev-A olcum-sonuclari\gorev-B --cikti kiyas.md
+yonga-olcum gorev --hedef profil:otomatik --tekrar 3
+yonga-olcum gorev --hedef profil:yonga --filtre z1 --efor normal
+yonga-olcum gorev --hedef openai:http://127.0.0.1:8800/v1#ana --filtre isr,protokol
+yonga-olcum gorev --hedef ollama:qwen3.5:9b --tekrar 3
+yonga-olcum karsilastir olcum-sonuclari\gorev-A olcum-sonuclari\gorev-B --cikti kiyas.md
 ```
 
 | Hedef | Model çağrıları nereye | Not |
@@ -131,7 +131,7 @@ ajan-olcum karsilastir olcum-sonuclari\gorev-A olcum-sonuclari\gorev-B --cikti k
 2. 127.0.0.1'de rastgele portta bir **kayıt vekili** açılır. Vekil Gateway'i taklit eder ve model isteklerini hedefe
    iletir; her çağrının süresini, token'larını ve bitiş nedenini `vekil.jsonl`'a yazar. Böylece bütün hedefler aynı yoldan
    ölçülür.
-3. Ajan geçici bir `AJAN_HOME` ile çalışır: `ajan "<istem>" --mod otomatik --json --efor <e> --sunucu <vekil>`.
+3. Ajan geçici bir `YONGA_HOME` ile çalışır: `yonga "<istem>" --mod otomatik --json --efor <e> --sunucu <vekil>`.
 4. Süre `sureSn × --sure-carpani` ile sınırlıdır. Aşılırsa süreç ağacı PID ile sonlandırılır.
 5. Sonra sırasıyla:
    1. Fark çıkarılır.
@@ -209,12 +209,12 @@ Setin özeti:
 
 Araç yolları ajanın kendi keşfiyle bulunur: kurulumdaki `araclar\` klasörü, PATH, bilinen kurulum klasörleri.
 Başka bir ajan ayarından almak için `--ajan-ayar <config.json>`, tek tek vermek için `--arac cppcheck=<yol>`.
-Bağımlılık denetimi (`ajan-kurulum bagimliliklar`) eksik aracı gösterir.
+Bağımlılık denetimi (`yonga-kurulum bagimliliklar`) eksik aracı gösterir.
 
 ### 3.1 `dogrula-set`
 
 ```
-ajan-olcum dogrula-set --paralel 4 --ayrinti
+yonga-olcum dogrula-set --paralel 4 --ayrinti
 ```
 
 Her görev için şunlar denetlenir:

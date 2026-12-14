@@ -6,7 +6,7 @@ import path from 'node:path';
 import { makeConfig, type GatewayConfig } from '../src/config.ts';
 import { buildApp, type GatewayApp } from '../src/app.ts';
 import { ADMIN_COOKIE, createAdminSession, setAdminPassword } from '../src/security.ts';
-import type { ProfileId } from '@ajan/protocol';
+import type { ProfileId } from '@yonga/protocol';
 
 export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -32,7 +32,7 @@ export interface TestGateway {
 }
 
 export async function startGateway(over: Partial<GatewayConfig> = {}): Promise<TestGateway> {
-  const dir = mkdtempSync(path.join(tmpdir(), 'ajan-gw-'));
+  const dir = mkdtempSync(path.join(tmpdir(), 'yonga-gw-'));
   const supervisorDir = path.join(dir, 'sunucu');
   const cfg = makeConfig({
     host: '127.0.0.1',

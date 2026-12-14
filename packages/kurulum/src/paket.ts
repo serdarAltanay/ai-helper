@@ -1,6 +1,6 @@
 // Kurulum paketi üretimi (geliştirme bilgisayarında):  npm run paket
 //
-//   ajan-<sürüm>-<platform>\
+//   yonga-<sürüm>-<platform>\
 //     kur.cmd               ilk kurulum (çift tıklanabilir)
 //     BENIOKU.txt
 //     imza-anahtari.pem     açık anahtar (ilk kurulumda güven çapası)
@@ -39,7 +39,7 @@ const WORKSPACE_DIRS = ['src', 'dev', 'gorevler'];
 const SKIP_IN_MODULES = /\.(map|d\.ts|d\.mts|d\.cts)$/i;
 
 export function defaultKeyFile(): string {
-  return process.env.AJAN_IMZA_ANAHTARI ?? path.join(homedir(), '.ajan-imza', 'imza-ozel.pem');
+  return process.env.YONGA_IMZA_ANAHTARI ?? path.join(homedir(), '.yonga-imza', 'imza-ozel.pem');
 }
 
 export function createSigningKey(file = defaultKeyFile()): { file: string; fingerprint: string; publicPem: string } {
@@ -145,30 +145,30 @@ export interface BuildOptions {
 
 const KUR_CMD = [
   '@echo off',
-  'rem Ajan kurulumu. Cift tiklayin ya da ornegin:  kur.cmd --rol istemci --sunucu http://10.0.0.5:8780',
+  'rem Yonga kurulumu. Cift tiklayin ya da ornegin:  kur.cmd --rol istemci --sunucu http://10.0.0.5:8780',
   '"%~dp0node\\node.exe" --disable-warning=ExperimentalWarning "%~dp0app\\baslat.mjs" kurulum kur %*',
-  'set "AJAN_KOD=%ERRORLEVEL%"',
+  'set "YONGA_KOD=%ERRORLEVEL%"',
   'if "%~1"=="" pause',
-  'exit /b %AJAN_KOD%',
+  'exit /b %YONGA_KOD%',
   '',
 ].join('\r\n');
 
 function readme(v: string, fp: string): string {
-  return `Ajan ${v} — çevrimdışı kurulum paketi (${PLATFORM})
+  return `Yonga ${v} — çevrimdışı kurulum paketi (${PLATFORM})
 
 İmza anahtarı parmak izi: ${fp}
 (Bu değeri paketi hazırlayan kişinin bildirdiği değerle karşılaştırın.)
 
 İLK KURULUM
   Geliştirici bilgisayarı:  kur.cmd  → "İstemci" seçin, Gateway adresini girin.
-                            Yönetici hakkı gerekmez; %LOCALAPPDATA%\\Programs\\Ajan altına kurulur.
+                            Yönetici hakkı gerekmez; %LOCALAPPDATA%\\Programs\\Yonga altına kurulur.
   Sunucu (Gateway):         Yönetici olarak açılmış komut isteminde:
                             kur.cmd --rol sunucu --hizmet
-                            C:\\Ajan altına kurulur, açılışta başlayan bir görev ve güvenlik duvarı kuralı ekler.
+                            C:\\Yonga altına kurulur, açılışta başlayan bir görev ve güvenlik duvarı kuralı ekler.
 
 GÜNCELLEME (paket zaten kuruluysa)
-  Sunucu:   ajan-kurulum guncelle <bu klasör>        (yönetici olarak)
-  İstemci:  ajan guncelle                            (yeni sürüm Gateway'den alınır)
+  Sunucu:   yonga-kurulum guncelle <bu klasör>        (yönetici olarak)
+  İstemci:  yonga guncelle                            (yeni sürüm Gateway'den alınır)
 
 Ayrıntı: app\\docs\\KURULUM.md
 `;
@@ -195,7 +195,7 @@ export async function buildPackage(o: BuildOptions): Promise<{ dir: string; mani
   if (o.build) run('npm run build', repo, log);
   if (!existsSync(path.join(repo, 'apps/web/dist/index.html'))) throw new PackageError('Web arayüzü derlenmemiş (apps/web/dist). "npm run build" çalıştırın.');
 
-  const name = `ajan-${v}-${PLATFORM}`;
+  const name = `yonga-${v}-${PLATFORM}`;
   const dir = path.join(o.outDir, name);
   if (existsSync(dir)) {
     if (!o.overwrite) throw new PackageError(`${dir} zaten var. Silin ya da --uzerine-yaz kullanın.`);
@@ -212,7 +212,7 @@ export async function buildPackage(o: BuildOptions): Promise<{ dir: string; mani
   // Kaynak
   writeFileSync(
     path.join(app, 'package.json'),
-    JSON.stringify({ name: 'ajan', version: v, private: true, type: 'module', description: root.description, engines: root.engines }, null, 2) + '\n',
+    JSON.stringify({ name: 'yonga', version: v, private: true, type: 'module', description: root.description, engines: root.engines }, null, 2) + '\n',
   );
   copyFileSync(path.join(repo, 'packages/kurulum/baslat.mjs'), path.join(app, 'baslat.mjs'));
   for (const w of WORKSPACES) {
@@ -242,7 +242,7 @@ export async function buildPackage(o: BuildOptions): Promise<{ dir: string; mani
     });
   }
   const notices = [
-    'Ajan kurulum paketindeki üçüncü taraf bileşenler',
+    'Yonga kurulum paketindeki üçüncü taraf bileşenler',
     '',
     `node.exe  Node.js ${process.version}  MIT (https://nodejs.org — lisans metni Node.js dağıtımındadır)`,
     ...mods.map((m) => `${m.name.padEnd(40)} ${m.version.padEnd(10)} ${m.license}`),
@@ -259,7 +259,7 @@ export async function buildPackage(o: BuildOptions): Promise<{ dir: string; mani
   writeFileSync(path.join(dir, PACKAGE_KEY), key.publicPem);
 
   log(`Özetler hesaplanıyor (${mods.length} bağımlılık)…`);
-  const manifest = await buildManifest(dir, { urun: 'ajan', surum: v, node: process.version, anahtar: fp });
+  const manifest = await buildManifest(dir, { urun: 'yonga', surum: v, node: process.version, anahtar: fp });
   const bytes = manifestBytes(manifest);
   writeFileSync(path.join(dir, MANIFEST), bytes);
   writeFileSync(path.join(dir, SIGNATURE), signBytes(bytes, key.privatePem) + '\n');
@@ -285,7 +285,7 @@ export async function buildToolsPackage(o: {
   if (!isValidVersion(o.version)) throw new PackageError(`Geçersiz sürüm: ${o.version} (ör. 2026.12.1)`);
   const key = loadKey(o.keyFile);
   const fp = fingerprint(key.publicPem);
-  const dir = path.join(o.outDir, `ajan-araclar-${o.version}-${PLATFORM}`);
+  const dir = path.join(o.outDir, `yonga-araclar-${o.version}-${PLATFORM}`);
   if (existsSync(dir)) {
     if (!o.overwrite) throw new PackageError(`${dir} zaten var. Silin ya da --uzerine-yaz kullanın.`);
     rmSync(dir, { recursive: true, force: true });
@@ -295,10 +295,10 @@ export async function buildToolsPackage(o: {
   writeFileSync(path.join(dir, PACKAGE_KEY), key.publicPem);
   writeFileSync(
     path.join(dir, 'BENIOKU.txt'),
-    `Ajan araç paketi ${o.version}\r\n\r\nKurmak için (her bilgisayarda):  ajan-kurulum araclar-kur "<bu klasör>"\r\nİmza: ${fp}\r\n`,
+    `Yonga araç paketi ${o.version}\r\n\r\nKurmak için (her bilgisayarda):  yonga-kurulum araclar-kur "<bu klasör>"\r\nİmza: ${fp}\r\n`,
   );
   o.log('Özetler hesaplanıyor…');
-  const manifest = await buildManifest(dir, { urun: 'ajan-araclar', surum: o.version, anahtar: fp });
+  const manifest = await buildManifest(dir, { urun: 'yonga-araclar', surum: o.version, anahtar: fp });
   const bytes = manifestBytes(manifest);
   writeFileSync(path.join(dir, MANIFEST), bytes);
   writeFileSync(path.join(dir, SIGNATURE), signBytes(bytes, key.privatePem) + '\n');

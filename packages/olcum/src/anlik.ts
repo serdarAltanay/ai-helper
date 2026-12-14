@@ -4,7 +4,7 @@ import { cpSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import path from 'node:path';
 
 /** Görüntüye girmeyen klasörler: ajanın kendi kayıtları ve sürüm denetimi. */
-const HARIC = new Set(['.ajan', '.git', '.svn', '.hg', '.claude']);
+const HARIC = new Set(['.yonga', '.ajan', '.git', '.svn', '.hg', '.claude']);
 
 export function anlikGoruntu(kok: string): Map<string, string> {
   const out = new Map<string, string>();

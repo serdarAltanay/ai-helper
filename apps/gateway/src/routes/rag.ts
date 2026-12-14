@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
-import type { CollectionInput, RagSearchRequest } from '@ajan/protocol';
+import type { CollectionInput, RagSearchRequest } from '@yonga/protocol';
 import type { Deps } from '../deps.ts';
 import { audit } from '../audit.ts';
 import { requireAdmin } from '../security.ts';

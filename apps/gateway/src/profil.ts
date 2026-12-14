@@ -1,8 +1,8 @@
-// Profil ayarları: istek varsayılanları, efor ("x-ajan-efor: yuksek"), düşünme bütçesi ve zaman aşımları.
+// Profil ayarları: istek varsayılanları, efor ("x-yonga-efor: yuksek"), düşünme bütçesi ve zaman aşımları.
 //
 // Sıra: istemci gövdesi  ◄  varsayilan (+ yuksek, efor yüksekse)  ◄  düşünme bütçesinden gelen alanlar
 // İstemcinin verdiği alan her zaman kazanır; varsayılanlar yalnızca eksik alanları doldurur (iç içe nesnelerde de).
-import type { Efor, ProfileId, ProfilAyarlari } from '@ajan/protocol';
+import type { Efor, ProfileId, ProfilAyarlari } from '@yonga/protocol';
 
 export const BOS_AYARLAR: ProfilAyarlari = {
   varsayilan: {},
@@ -161,7 +161,7 @@ export function oncelikBasligi(v: unknown): 'arka-plan' | 'etkilesimli' {
   return typeof s === 'string' && s.trim().toLowerCase() === 'arka-plan' ? 'arka-plan' : 'etkilesimli';
 }
 
-/** `x-ajan-model`: elle seçilen model sunucusunun adı; boş ya da "otomatik" ise null (efora göre). */
+/** `x-yonga-model`: elle seçilen model sunucusunun adı; boş ya da "otomatik" ise null (efora göre). */
 export function modelBasligi(v: unknown): string | null {
   const s = ((Array.isArray(v) ? v[0] : v) as string | undefined)?.trim();
   return s && s.toLowerCase() !== 'otomatik' ? s.slice(0, 120) : null;

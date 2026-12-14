@@ -2,7 +2,7 @@ node_modules/
 dist/
 data/
 *.log
-.ajan/
+.yonga/
 .vite/
 .dev-home/
 .claude/settings.local.json

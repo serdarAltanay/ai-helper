@@ -1,5 +1,5 @@
 import { memo, useState } from 'react';
-import type { Diagnostic, MemoryReport, TestReport, ToolDisplay } from '@ajan/protocol';
+import type { Diagnostic, MemoryReport, TestReport, ToolDisplay } from '@yonga/protocol';
 
 type Check = Extract<ToolDisplay, { kind: 'check' }>;
 

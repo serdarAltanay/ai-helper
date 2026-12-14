@@ -48,7 +48,7 @@ const defaults: GatewayConfig = {
   nvidiaSmi: 'nvidia-smi',
   auditRetentionDays: 365,
   adminSessionHours: 12,
-  appName: 'Ajan',
+  appName: 'Yonga',
   backupDir: '',
   backupKeepDays: 14,
 };
@@ -56,23 +56,23 @@ const defaults: GatewayConfig = {
 /**
  * Yapılandırma sırası (sonraki öncekini ezer):
  *   1. varsayılanlar
- *   2. AJAN_CONFIG ile verilen JSON dosyası (yoksa çalışma dizinindeki gateway.config.json)
- *   3. ortam değişkenleri: AJAN_HOST, AJAN_PORT, AJAN_DATA_DIR, AJAN_WEB_DIST
+ *   2. YONGA_CONFIG ile verilen JSON dosyası (yoksa çalışma dizinindeki gateway.config.json)
+ *   3. ortam değişkenleri: YONGA_HOST, YONGA_PORT, YONGA_DATA_DIR, YONGA_WEB_DIST
  */
 export function loadConfig(): GatewayConfig {
-  const file = process.env.AJAN_CONFIG ?? 'gateway.config.json';
+  const file = process.env.YONGA_CONFIG ?? 'gateway.config.json';
   let fromFile: Partial<GatewayConfig> = {};
   if (existsSync(file)) {
     fromFile = JSON.parse(readFileSync(file, 'utf8')) as Partial<GatewayConfig>;
-  } else if (process.env.AJAN_CONFIG) {
+  } else if (process.env.YONGA_CONFIG) {
     throw new Error(`Yapılandırma dosyası bulunamadı: ${file}`);
   }
 
   const cfg: GatewayConfig = { ...defaults, ...fromFile };
-  if (process.env.AJAN_HOST) cfg.host = process.env.AJAN_HOST;
-  if (process.env.AJAN_PORT) cfg.port = Number(process.env.AJAN_PORT);
-  if (process.env.AJAN_DATA_DIR) cfg.dataDir = process.env.AJAN_DATA_DIR;
-  if (process.env.AJAN_WEB_DIST) cfg.webDist = process.env.AJAN_WEB_DIST;
+  if (process.env.YONGA_HOST) cfg.host = process.env.YONGA_HOST;
+  if (process.env.YONGA_PORT) cfg.port = Number(process.env.YONGA_PORT);
+  if (process.env.YONGA_DATA_DIR) cfg.dataDir = process.env.YONGA_DATA_DIR;
+  if (process.env.YONGA_WEB_DIST) cfg.webDist = process.env.YONGA_WEB_DIST;
   return finalize(cfg);
 }
 

@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { glob, readdir, readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
-import type { CommandRecord, PermissionKind, RagSearchResult, TodoItem, ToolchainEntry, ToolDisplay } from '@ajan/protocol';
+import type { CommandRecord, PermissionKind, RagSearchResult, TodoItem, ToolchainEntry, ToolDisplay } from '@yonga/protocol';
 import type { ToolSpec } from './model.ts';
 import type { ActionKind } from './permissions.ts';
 import { classifyCommand } from './permissions.ts';
@@ -12,6 +12,7 @@ import type { PathGuard } from './paths.ts';
 import type { Checkpoints } from './checkpoint.ts';
 import { clip, decodeText, encodeText, type TextFile } from './text.ts';
 import { unifiedDiff } from './diff.ts';
+import { adaptPowerShell, ClixmlFilter } from './pwsh.ts';
 
 export interface GateRequest {
   kind: PermissionKind;
@@ -61,7 +62,7 @@ export interface EmbeddedEnv {
 
 /**
  * Doküman yetenekleri. Uygulama (apps/agent) sağlar; çekirdek bağımlılıksız kalır.
- * PDF/DOCX/XLSX ayrıştırma @ajan/documents paketinde, arama Gateway'dedir.
+ * PDF/DOCX/XLSX ayrıştırma @yonga/documents paketinde, arama Gateway'dedir.
  */
 export interface DocsHooks {
   read(abs: string, opts: { from?: number; to?: number }): Promise<{ text: string; kind: string; pages: number | null; warnings: string[] }>;
@@ -87,7 +88,7 @@ export interface ToolDef {
 }
 
 /** Arama ve listelemede atlanan klasörler. */
-export const IGNORE_DIRS = new Set(['.git', '.svn', '.hg', '.ajan', 'node_modules', '.vs', '__pycache__']);
+export const IGNORE_DIRS = new Set(['.git', '.svn', '.hg', '.yonga', '.ajan', 'node_modules', '.vs', '__pycache__']);
 
 const MAX_READ_BYTES = 10 * 1024 * 1024;
 
@@ -542,6 +543,8 @@ export interface ShellResult {
   output: string;
   timedOut: boolean;
   durationMs: number;
+  /** Windows'ta komuta yapılan PowerShell 5.1 uyarlamaları (`&&` çevirisi vb.). */
+  adapted?: string[];
 }
 
 /** PATH'in sonuna ek klasörler (kullanıcının kendi PATH'i önceliklidir). */
@@ -566,8 +569,10 @@ function collect(
   timeoutSec: number,
   signal: AbortSignal,
   resolve: (r: ShellResult) => void,
+  clixml = false,
 ): void {
   let out = '';
+  const errFilter = clixml ? new ClixmlFilter() : null;
   const LIMIT = 4 * 1024 * 1024;
   const decOut = new TextDecoder('utf-8');
   const decErr = new TextDecoder('utf-8');
@@ -576,7 +581,10 @@ function collect(
     if (out.length > LIMIT) out = `[baş kısım atıldı]\n${out.slice(-LIMIT / 2)}`;
   };
   child.stdout.on('data', (b: Buffer) => take(decOut.decode(b, { stream: true })));
-  child.stderr.on('data', (b: Buffer) => take(decErr.decode(b, { stream: true })));
+  child.stderr.on('data', (b: Buffer) => {
+    const s = decErr.decode(b, { stream: true });
+    take(errFilter ? errFilter.push(s) : s);
+  });
   let timedOut = false;
   const timer = setTimeout(() => {
     timedOut = true;
@@ -590,6 +598,7 @@ function collect(
     done = true;
     clearTimeout(timer);
     signal.removeEventListener('abort', onAbort);
+    if (errFilter) take(errFilter.flush());
     resolve({ exitCode: code, output: out.replace(/\r\n/g, '\n'), timedOut, durationMs: Date.now() - started });
   };
   child.on('error', (err) => {
@@ -604,13 +613,16 @@ export function runShell(command: string, cwd: string, timeoutSec: number, signa
     const started = Date.now();
     const env = envWith(extraPath);
     let child;
+    let adapted: string[] = [];
     if (process.platform === 'win32') {
+      const a = adaptPowerShell(command);
+      adapted = a.notes;
       // -EncodedCommand: tırnak/kaçış sorunları olmadan; çıktı UTF-8 (Türkçe karakterler bozulmasın).
       const script = [
         '[Console]::OutputEncoding = [System.Text.Encoding]::UTF8',
         '$OutputEncoding = [System.Text.Encoding]::UTF8',
         "$ProgressPreference = 'SilentlyContinue'",
-        command,
+        a.command,
         '$__ok = $?; $__code = $LASTEXITCODE',
         'if ($__code -ne $null) { exit $__code } elseif (-not $__ok) { exit 1 } else { exit 0 }',
       ].join('\n');
@@ -624,7 +636,7 @@ export function runShell(command: string, cwd: string, timeoutSec: number, signa
     } else {
       child = spawn('/bin/sh', ['-c', command], { cwd, detached: true, stdio: ['ignore', 'pipe', 'pipe'], env });
     }
-    collect(child, started, timeoutSec, signal, resolve);
+    collect(child, started, timeoutSec, signal, (r) => resolve(adapted.length ? { ...r, adapted } : r), process.platform === 'win32');
   });
 }
 
@@ -664,7 +676,9 @@ const runCommandTool: ToolDef = {
     const timeout = Math.min(Math.max(1, num(a, 'timeout_sec') ?? ctx.commandTimeoutSec), 3600);
     const r = await runShell(command, ctx.guard.root, timeout, ctx.signal, ctx.extraPath);
     ctx.onCommand({ command, exitCode: r.exitCode, durationMs: r.durationMs, timedOut: r.timedOut });
-    const head = `Çıkış kodu: ${r.exitCode ?? 'yok'}${r.timedOut ? ` (zaman aşımı: ${timeout} sn)` : ''}${ctx.signal.aborted ? ' (kullanıcı durdurdu)' : ''}`;
+    const head =
+      `Çıkış kodu: ${r.exitCode ?? 'yok'}${r.timedOut ? ` (zaman aşımı: ${timeout} sn)` : ''}${ctx.signal.aborted ? ' (kullanıcı durdurdu)' : ''}` +
+      (r.adapted?.length ? `\n[Not: ${r.adapted.join('; ')}.]` : '');
     return {
       ok: r.exitCode === 0,
       output: `${head}\n${clip(r.output.trimEnd(), 30_000) || '[çıktı yok]'}`,

@@ -13,7 +13,7 @@ export const SIGNATURE = 'MANIFEST.sig';
 /** Paketin içindeki açık anahtar (yalnızca ilk kurulumda güven çapası olarak kullanılır). */
 export const PACKAGE_KEY = 'imza-anahtari.pem';
 
-export type Product = 'ajan' | 'ajan-araclar' | 'ajan-motor' | 'ajan-modeller' | 'ajan-bagimliliklar';
+export type Product = 'yonga' | 'yonga-araclar' | 'yonga-motor' | 'yonga-modeller' | 'yonga-bagimliliklar';
 
 /**
  * Bağımlılık paketindeki bir sistem bileşeni kurulumu (VC++ çalışma zamanı, NVIDIA sürücüsü…). Tanım imzalı
@@ -68,7 +68,7 @@ export interface Manifest {
   node?: string;
   motor?: EngineMeta;
   modeller?: ModelsMeta;
-  /** Sistem bileşeni kurulumları (yalnızca ajan-bagimliliklar paketi). */
+  /** Sistem bileşeni kurulumları (yalnızca yonga-bagimliliklar paketi). */
   bagimliliklar?: KurulumOgesi[];
   olusturma: string;
   /** İmzalayan anahtarın parmak izi (bilgi amaçlı; doğrulama anahtarın kendisiyle yapılır). */

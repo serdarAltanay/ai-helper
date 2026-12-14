@@ -239,9 +239,9 @@ export interface InstallOptions {
 }
 
 export function defaultRoot(role: Role): string {
-  if (hasServer(role)) return isWindows ? 'C:\\Ajan' : '/opt/ajan';
+  if (hasServer(role)) return isWindows ? 'C:\\Yonga' : '/opt/yonga';
   const base = process.env.LOCALAPPDATA ?? path.join(homedir(), '.local', 'share');
-  return path.join(base, 'Programs', 'Ajan');
+  return path.join(base, 'Programs', 'Yonga');
 }
 
 export async function install(o: InstallOptions): Promise<Install> {
@@ -250,15 +250,15 @@ export async function install(o: InstallOptions): Promise<Install> {
   if (!existsSync(keyFile)) throw new PackageError(`${o.packageDir} içinde ${PACKAGE_KEY} yok; bu bir kurulum paketi değil.`);
   const keyPem = readFileSync(keyFile, 'utf8');
   const { manifest: m, bytes, signature } = readSignedManifest(o.packageDir, keyPem);
-  checkManifest(m, 'ajan');
-  log(`Paket: Ajan ${m.surum} (${m.platform}, Node ${m.node ?? '?'}), ${Object.keys(m.dosyalar).length} dosya, ${mb(totalSize(m))}`);
+  checkManifest(m, 'yonga');
+  log(`Paket: Yonga ${m.surum} (${m.platform}, Node ${m.node ?? '?'}), ${Object.keys(m.dosyalar).length} dosya, ${mb(totalSize(m))}`);
   log(`İmza anahtarı parmak izi: ${fingerprint(keyPem)}`);
 
   const root = path.resolve(o.root);
   if (Install.exists(root)) {
     const cur = new Install(root);
     throw new PackageError(
-      `${root} içinde zaten kurulum var (sürüm ${cur.active()}). Güncellemek için:\n  "${path.join(root, 'ajan-kurulum.cmd')}" guncelle "${o.packageDir}"`,
+      `${root} içinde zaten kurulum var (sürüm ${cur.active()}). Güncellemek için:\n  "${path.join(root, 'yonga-kurulum.cmd')}" guncelle "${o.packageDir}"`,
     );
   }
   mkdirSync(root, { recursive: true });
@@ -319,7 +319,7 @@ export async function install(o: InstallOptions): Promise<Install> {
       log(r.ok ? `PATH: ${root} ${r.out === 'vardi' ? 'zaten ekliydi' : 'eklendi (yeni açılan pencerelerde geçerli)'}` : `UYARI: PATH'e eklenemedi: ${r.out}`);
     }
     if (o.shortcut !== false && isWindows) {
-      const r = createShortcut(path.join(root, 'ajan.cmd'), 'ui', 'Ajan — yerel arayüz');
+      const r = createShortcut(path.join(root, 'yonga.cmd'), 'ui', 'Yonga — yerel arayüz');
       log(r.ok ? `Başlat menüsü kısayolu: ${r.out}` : `UYARI: kısayol oluşturulamadı: ${r.out}`);
     }
   }
@@ -330,7 +330,7 @@ export async function install(o: InstallOptions): Promise<Install> {
     const son = await denetle(ortam);
     for (const l of durumSatirlari(son)) log(`  ${l}`);
     for (const d of eksikZorunlular(son)) {
-      uyarilar.push(`${d.baslik}: ${d.durum} (${d.ayrinti}). Teslim diskiyle düzeltmek için (yönetici): "${path.join(root, 'ajan-kurulum.cmd')}" bagimliliklar --kur --teslim <teslim diski>`);
+      uyarilar.push(`${d.baslik}: ${d.durum} (${d.ayrinti}). Teslim diskiyle düzeltmek için (yönetici): "${path.join(root, 'yonga-kurulum.cmd')}" bagimliliklar --kur --teslim <teslim diski>`);
     }
     if (yenidenBaslatma) uyarilar.push('Kurulan bir sistem bileşeni yeniden başlatma istiyor: kurulum bitince bilgisayarı yeniden başlatın.');
   }
@@ -340,13 +340,13 @@ export async function install(o: InstallOptions): Promise<Install> {
   if (uyarilar.length) log('');
   const port = hasServer(o.role) ? gatewaySettings(inst).port : null;
   if (o.role === 'istemci') {
-    log('Kurulum tamam. Yeni bir komut istemi açıp proje klasöründe "ajan" ya da "ajan ui" yazın.');
+    log('Kurulum tamam. Yeni bir komut istemi açıp proje klasöründe "yonga" ya da "yonga ui" yazın.');
   } else if (!o.service) {
     log('Kurulum tamam. Gateway ve motorları başlatmak için:');
-    log(`  ön planda:              "${path.join(root, 'ajan-sunucu.cmd')}"`);
-    log(`  açılışta (yönetici):    "${path.join(root, 'ajan-kurulum.cmd')}" hizmet-kur`);
+    log(`  ön planda:              "${path.join(root, 'yonga-sunucu.cmd')}"`);
+    log(`  açılışta (yönetici):    "${path.join(root, 'yonga-kurulum.cmd')}" hizmet-kur`);
   } else if (o.role === 'tek') {
-    log(`Kurulum tamam. Web arayüzü: http://localhost:${port}   Ajan: yeni bir komut isteminde "ajan" ya da "ajan ui".`);
+    log(`Kurulum tamam. Web arayüzü: http://localhost:${port}   Kodlama ajanı: yeni bir komut isteminde "yonga" ya da "yonga ui".`);
   } else {
     log(`Kurulum tamam. Web arayüzü ve Yönetim: http://${hostname()}:${port}  (bu bilgisayardan: http://localhost:${port})`);
     log('Sunucu bundan sonra ekransız çalışabilir: oturum açmadan açılışta başlar, uzaktan Yönetim → Sunucu sekmesinden izlenir.');
@@ -358,9 +358,18 @@ export async function install(o: InstallOptions): Promise<Install> {
   return inst;
 }
 
+/** Kullanıcı ayar klasörü: YONGA_HOME, eski AJAN_HOME, ~/.yonga; ~/.yonga yoksa ve eski ~/.ajan varsa o. */
+export function userConfigDir(): string {
+  const env = process.env.YONGA_HOME ?? process.env.AJAN_HOME;
+  if (env) return env;
+  const fresh = path.join(homedir(), '.yonga');
+  const legacy = path.join(homedir(), '.ajan');
+  return !existsSync(fresh) && existsSync(legacy) ? legacy : fresh;
+}
+
 /** Ajanın kullanıcı ayarlarına Gateway adresini yazar (diğer ayarlara dokunmaz). */
 export function writeAgentServer(server: string): string {
-  const dir = process.env.AJAN_HOME ?? path.join(homedir(), '.ajan');
+  const dir = userConfigDir();
   mkdirSync(dir, { recursive: true });
   const f = path.join(dir, 'config.json');
   let cur: Record<string, unknown> = {};
@@ -390,12 +399,12 @@ export async function update(o: UpdateOptions): Promise<{ changed: boolean; from
   const info = inst.info();
   const from = inst.active();
   const srcSpec = o.source ?? (info.rol === 'istemci' ? (o.defaultServer ?? null) : null);
-  if (!srcSpec) throw new PackageError('Sunucuda güncelleme kaynağı olarak paket klasörünü verin:  ajan-kurulum guncelle D:\\ajan-0.5.1-win32-x64');
+  if (!srcSpec) throw new PackageError('Sunucuda güncelleme kaynağı olarak paket klasörünü verin:  yonga-kurulum guncelle D:\\yonga-0.5.1-win32-x64');
   const src = isUrl(srcSpec) ? gatewaySource(srcSpec) : folderSource(path.resolve(srcSpec));
   log(`Kaynak: ${src.label}`);
   const { bytes, signature } = await src.manifest();
   const m = parseSignedManifest(bytes, signature, inst.trustedKey());
-  checkManifest(m, 'ajan');
+  checkManifest(m, 'yonga');
   const to = m.surum;
   const cmp = compareVersions(to, from);
   if (cmp === 0) {
@@ -471,7 +480,7 @@ export async function rollback(o: { inst: Install; target?: string | null; resto
     inst.setActive(to);
   }
   inst.addHistory({ islem: 'geri-al', surum: to, onceki: from });
-  log(`Etkin sürüm: ${to} (önceki: ${from}). İleri dönmek için: ajan-kurulum geri-al ${from}`);
+  log(`Etkin sürüm: ${to} (önceki: ${from}). İleri dönmek için: yonga-kurulum geri-al ${from}`);
   return { from, to };
 }
 
@@ -490,7 +499,7 @@ export async function verifyInstall(inst: Install, log: Log, version?: string): 
   for (const f of r.missing.slice(0, 20)) log(`  eksik:     ${f}`);
   for (const f of r.changed.slice(0, 20)) log(`  değişmiş:  ${f}`);
   if (r.missing.length + r.changed.length > 40) log('  …');
-  log(`${r.missing.length} eksik, ${r.changed.length} değişmiş dosya. Onarmak için aynı sürümün paketiyle: ajan-kurulum onar <paket-klasörü>`);
+  log(`${r.missing.length} eksik, ${r.changed.length} değişmiş dosya. Onarmak için aynı sürümün paketiyle: yonga-kurulum onar <paket-klasörü>`);
   return false;
 }
 
@@ -501,7 +510,7 @@ export async function repair(o: { inst: Install; source: string; log: Log }): Pr
   const src = isUrl(o.source) ? gatewaySource(o.source) : folderSource(path.resolve(o.source));
   const { bytes, signature } = await src.manifest();
   const m = parseSignedManifest(bytes, signature, inst.trustedKey());
-  checkManifest(m, 'ajan');
+  checkManifest(m, 'yonga');
   if (m.surum !== v) throw new PackageError(`Kaynak ${m.surum}, etkin sürüm ${v}. Onarım için aynı sürümün paketi gerekir.`);
   await stageVersion(inst, src, m, bytes, signature, log);
 }
@@ -518,7 +527,7 @@ export function statusText(inst: Install): string {
   } catch (err) {
     lines.push(`Anahtar:     ${(err as Error).message}`);
   }
-  const toolsInfo = path.join(inst.toolsDir, '.ajan-araclar.json');
+  const toolsInfo = path.join(inst.toolsDir, '.yonga-araclar.json');
   if (existsSync(toolsInfo)) {
     const t = JSON.parse(readFileSync(toolsInfo, 'utf8')) as { surum: string; dosya: number };
     lines.push(`Araç paketi: ${t.surum} (${t.dosya} dosya)`);
@@ -563,7 +572,7 @@ export async function installTools(o: { inst: Install; packageDir: string; log: 
   const { inst, log } = o;
   const dir = path.resolve(o.packageDir);
   const { manifest: m } = readSignedManifest(dir, inst.trustedKey());
-  checkManifest(m, 'ajan-araclar');
+  checkManifest(m, 'yonga-araclar');
   const files = Object.entries(m.dosyalar).filter(([rel]) => rel.startsWith('araclar/'));
   log(`Araç paketi ${m.surum}: ${files.length} dosya, ${mb(totalSize(m))}`);
   const tmp = `${inst.toolsDir}.yeni-${process.pid}`;
@@ -578,7 +587,7 @@ export async function installTools(o: { inst: Install; packageDir: string; log: 
     rmSync(tmp, { recursive: true, force: true });
     throw err;
   }
-  writeFileSync(path.join(tmp, '.ajan-araclar.json'), JSON.stringify({ surum: m.surum, olusturma: m.olusturma, dosya: files.length, anahtar: m.anahtar }, null, 1));
+  writeFileSync(path.join(tmp, '.yonga-araclar.json'), JSON.stringify({ surum: m.surum, olusturma: m.olusturma, dosya: files.length, anahtar: m.anahtar }, null, 1));
   let old: string | null = null;
   if (existsSync(inst.toolsDir)) {
     old = `${inst.toolsDir}.eski-${Date.now()}`;
@@ -615,7 +624,7 @@ export async function uninstall(o: { inst: Install; log: Log }): Promise<void> {
     log(r.ok ? `PATH'ten çıkarıldı: ${inst.root}` : `UYARI: PATH güncellenemedi: ${r.out}`);
     const s = removeShortcut();
     if (s.ok && s.out === 'silindi') log('Başlat menüsü kısayolu silindi.');
-    log(`Kullanıcı ayarları ve oturumlar korunuyor: ${process.env.AJAN_HOME ?? path.join(homedir(), '.ajan')}`);
+    log(`Kullanıcı ayarları ve oturumlar korunuyor: ${userConfigDir()}`);
   }
   log(`Son adım: ajan kapalıyken klasörü silin: ${inst.root}`);
 }

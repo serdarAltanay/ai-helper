@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { AgentEffort, AgentInfo, AgentMode } from '@ajan/protocol';
+import type { AgentEffort, AgentInfo, AgentMode } from '@yonga/protocol';
 import { agentApi } from '../../api.ts';
 import { navigate } from '../../router.ts';
 import { Composer } from '../Composer.tsx';
@@ -144,7 +144,7 @@ export function AgentHome({ status, info, notify, onSessionsChanged }: Props) {
             {info?.updateAvailable && (
               <div className="notice" style={{ margin: '0 0 14px' }}>
                 Yeni sürüm var: <span className="mono">{info.updateAvailable}</span> (kurulu: <span className="mono">{info.version}</span>). Terminalde{' '}
-                <span className="mono">ajan guncelle</span> çalıştırıp bu pencereyi yeniden açın.
+                <span className="mono">yonga guncelle</span> çalıştırıp bu pencereyi yeniden açın.
               </div>
             )}
             <FolderPicker folder={folder} onFolder={chooseFolder} notify={notify} />
@@ -161,7 +161,7 @@ export function AgentHome({ status, info, notify, onSessionsChanged }: Props) {
                 !folder ? (
                   <span className="faint mono" style={{ fontSize: 11.5 }}>önce klasör seçin</span>
                 ) : (
-                  <label className="job-bg" title="Terminal ya da tarayıcı kapansa da süren, süre sınırlı iş (ajan is baslat)">
+                  <label className="job-bg" title="Terminal ya da tarayıcı kapansa da süren, süre sınırlı iş (yonga is baslat)">
                     <input type="checkbox" checked={asJob} onChange={(e) => setAsJob(e.target.checked)} />
                     arka plan işi
                     {asJob && (
@@ -211,7 +211,7 @@ function Unavailable({ status }: { status: 'yok' | 'anahtar' }) {
           <h1>{status === 'anahtar' ? 'Yerel ajan anahtarı geçersiz' : 'Ajan bu bilgisayarda çalıştırılır'}</h1>
           {status === 'anahtar' ? (
             <p className="muted">
-              Bu sekme yerel ajana bağlandı ancak erişim anahtarı eksik ya da değişmiş. Terminalde <span className="mono">ajan ui</span> komutunu
+              Bu sekme yerel ajana bağlandı ancak erişim anahtarı eksik ya da değişmiş. Terminalde <span className="mono">yonga ui</span> komutunu
               yeniden çalıştırın; açılan adres anahtarı içerir.
             </p>
           ) : (
@@ -225,7 +225,7 @@ function Unavailable({ status }: { status: 'yok' | 'anahtar' }) {
               <span className="step-n mono">1</span>
               <div>
                 Arayüzle çalışmak için terminalde:
-                <pre className="cmd">ajan ui</pre>
+                <pre className="cmd">yonga ui</pre>
                 <span className="faint">Tarayıcı yerel adreste (127.0.0.1) açılır; klasörü oradan seçersiniz.</span>
               </div>
             </div>

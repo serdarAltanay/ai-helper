@@ -8,7 +8,7 @@ import { existsSync } from 'node:fs';
 import { access, readdir } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import path from 'node:path';
-import type { FolderEntry, FolderListing } from '@ajan/protocol';
+import type { FolderEntry, FolderListing } from '@yonga/protocol';
 
 const PICKER_SCRIPT = String.raw`
 $ErrorActionPreference = 'Stop'
@@ -94,7 +94,7 @@ public static class AjanKlasorSecici {
   }
 }
 '@
-$secilen = [AjanKlasorSecici]::Sec($env:AJAN_BASLIK, $env:AJAN_BASLANGIC)
+$secilen = [AjanKlasorSecici]::Sec($env:YONGA_BASLIK, $env:YONGA_BASLANGIC)
 if ($secilen) { Write-Output ("SECILDI:" + $secilen) } else { Write-Output "IPTAL" }
 `;
 
@@ -110,7 +110,7 @@ export function pickFolderNative(start: string | null): Promise<string | null> {
   return new Promise((resolve, reject) => {
     const encoded = Buffer.from(PICKER_SCRIPT, 'utf16le').toString('base64');
     const child = spawn('powershell.exe', ['-NoLogo', '-NoProfile', '-NonInteractive', '-Sta', '-EncodedCommand', encoded], {
-      env: { ...process.env, AJAN_BASLIK: 'Ajan için proje klasörü seçin', AJAN_BASLANGIC: start && existsSync(start) ? start : '' },
+      env: { ...process.env, YONGA_BASLIK: 'Yonga için proje klasörü seçin', YONGA_BASLANGIC: start && existsSync(start) ? start : '' },
       stdio: ['ignore', 'pipe', 'pipe'],
       windowsHide: true,
     });

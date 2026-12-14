@@ -1,4 +1,4 @@
-import type { Backend, BackendStatus, Efor, Profile, ProfileId, ProfilAyarlari, SecilebilirModel } from '@ajan/protocol';
+import type { Backend, BackendStatus, Efor, Profile, ProfileId, ProfilAyarlari, SecilebilirModel } from '@yonga/protocol';
 import type { Db } from './db.ts';
 import { tx } from './db.ts';
 import { Kuyruk, type Oncelik } from './kuyruk.ts';
@@ -52,11 +52,11 @@ export interface Upstream {
 export interface OpenOptions {
   /** Yalnızca bu model adındaki sunucular (embedding: kayıtlı vektörlerle aynı model). */
   model?: string;
-  /** Kullanıcının seçtiği sunucu (x-ajan-model): önce o denenir, sonra profilin zinciri. */
+  /** Kullanıcının seçtiği sunucu (x-yonga-model): önce o denenir, sonra profilin zinciri. */
   sunucu?: BackendRow;
-  /** `x-ajan-efor: yuksek`: profilin yüksek ayarları uygulanır. */
+  /** `x-yonga-efor: yuksek`: profilin yüksek ayarları uygulanır. */
   yuksek?: boolean;
-  /** `x-ajan-oncelik: arka-plan`: kuyrukta etkileşimli isteklerin arkasına girer. */
+  /** `x-yonga-oncelik: arka-plan`: kuyrukta etkileşimli isteklerin arkasına girer. */
   oncelik?: Oncelik;
   /** İstek kuyrukta beklemeye girince (ve neden değişince) çağrılır: web sohbeti kullanıcıya gösterir. */
   bekliyor?: (sebep: string) => void;

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { AgentSessionInfo, ConversationSummary, Me } from '@ajan/protocol';
+import type { AgentSessionInfo, ConversationSummary, Me } from '@yonga/protocol';
 import { agentApi, api } from '../api.ts';
 import { isAgentRoute, navigate, type Route } from '../router.ts';
 import { groupByAge } from '../util.ts';

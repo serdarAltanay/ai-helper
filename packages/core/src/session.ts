@@ -561,7 +561,8 @@ export class AgentSession {
     if (!C_SOURCE_RE.test(rel)) return note ? { ...out, output: out.output + note } : out;
     const r = await this.quickCheckFile(abs, signal);
     if (!r) return note ? { ...out, output: out.output + note } : out;
-    if (!r.timedOut) v.checked(rel, r.errors);
+    // Derleyici kurulumu eksikse (standart kütüphane yok) hata sayısı kodun durumu değildir.
+    if (!r.timedOut && !r.toolchainMissing) v.checked(rel, r.errors);
     return { ...out, output: out.output + checkNote(r, v.shown) + note };
   }
 
@@ -579,7 +580,7 @@ export class AgentSession {
     const abs = path.join(this.root, ...rel.split('/'));
     if (!existsSync(abs)) return 0;
     const r = await this.quickCheckFile(abs, signal);
-    return r && !r.timedOut ? r.errors : null;
+    return r && !r.timedOut && !r.toolchainMissing ? r.errors : null;
   }
 
   /** Uyarıda modele önerilen derleme yolu. */

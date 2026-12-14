@@ -70,7 +70,8 @@ export function openaiRoutes(app: FastifyInstance, deps: Deps): void {
       }
       const message = err instanceof NoBackendError ? err.message : (err as Error).message;
       audit(db, req.ctx.ip, 'api.hata', `${path} ${requested}: ${message}`);
-      return reply.code(503).send({ error: { message, type: 'service_unavailable' } });
+      const code = err instanceof NoBackendError ? err.code : undefined;
+      return reply.code(503).send({ error: { message, type: 'service_unavailable', ...(code ? { code } : {}) } });
     }
     const { backend, response, release, waitedMs } = upstream;
     const notes = [sunucu ? `seçilen ${sunucu.name}` : '', yuksek ? 'efor yüksek' : '', oncelik === 'arka-plan' ? 'arka plan' : '', waitedMs > 1000 ? `kuyrukta ${Math.round(waitedMs / 1000)} sn` : '']

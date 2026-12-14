@@ -65,6 +65,7 @@ Bu örnek bir biçim örneğidir, ölçülmüş bir öneri değildir.
 |------|--------|
 | `fitPayiMiB` | GPU'da boş bırakılacak pay (MiB), §4.1 |
 | `modelsMax`, `bellekPayiMiB` | Router'da aynı anda yüklü sohbet modeli sayısı ve bellek payı. K1.5'te 1 kalmalı |
+| `motorPortu` | Motor portlarının ilki: router bu port, embedding +1, rerank +2 (varsayılan 8800). Kurulumda `--motor-portu` |
 | `genel` | Bütün sohbet modellerine (ana, hizli, yuksek, derin, yedek) eklenen llama-server ayarları |
 | `roller.<rol>.model` | Rolde katalogdaki başka bir model, §5. Dosyaları kurulu olmalı |
 | `roller.<rol>.gorsel` | Görsel girdi (mmproj). Model değiştirilince verilmezse kapanır |
@@ -88,8 +89,7 @@ Bu örnek bir biçim örneğidir, ölçülmüş bir öneri değildir.
 
 1. Planı yeniden üretir ve günlüğe "Yerel motor ayarı uygulandı" yazar.
 2. Motorları yeni plana geçirir. Ana model yeniden yüklenirken birkaç dakika yanıt gelmeyebilir.
-3. Gateway'deki bağlam ve eşzamanlılık bilgisini günceller. Bunun için yönetici parolası sorulur; vermezseniz sonra
-   `yonga-kurulum modelleri-tanimla` çalıştırın.
+3. Gateway'deki bağlam ve eşzamanlılık bilgisini günceller (denetleyici yapar, parola gerekmez).
 
 **Dosya bozuksa** (yazım hatası, yasak anahtar, olmayan rol) plan yazılmaz ve hata mesajı neyin yanlış olduğunu söyler.
 Motor eski planla çalışmayı sürdürür. `yonga-kurulum bagimliliklar` da aynı hatayı "modeller" satırında gösterir.

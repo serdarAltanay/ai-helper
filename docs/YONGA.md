@@ -126,6 +126,10 @@ bütçesi, adım sınırı ve zaman aşımları yine efordan gelir; bağlam sın
   kuyrukta bekler.
 - Model sunucusu kısa süre koparsa (yeniden başlatma, 503, akış ortasında kesilme) ajan isteği artan beklemeyle yeniden
   dener ve kaldığı yerden sürer. Yanıt uzunluk sınırında kesilirse devam etmesi istenir; yarım kalan araç çağrısı çalıştırılmaz.
+- Model aynı metni durmadan yinelemeye başlarsa (tekrar döngüsü; yanıtta ya da düşünmede ~1500 karakter boyunca aynı
+  parça en az 4 kez) istek hemen kesilir ve tekrar cezasıyla (`presence_penalty`, ikinci denemede llama.cpp DRY) en çok
+  iki kez yeniden istenir. Yine çıkamazsa tekrarlanan kısım atılır ve modelden yinelemeden devam etmesi istenir; bu da
+  iki kez işe yaramazsa tur hata ile biter. Ceza yalnızca döngüye giren çağrıda kullanılır, varsayılan örnekleme değişmez.
 
 ### 2.2 Uzun işler (arka planda)
 

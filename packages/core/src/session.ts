@@ -19,7 +19,7 @@ import type {
   TurnSummary,
   UndoResult,
 } from '@yonga/protocol';
-import { completeChat, profileMeta, selectableModels, streamChat, usableContext, type ChatMessage, type ModelEndpoint, type ProfileMeta, type RetryPolicy } from './model.ts';
+import { completeChat, DEFAULT_LOOP_GUARD, profileMeta, selectableModels, streamChat, usableContext, type ChatMessage, type ModelEndpoint, type ProfileMeta, type RetryPolicy } from './model.ts';
 import { EFFORT_DEFAULTS, effortRoute } from './effort.ts';
 import { PathGuard } from './paths.ts';
 import { Checkpoints } from './checkpoint.ts';
@@ -163,6 +163,16 @@ const LENGTH_TOOL_NOTE =
 const LENGTH_TEXT_NOTE =
   '[Sistem notu: önceki yanıtın üretim sınırına (max_tokens) takılıp kesildi. Kaldığın yerden kısaca devam et; ' +
   'uzun içerik yazacaksan parçalara böl.]';
+
+/** Model çağrısı yeniden denemelere rağmen tekrar döngüsünde kaldı (ModelReply.finish). */
+const LOOP_FINISH = 'repetition';
+
+/** Döngüde kalan yanıttan sonra modelden en çok bu kadar devam istenir (tur başına; araç çağrısı yapınca sıfırlanır). */
+const MAX_LOOP_CONTINUES = 2;
+
+const LOOP_TEXT_NOTE =
+  '[Sistem notu: önceki yanıtın aynı metni tekrar tekrar yazan bir döngüye girdi ve tekrarlanan kısmı atıldı. ' +
+  'Aynı cümleleri yineleme; kaldığın yerden kısaca devam et. Takıldıysan farklı bir yol dene ya da bir araçla bilgi topla.]';
 
 const rand = () => randomBytes(4).toString('hex');
 
@@ -452,6 +462,7 @@ export class AgentSession {
       await this.upgradeEnv();
       await this.resolveContext();
       let lengthContinues = 0;
+      let loopContinues = 0;
       for (let step = 0; ; step++) {
         if (ac.signal.aborted) break;
         const maxSteps = this.modelPlan().maxSteps;
@@ -476,6 +487,19 @@ export class AgentSession {
             this.record({ t: 'steer', turn, text: LENGTH_TEXT_NOTE });
             continue;
           }
+          // Yeniden denemelerde de tekrar döngüsünde kaldı: tekrarlanan kısım atıldı; devam iste, olmazsa turu hata ile bitir.
+          if (reply.finish === LOOP_FINISH && !ac.signal.aborted) {
+            if (loopContinues >= MAX_LOOP_CONTINUES) {
+              throw new Error(
+                'Model aynı metni tekrar eden bir döngüden çıkamadı; tur durduruldu. Görevi daha küçük adımlara bölerek ya da ' +
+                  'başka bir efor/modelle yeniden deneyebilirsiniz.',
+              );
+            }
+            loopContinues++;
+            this.record({ t: 'notice', text: 'Model tekrar döngüsünden çıkamadı; tekrarlanan kısım atıldı, modelden yinelemeden devam etmesi istendi.' });
+            this.record({ t: 'steer', turn, text: LOOP_TEXT_NOTE });
+            continue;
+          }
           // Kod değişti ama derlenmedi / derleyici hatası kaldı: bir kez uyar, devam ettir.
           if (!ac.signal.aborted && stats.verify.lastChange) {
             await stats.verify.refresh((rel) => this.recheck(rel, ac.signal));
@@ -490,6 +514,7 @@ export class AgentSession {
           break;
         }
         lengthContinues = 0;
+        loopContinues = 0;
         for (const call of reply.calls) {
           if (ac.signal.aborted) {
             this.record({ t: 'tool_result', id: call.id, name: call.name, title: call.name, ok: false, denied: false, output: '[Kullanıcı durdurdu; çalıştırılmadı.]' });
@@ -653,6 +678,7 @@ export class AgentSession {
         { messages, tools: toolsFor(this.mode, this.caps()).map((t) => t.spec), tool_choice: 'auto' },
         signal,
         plan.policy,
+        DEFAULT_LOOP_GUARD,
       );
       for await (const p of stream) {
         switch (p.type) {
@@ -690,6 +716,12 @@ export class AgentSession {
           case 'finish':
             finish = p.reason;
             break;
+          case 'loop':
+            // Yeniden denemelerde de döngüye girdi: tekrarlanan kısım atılır, döngüden önceki metin tutulur.
+            if (p.channel === 'content') partial.content = partial.content.slice(0, p.keep);
+            else partial.reasoning = partial.reasoning.slice(0, p.keep);
+            finish = LOOP_FINISH;
+            break;
           case 'retry':
             // Kopan denemenin kısmi çıktısı atılır; yeni deneme sıfırdan başlar.
             stats.retries++;
@@ -724,7 +756,7 @@ export class AgentSession {
           .sort(([a], [b]) => a - b)
           .map(([, t], i) => ({ id: t.id || `call_${turn}_${i}_${rand()}`, name: t.name || 'bilinmeyen', args: t.args || '{}' }));
     const truncated = new Set<string>();
-    if (finish === 'length') {
+    if (finish === 'length' || finish === LOOP_FINISH) {
       for (const c of calls) {
         try {
           JSON.parse(c.args);

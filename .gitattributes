@@ -1,3 +1,11 @@
 # Windows toplu dosyaları CRLF olmalı (LF ile cmd.exe satırları yanlış okur)
 *.cmd text eol=crlf
 *.bat text eol=crlf
+
+# npm bin hedefleri: npm kurulumda bunları LF'ye çevirir; LF çıkarılırsa git onları değişmiş göstermez.
+apps/agent/src/main.ts text eol=lf
+packages/olcum/src/cli.ts text eol=lf
+
+# vendor/: üçüncü taraf dosyalar olduğu gibi saklanır. Satır sonu dönüştürülmez (npm önbelleğinin dizin
+# dosyaları ve özetler buna duyarlı), fark ve birleştirme yapılmaz.
+vendor/** binary

@@ -20,6 +20,25 @@ Sunucu–istemci mimarisi:
 - Doküman koleksiyonları ve arama (RAG): [docs/DOKUMANLAR.md](docs/DOKUMANLAR.md)
 - Araştırma raporu: [reports/](reports/) — ayrıntılı notlar [research_notes/](research_notes/)
 
+## Kurulum (depodan, internetsiz)
+
+Depo bütün bağımlılıklarını taşır ([vendor/](vendor/BENIOKU.md)): Node.js, npm paketleri, llama.cpp motoru + CUDA,
+VC++ çalışma zamanı, clang/cmake/ninja/cppcheck/python/qemu. Bilgisayarda Node, npm, Visual Studio ya da internet
+gerekmez. Depoyu klonlayın (ya da USB diskle kopyalayın) ve `kur.bat`'ı çift tıklayın:
+
+```powershell
+git clone https://github.com/serdarAltanay/ai-helper.git C:\Yonga-Depo
+```
+
+```powershell
+C:\Yonga-Depo\kur.bat --model-yolu D:\modeller
+```
+
+- Modeller (GGUF) depoda yoktur: `--model-yolu <klasör>` ile verin ya da depo kökündeki `modeller\` klasörüne koyun.
+  Vermezseniz sistem modelsiz kurulur; model sonradan eklenir.
+- `kur.bat` önce depodaki dosyalardan teslim paketlerini üretir (`dist\teslim\`; başka bilgisayarlara da taşınabilir),
+  sonra kurulum sihirbazını açar. Seçenekler ve roller: [docs/KURULUM.md §0](docs/KURULUM.md#0-depodan-kurulum-kurbat).
+
 ## Durum
 
 | Bileşen | Durum |
@@ -51,6 +70,7 @@ Sunucu–istemci mimarisi:
 | Efor başına model (K1.5: hızlı Qwen3.5-9B, normal Qwen3.6-35B-A3B, yüksek Qwen4-35B-A3B, derin Qwen3.6-27B) ve elle model seçimi (web, `yonga ui`, `--model`, `/model`) | ✔ (Qwen4 dizüstünde b13007 ile CPU'da yüklenip yanıt verdi; hedef PC'de ölçülmedi) |
 | Bağımlılık denetimi ve teslim diskinden internetsiz kurulum (VC++, NVIDIA sürücüsü, motor, modeller, araçlar) | ✔ (NVIDIA sessiz kurulumu gerçek kartta denenmedi) |
 | Bu PC'ye özel motor ayarı (`yerel-ayar.json`), model ayar rehberi | ✔ |
+| Depodan internetsiz kurulum: `kur.bat` + `vendor/` (Node, npm önbelleği, motor, araçlar, VC++; büyük dosyalar parçalı) | ✔ (15.12.2026, PATH'te Node/Git olmayan temiz ortamda: modelsiz ve hazır GGUF ile tek bilgisayar, sohbet, ajan, `dogrula-set` 44/44) |
 | Modelsiz kurulum, sonradan model ekleme; model sunucularının Gateway'e kendiliğinden tanımlanması (parolasız), `--motor-portu`, dolu port uyarısı | ✔ (14.12.2026 kabul testi, temiz ortam: modelsiz → `modeller-kur`, model paketli teslim diski, hazır GGUF `--model-yolu --tasi`, istemci rolü; hepsi `--hizmet-yok`. Hizmetli kurulum bu turda yönetici izni gerektiği için denenmedi) |
 | Ekransız sunucu: uyku kapatma, Yönetim → Sunucu sekmesi (GPU, motorlar, yüklü modeller, günlükler, yeniden başlatma) | ✔ |
 | Efor seviyeleri (hızlı / normal / yüksek / derin), profil başına düşünme bütçesi ve zaman aşımları | ✔ |
@@ -62,7 +82,10 @@ Sunucu–istemci mimarisi:
 
 ## Gereksinimler
 
-- **Node.js 24.11.x** (sabit sürüm; yerleşik SQLite ve TypeScript çalıştırma kullanılır, derlenmesi gereken yerel modül yoktur)
+- **Kurulum için:** yalnızca 64 bit Windows 10/11; gereken her şey depoda (`kur.bat`).
+- **Geliştirme için:** Node.js 24.11.x (sabit sürüm; yerleşik SQLite ve TypeScript çalıştırma kullanılır, derlenmesi
+  gereken yerel modül yoktur). Depodaki `vendor\node\` de kullanılabilir. npm paketleri depodaki önbellek arşivinden
+  (`vendor\npm.tar`) internetsiz kurulur; `kur.bat` bunu kendisi yapar.
 - Model motoru: kurulumla gelen llama.cpp (PC sınıfı). Gateway, OpenAI uyumlu başka uçlara da (vLLM, SGLang)
   bağlanabilir. Öneri ve gerekçe: [docs/MODELLER.md](docs/MODELLER.md)
 
@@ -130,8 +153,9 @@ npm run paket
 
 ## Sahaya kurulum
 
-Sunucu ve geliştirici bilgisayarları **kurulum paketiyle** kurulur; hedef bilgisayarda Node, npm veya internet
-gerekmez. Ayrıntı, güncelleme, geri alma ve yedekler: [docs/KURULUM.md](docs/KURULUM.md).
+En kısa yol depodaki `kur.bat`'tır (yukarıda): teslim paketlerini kendisi üretip kurar. Aşağıdaki adımlar teslim
+diskini elle hazırlamak içindir. Sunucu ve geliştirici bilgisayarları **kurulum paketiyle** kurulur; hedef bilgisayarda
+Node, npm veya internet gerekmez. Ayrıntı, güncelleme, geri alma ve yedekler: [docs/KURULUM.md](docs/KURULUM.md).
 
 1. **Teslim diskini hazırlayın** (geliştirme bilgisayarında). Paketlerin hepsi aynı imza anahtarıyla üretilir ve tek bir
    klasöre konur ([KURULUM.md §1–2](docs/KURULUM.md#1-teslim-diski)):

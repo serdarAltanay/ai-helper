@@ -1,0 +1,78 @@
+{
+  "bicim": 1,
+  "parcaBoyutu": 47185920,
+  "dosyalar": [
+    {
+      "yol": "araclar/llvm/bin/clang++.exe",
+      "boyut": 101889600,
+      "sha256": "5bf118f86bd5e8489f48496f9b18e4c30fc612b2b381545aa17a6473f02bc776",
+      "parca": 3
+    },
+    {
+      "yol": "araclar/llvm/bin/clang-tidy.exe",
+      "boyut": 55645240,
+      "sha256": "d029f967cefb5fc21fc5192a441e1f92ec43c5986fd974577531c8ce6b0d9ef7",
+      "parca": 2
+    },
+    {
+      "yol": "araclar/llvm/bin/clang.exe",
+      "boyut": 101889600,
+      "sha256": "d798f9e9ce39b01d6f6b74faa248a77a00a009dff38da422d903f37ef36d88c2",
+      "parca": 3
+    },
+    {
+      "yol": "araclar/llvm/bin/clangd.exe",
+      "boyut": 92876384,
+      "sha256": "8ec0bc47ef2c79a2cd9379888e102e67f9eb48b2d5152ed2ce01aead33ea3451",
+      "parca": 2
+    },
+    {
+      "yol": "araclar/llvm/bin/ld.lld.exe",
+      "boyut": 67520056,
+      "sha256": "c5c4060ec86874ace113b85b14e8b725841bebe704288af97115f5e9d77876c4",
+      "parca": 2
+    },
+    {
+      "yol": "araclar/llvm/bin/lld-link.exe",
+      "boyut": 67520056,
+      "sha256": "7f65a92d8737da4b110e81bb1017cc66be659352d7827c29b3798b05536a7eae",
+      "parca": 2
+    },
+    {
+      "yol": "araclar/llvm/bin/lld.exe",
+      "boyut": 67520056,
+      "sha256": "f6f885589c0ce0053dca35f34fdac2233fb96941e04cd83cd823473b554b6569",
+      "parca": 2
+    },
+    {
+      "yol": "motor/llama.cpp-b13007/cublas64_12.dll",
+      "boyut": 100033536,
+      "sha256": "e40202fe4223c1cd2d2dce7beec59e1ed61c7801bd827309183be9b50e358f4c",
+      "parca": 3
+    },
+    {
+      "yol": "motor/llama.cpp-b13007/cublasLt64_12.dll",
+      "boyut": 473551360,
+      "sha256": "2a896460bef60ed57ef32b0875812f355a6984e671d638bb632f5e8c1d7a831f",
+      "parca": 11
+    },
+    {
+      "yol": "motor/llama.cpp-b13007/ggml-cuda.dll",
+      "boyut": 810020864,
+      "sha256": "83a4702a32fdce70e037d64949f186cea542dd8408e9b0b30b59882ee05f0625",
+      "parca": 18
+    },
+    {
+      "yol": "node/node.exe",
+      "boyut": 89894400,
+      "sha256": "f13ac3ca23248dc389507e8fe38c34489ab7edb3e6d6700eb6da6a0b7e128eaf",
+      "parca": 2
+    },
+    {
+      "yol": "npm.tar",
+      "boyut": 61691392,
+      "sha256": "8c0fa7b2dc805840f0d6626bfff6dcf88cbfba7723d2d37e6def7a7546cb712b",
+      "parca": 2
+    }
+  ]
+}

@@ -9,7 +9,7 @@ Bu belge sahaya kurulumu anlatır:
 - ekransız sunucu,
 - güncelleme, geri alma, yedekler ve arıza durumları.
 
-Geliştirme ortamı için [README](../README.md). Modelin hız/bellek ayarı için [MODEL-AYARI.md](MODEL-AYARI.md).
+En kısa yol depodaki `kur.bat`'tır (§0). Geliştirme ortamı için [README](../README.md). Modelin hız/bellek ayarı için [MODEL-AYARI.md](MODEL-AYARI.md).
 
 Kurulum hedefleri kalıcı olarak çevrimdışıdır. Bu yüzden:
 
@@ -20,6 +20,52 @@ Kurulum hedefleri kalıcı olarak çevrimdışıdır. Bu yüzden:
 - Her paket **imzalıdır**. Kurulu sistem yalnızca aynı anahtarla imzalanmış paketleri kabul eder.
 - Son üç uygulama sürümü diskte tutulur; geri dönüş saniyeler sürer ve paket gerektirmez. Eski motor sürümleri de kalır.
 - Sunucu güncellemesi başarısız olursa eski sürüme ve güncelleme öncesi veritabanına kendiliğinden döner.
+
+## 0. Depodan kurulum (kur.bat)
+
+Depo, kurulum için gereken her şeyi taşır ([vendor/BENIOKU.md](../vendor/BENIOKU.md)): Node.js, npm paketleri,
+llama.cpp motoru + CUDA kitaplıkları, VC++ çalışma zamanı, clang/cmake/ninja/cppcheck/python/qemu. Depoyu (git klonu ya
+da USB kopyası) internetsiz bilgisayara getirin ve `kur.bat`'ı çift tıklayın ya da komut isteminde çalıştırın:
+
+```powershell
+C:\Yonga-Depo\kur.bat --model-yolu D:\modeller
+```
+
+`kur.bat` sırasıyla:
+
+1. Büyük dosyaları `vendor\parcalar\` altındaki parçalardan birleştirir ve SHA-256 ile doğrular.
+2. npm paketlerini depodaki önbellek arşivinden (`vendor\npm.tar`) kurar; internet kullanılmaz.
+3. İmza anahtarı yoksa oluşturur (`%USERPROFILE%\.yonga-imza\imza-ozel.pem`). Bu bilgisayarda sonradan güncelleme
+   paketi üretecekseniz anahtarı yedekleyin (§2.1).
+4. Teslim paketlerini `dist\teslim\` altına üretir: uygulama, motor, araçlar, sistem bileşenleri (ve model paketi,
+   aşağıda). Bu klasör eksiksiz bir teslim diskidir (§1); başka bilgisayarlara taşınıp `kur.cmd` ile de kurulabilir.
+5. Kurulum sihirbazını açar (§3). Sihirbaz seçenekleri olduğu gibi iletilir.
+
+| Seçenek | Anlamı |
+|---------|--------|
+| `--model-yolu <klasör>` | GGUF dosyalarının klasörü (tekrarlanabilir). Verilmezse depo kökündeki `modeller\` klasörüne bakılır (git dışında). Bu dalda (`modeller-elle`) sihirbaza iletilir ve dosyalar paketsiz yerleştirilir (§3.1.1); diğer dallarda bu klasörden model paketi üretilir (katman `--katman` ile ya da donanıma göre). Model verilmezse sistem modelsiz kurulur |
+| `--yalniz-paket` | Yalnızca `dist\teslim\` üretilir, kurulum yapılmaz |
+| `--kontrol` | Paketten önce tip denetimi ve testler de çalışır |
+| `--teslim <klasör>` | Paketler başka bir klasöre |
+| diğerleri | Sihirbaza gider: `--rol`, `--hedef`, `--hizmet-yok`, `--port`, `--evet` … (§3) |
+
+Örnekler:
+
+```powershell
+kur.bat --rol tek --hizmet-yok --model-yolu D:\modeller
+```
+
+```powershell
+kur.bat --rol istemci --sunucu http://192.168.1.10:8780
+```
+
+- **Disk:** depo ~4 GB (git geçmişiyle), `dist\teslim\` ~2.7 GB (+ model paketi), kurulum ~2.7 GB + modeller.
+- **Süre:** RTX 4060 dizüstünde modelsiz ~1.5 dk, hazır GGUF ile ~2 dk (K0 modellerinin kopyası dahil).
+- **Yol:** depoyu kısa bir yola klonlayın (ör. `C:\Yonga-Depo`). En uzun dosya yolu 118 karakterdir; klasör yolu
+  140 karakteri aşarsa Windows'un 260 karakter sınırı yüzünden git `core.longpaths` ister.
+- **Windows programı derleme** için Visual Studio Build Tools gerekir (§2.4). Gömülü ARM derleme, analiz ve QEMU
+  simülasyonu depodan gelir.
+- Bağımlılıkları güncellemek (yeni llama.cpp, Node, araçlar): [vendor/BENIOKU.md](../vendor/BENIOKU.md).
 
 ## 1. Teslim diski
 

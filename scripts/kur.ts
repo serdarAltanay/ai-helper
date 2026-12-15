@@ -1,0 +1,215 @@
+// kur.bat'ın çalıştırdığı kurulum: depoyla gelen bağımlılıklardan (vendor/) internetsiz olarak teslim paketlerini
+// üretir ve kurulum sihirbazını başlatır. Bilgisayarda Node, npm, Visual Studio ya da internet gerekmez.
+//
+//   kur.bat [--model-yolu <GGUF klasörü>] [--yalniz-paket] [--kontrol] [--teslim <klasör>] [sihirbaz seçenekleri]
+//
+// Sihirbaz seçenekleri (--rol, --hedef, --hizmet-yok, --evet …) olduğu gibi kur.cmd'ye iletilir: docs/KURULUM.md §3.
+// Bu betik yalnızca Node'un kendi modüllerini ve bağımlılıksız kurulum modüllerini kullanır (node_modules henüz yok).
+import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { createInterface } from 'node:readline/promises';
+import { NPM_ARSIVI, npmTar, parcalariDogrula } from '../packages/kurulum/src/parcalar.ts';
+import { detectHardware } from '../packages/kurulum/src/donanim.ts';
+import { bundledKatalog, suggestTier } from '../packages/kurulum/src/katalog.ts';
+import { defaultKeyFile } from '../packages/kurulum/src/paket.ts';
+import type { Surumler } from './vendor-hazirla.ts';
+
+const kok = path.resolve(import.meta.dirname, '..');
+const vendor = path.join(kok, 'vendor');
+const cli = path.join(kok, 'packages', 'kurulum', 'src', 'cli.ts');
+const log = (s = '') => console.log(s);
+
+class KurHata extends Error {}
+
+/** Bu dal hazır GGUF yolunu sihirbazda destekliyor mu (modeller-elle); değilse model klasöründen model paketi üretilir. */
+const hazirModelDestegi = existsSync(path.join(kok, 'packages', 'kurulum', 'src', 'model-yerlestir.ts'));
+
+interface Secenekler {
+  modelYollari: string[];
+  yalnizPaket: boolean;
+  kontrol: boolean;
+  teslim: string | null;
+  ilet: string[];
+  yardim: boolean;
+}
+
+/** Bu betiğin kendi seçenekleri ayıklanır, gerisi sihirbaza gider. */
+export function secenekler(argv: string[]): Secenekler {
+  const s: Secenekler = { modelYollari: [], yalnizPaket: false, kontrol: false, teslim: null, ilet: [], yardim: false };
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i]!;
+    const [ad, deger] = a.startsWith('--') ? (a.slice(2).split('=', 2) as [string, string | undefined]) : ['', undefined];
+    const sonraki = () => {
+      const v = deger ?? argv[++i];
+      if (v === undefined || v.startsWith('--')) throw new KurHata(`--${ad} bir değer ister.`);
+      return v;
+    };
+    if (ad === 'model-yolu') s.modelYollari.push(...sonraki().split(';').map((x) => x.trim()).filter(Boolean));
+    else if (ad === 'yalniz-paket') s.yalnizPaket = true;
+    else if (ad === 'kontrol') s.kontrol = true;
+    else if (ad === 'teslim') s.teslim = sonraki();
+    else if (ad === 'yardim' || ad === 'help' || a === '/?') s.yardim = true;
+    else s.ilet.push(a);
+  }
+  return s;
+}
+
+function calistir(baslik: string, args: string[], o: { cwd?: string } = {}): void {
+  log(`\n» ${baslik}`);
+  const r = spawnSync(process.execPath, args, { cwd: o.cwd ?? kok, stdio: 'inherit', env: ortam() });
+  if (r.status !== 0) throw new KurHata(`${baslik} başarısız (çıkış kodu ${r.status ?? r.signal}).`);
+}
+
+/** Alt süreçler depodaki Node/npm'i kullansın (paket üretimi "npm run build" çağırır). */
+function ortam(): NodeJS.ProcessEnv {
+  const nodeDir = path.join(vendor, 'node');
+  return { ...process.env, PATH: `${nodeDir};${process.env.PATH ?? ''}`, npm_config_update_notifier: 'false' };
+}
+
+const ozet = (f: string) => createHash('sha256').update(readFileSync(f)).digest('hex');
+
+/** node_modules: package-lock değiştiyse ya da yoksa depodaki npm önbelleği arşivinden internetsiz kurulur. */
+function bagimliliklar(): void {
+  const isaret = path.join(kok, 'node_modules', '.yonga-kilit');
+  const kilit = ozet(path.join(kok, 'package-lock.json'));
+  if (existsSync(isaret) && readFileSync(isaret, 'utf8').trim() === kilit && existsSync(path.join(kok, 'node_modules', '@yonga', 'kurulum'))) {
+    log('\n» npm bağımlılıkları kurulu (package-lock değişmemiş).');
+    return;
+  }
+  const npmCli = path.join(vendor, 'node', 'node_modules', 'npm', 'bin', 'npm-cli.js');
+  const onbellek = mkdtempSync(path.join(tmpdir(), 'yonga-npm-'));
+  try {
+    npmTar(vendor).x({ file: path.join(vendor, NPM_ARSIVI), cwd: onbellek, sync: true });
+    calistir('npm bağımlılıkları depodaki önbellekten kuruluyor (internet kullanılmaz)', [npmCli, 'ci', '--offline', '--cache', onbellek, '--no-audit', '--no-fund']);
+  } finally {
+    rmSync(onbellek, { recursive: true, force: true });
+  }
+  writeFileSync(isaret, `${kilit}\n`);
+}
+
+async function sor(soru: string): Promise<string> {
+  const rl = createInterface({ input: process.stdin, output: process.stdout });
+  try {
+    return (await rl.question(soru)).trim().replace(/^"|"$/g, '');
+  } finally {
+    rl.close();
+  }
+}
+
+/** Depo kökündeki modeller\ klasörü (git dışında; GGUF dosyalarını buraya da koyabilirsiniz). */
+function depoModelleri(): string | null {
+  const d = path.join(kok, 'modeller');
+  if (!existsSync(d)) return null;
+  const var_ = readdirSync(d, { recursive: true }).some((f) => String(f).toLowerCase().endsWith('.gguf'));
+  return var_ ? d : null;
+}
+
+function cmdArg(s: string): string {
+  return /[\s&()^|<>"]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+async function main(): Promise<number> {
+  const s = secenekler(process.argv.slice(2));
+  if (s.yardim) {
+    log(readFileSync(path.join(kok, 'kur.bat'), 'utf8').split(/\r?\n/).filter((l) => l.startsWith('rem ')).map((l) => l.slice(4)).join('\n'));
+    return 0;
+  }
+  if (process.platform !== 'win32' || process.arch !== 'x64') throw new KurHata('kur.bat yalnızca 64 bit Windows içindir.');
+  const surum = JSON.parse(readFileSync(path.join(vendor, 'surumler.json'), 'utf8')) as Surumler;
+  const uygulamaSurum = (JSON.parse(readFileSync(path.join(kok, 'package.json'), 'utf8')) as { version: string }).version;
+  const etkilesimli = !!process.stdin.isTTY && !s.ilet.includes('--evet');
+  log(`Yonga ${uygulamaSurum} — depodan internetsiz kurulum (Node ${surum.node}, llama.cpp ${surum.motor.llama}, CUDA ${surum.motor.cuda})`);
+
+  log('\n» Büyük dosyalar doğrulanıyor (SHA-256)');
+  const sorunlar = parcalariDogrula(vendor);
+  if (sorunlar.length) {
+    for (const x of sorunlar) log(`  ${x}`);
+    throw new KurHata('vendor\\ içindeki dosyalar eksik ya da bozuk. kur.bat\'ı yeniden çalıştırın; sürerse depoyu yeniden klonlayın.');
+  }
+  log('  tamam');
+
+  bagimliliklar();
+
+  // Modeller: --model-yolu, depodaki modeller\ klasörü ya da (model paketiyle çalışan dallarda) soru
+  if (!s.modelYollari.length) {
+    const d = depoModelleri();
+    if (d) {
+      s.modelYollari.push(d);
+      log(`\nModel dosyaları: ${d}`);
+    } else if (etkilesimli && !hazirModelDestegi && !s.yalnizPaket) {
+      const c = await sor('\nModel dosyaları (GGUF) hangi klasörde? Yoksa boş bırakın; sonradan da eklenebilir: ');
+      if (c) s.modelYollari.push(c);
+    }
+  }
+  for (const m of s.modelYollari) if (!existsSync(m)) throw new KurHata(`Model klasörü yok: ${m}`);
+
+  // İmza anahtarı: paketler bu bilgisayarda imzalanır; güncellemeler de aynı anahtarla imzalanmalı
+  if (!existsSync(defaultKeyFile())) {
+    calistir('İmza anahtarı oluşturuluyor (bir kez)', [cli, 'anahtar-olustur']);
+  } else log(`\n» İmza anahtarı: ${defaultKeyFile()}`);
+
+  const varsayilanTeslim = path.join(kok, 'dist', 'teslim');
+  const teslim = path.resolve(s.teslim ?? varsayilanTeslim);
+  // Varsayılan klasör yalnızca bu betiğin ürettiği paketleri tutar: eski sürümler sihirbazı şaşırtmasın
+  if (teslim === varsayilanTeslim) rmSync(teslim, { recursive: true, force: true });
+  const ortak = ['--cikti', teslim, '--uzerine-yaz'];
+
+  calistir('Uygulama paketi', [cli, 'paket', ...(s.kontrol ? [] : ['--kontrol-yok']), ...ortak]);
+  calistir('Motor paketi (llama.cpp)', [
+    cli,
+    'motor-paketi',
+    path.join(vendor, ...surum.motor.klasor.split('/')),
+    '--llama',
+    surum.motor.llama,
+    '--cuda',
+    surum.motor.cuda,
+    '--crt',
+    path.join(vendor, 'motor', 'vc-crt'),
+    ...ortak,
+  ]);
+  calistir('Araç paketi (clang, cmake, ninja, cppcheck, python, qemu)', [cli, 'araclar-paketi', path.join(vendor, 'araclar'), '--surum', surum.araclar, ...ortak]);
+  calistir('Sistem bileşenleri paketi (VC++)', [
+    cli,
+    'bagimliliklar-paketi',
+    '--surum',
+    surum.bagimliliklar,
+    '--vc-redist',
+    path.join(vendor, 'bagimliliklar', 'vc_redist.x64.exe'),
+    ...ortak,
+  ]);
+
+  const ilet = [...s.ilet];
+  if (s.modelYollari.length) {
+    if (hazirModelDestegi) {
+      for (const m of s.modelYollari) ilet.push('--model-yolu', path.resolve(m));
+    } else {
+      const ki = ilet.indexOf('--katman');
+      const katman = ki >= 0 && ilet[ki + 1] ? ilet[ki + 1]! : suggestTier(bundledKatalog(), detectHardware()).katman.ad;
+      calistir(`Model paketi (${katman})`, [cli, 'model-paketi', '--katman', katman, ...s.modelYollari.map((m) => path.resolve(m)), ...ortak]);
+    }
+  }
+
+  const uygulama = path.join(teslim, `yonga-${uygulamaSurum}-win32-x64`);
+  if (!existsSync(path.join(uygulama, 'kur.cmd'))) throw new KurHata(`Uygulama paketi bulunamadı: ${uygulama}`);
+  log(`\nTeslim paketleri hazır: ${teslim}`);
+  log('  (Bu klasör başka bilgisayarlara kurulum için de taşınabilir: kur.cmd ile başlar.)');
+  if (s.yalnizPaket) return 0;
+
+  log('\n» Kurulum sihirbazı');
+  const komut = [path.join(uygulama, 'kur.cmd'), ...ilet].map(cmdArg).join(' ');
+  const r = spawnSync(process.env.ComSpec ?? 'cmd.exe', ['/d', '/s', '/c', `"${komut}"`], { stdio: 'inherit', windowsVerbatimArguments: true, env: ortam() });
+  return r.status ?? 1;
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename)) {
+  main().then(
+    (k) => process.exit(k),
+    (e: unknown) => {
+      console.error(`\nHATA: ${e instanceof KurHata ? e.message : e instanceof Error ? (e.stack ?? e.message) : String(e)}`);
+      process.exit(1);
+    },
+  );
+}

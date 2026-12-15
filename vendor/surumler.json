@@ -1,0 +1,10 @@
+{
+  "node": "v24.11.1",
+  "motor": {
+    "klasor": "motor/llama.cpp-b13007",
+    "llama": "b13007",
+    "cuda": "12.4"
+  },
+  "araclar": "2026.12.15",
+  "bagimliliklar": "2026.12.15"
+}

@@ -6,3 +6,21 @@ data/
 .vite/
 .dev-home/
 .claude/settings.local.json
+
+# >>> vendor (scripts/vendor-hazirla.ts yazar; elle değiştirmeyin)
+# vendor/ depoyla gelir: yukarıdaki genel kurallar (node_modules/, data/, *.log …) ona uygulanmaz.
+!/vendor/**
+# Parçalardan birleştirilen büyük dosyalar (parçaları vendor/parcalar/ altında, kur.bat birleştirir)
+/vendor/araclar/llvm/bin/clang++.exe
+/vendor/araclar/llvm/bin/clang-tidy.exe
+/vendor/araclar/llvm/bin/clang.exe
+/vendor/araclar/llvm/bin/clangd.exe
+/vendor/araclar/llvm/bin/ld.lld.exe
+/vendor/araclar/llvm/bin/lld-link.exe
+/vendor/araclar/llvm/bin/lld.exe
+/vendor/motor/llama.cpp-b13007/cublas64_12.dll
+/vendor/motor/llama.cpp-b13007/cublasLt64_12.dll
+/vendor/motor/llama.cpp-b13007/ggml-cuda.dll
+/vendor/node/node.exe
+/vendor/npm.tar
+# <<< vendor

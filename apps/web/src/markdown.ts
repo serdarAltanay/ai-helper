@@ -30,6 +30,8 @@ hljs.registerAliases(['sh', 'shell', 'console'], { languageName: 'bash' });
 hljs.registerAliases(['ps1', 'pwsh'], { languageName: 'powershell' });
 hljs.registerAliases(['ld', 'linker'], { languageName: 'plaintext' });
 
+const ONIZLENEBILIR = new Set(['html', 'htm', 'xhtml', 'svg']);
+
 const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 const marked = new Marked({
@@ -40,9 +42,16 @@ const marked = new Marked({
       const language = (lang ?? '').trim().split(/\s+/)[0]?.toLowerCase() ?? '';
       const known = language && hljs.getLanguage(language);
       const body = known ? hljs.highlight(text, { language, ignoreIllegals: true }).value : escapeHtml(text);
+      // HTML/SVG kendi penceresinde (yalıtılmış çerçevede) önizlenir; CSV/TSV Excel dosyasına çevrilebilir.
+      const onizle = ONIZLENEBILIR.has(language) || (language === 'xml' && /^\s*(<\?xml[^>]*>\s*)?<svg[\s>]/i.test(text));
+      const excel = language === 'csv' || language === 'tsv';
       return (
-        `<div class="codeblock"><div class="codeblock-head"><span class="lang">${escapeHtml(language || 'metin')}</span>` +
-        `<button type="button" class="copy-btn" data-copy>Kopyala</button></div>` +
+        `<div class="codeblock" data-lang="${escapeHtml(language)}"><div class="codeblock-head"><span class="lang">${escapeHtml(language || 'metin')}</span>` +
+        `<span class="codeblock-actions">` +
+        (onizle ? `<button type="button" class="copy-btn" data-onizle>Önizle</button>` : '') +
+        (excel ? `<button type="button" class="copy-btn" data-excel>Excel</button>` : '') +
+        `<button type="button" class="copy-btn" data-indir>İndir</button>` +
+        `<button type="button" class="copy-btn" data-copy>Kopyala</button></span></div>` +
         `<pre><code class="hljs">${body}</code></pre></div>`
       );
     },
@@ -52,5 +61,30 @@ const marked = new Marked({
 /** Model çıktısını güvenli HTML'e çevirir (DOMPurify ile temizlenir: model çıktısı güvenilmez veridir). */
 export function renderMarkdown(src: string): string {
   const html = marked.parse(src, { async: false }) as string;
-  return DOMPurify.sanitize(html, { ADD_ATTR: ['data-copy'] });
+  return DOMPurify.sanitize(html, { ADD_ATTR: ['data-copy', 'data-indir', 'data-onizle', 'data-excel', 'data-lang'] });
+}
+
+/** Kod bloğu dilinden dosya uzantısı (indirmede). */
+const UZANTI: Record<string, string> = {
+  cpp: 'cpp', 'c++': 'cpp', cc: 'cc', cxx: 'cxx', hpp: 'hpp', hh: 'hh', h: 'h', c: 'c', ino: 'ino',
+  armasm: 's', asm: 's', s: 's', arm: 's', x86asm: 'asm', ld: 'ld', linker: 'ld',
+  python: 'py', py: 'py', bash: 'sh', sh: 'sh', shell: 'sh', console: 'txt', powershell: 'ps1', ps1: 'ps1', pwsh: 'ps1', bat: 'bat', cmd: 'bat',
+  json: 'json', yaml: 'yaml', yml: 'yml', toml: 'toml', ini: 'ini', xml: 'xml', html: 'html', htm: 'html', xhtml: 'xhtml', svg: 'svg',
+  css: 'css', csv: 'csv', tsv: 'tsv', sql: 'sql', diff: 'diff', patch: 'patch', markdown: 'md', md: 'md',
+  typescript: 'ts', ts: 'ts', javascript: 'js', js: 'js', rust: 'rs', rs: 'rs', go: 'go', java: 'java', cs: 'cs', csharp: 'cs',
+  cmake: 'cmake', makefile: 'mk', make: 'mk', dockerfile: 'Dockerfile', plaintext: 'txt', text: 'txt', txt: 'txt', metin: 'txt',
+};
+
+/**
+ * İndirilecek dosyanın adı: ilk satırda dosya adı yorumu varsa ("// uart.cpp", "# dosya: build.sh") o ad,
+ * yoksa "kod.<uzantı>".
+ */
+export function kodDosyaAdi(dil: string, kod: string): string {
+  const ilk = kod.split('\n', 1)[0] ?? '';
+  const m = /^\s*(?:\/\/|#|--|;|\/\*|<!--)\s*(?:(?:dosya|file|filename)\s*:\s*)?([\w.\-/\\]+\.[A-Za-z0-9]{1,8})\s*(?:\*\/|-->)?\s*$/i.exec(ilk);
+  if (m) return m[1]!.split(/[\\/]/).pop()!;
+  if (dil === 'cmake') return 'CMakeLists.txt';
+  if (dil === 'makefile' || dil === 'make') return 'Makefile';
+  if (dil === 'dockerfile') return 'Dockerfile';
+  return `kod.${UZANTI[dil] ?? 'txt'}`;
 }

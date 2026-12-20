@@ -1,6 +1,6 @@
 {
   "bicim": 1,
-  "surum": "2026.12.11",
+  "surum": "2026.12.21",
   "aciklama": "Model kataloğu: dosyalar, lisans, önerilen ayarlar ve donanım katmanları. dogrulandi=false olan model ve katmanlar hedef PC'de yonga-olcum ile ölçülüp kesinleşene kadar öneridir; boyutYaklasik=true olanlarda boyut ve dosya adı indirme sırasında doğrulanmalıdır. Yalnızca Apache-2.0 / MIT ağırlıklar (docs/MODELLER.md §3).",
   "modeller": [
     {
@@ -273,6 +273,27 @@
       "boyutYaklasik": true,
       "dosyalar": [{ "ad": "Qwen3-Reranker-4B-Q8_0.gguf", "rol": "model", "boyut": 4280000000, "sha256": null }],
       "ornekleme": {}
+    },
+    {
+      "id": "z-image-turbo-q4k",
+      "ad": "Z-Image Turbo (Q4_K)",
+      "aile": "z-image",
+      "tur": "gorsel-uretim",
+      "lisans": "Apache-2.0",
+      "kaynak": "huggingface.co/leejet/Z-Image-Turbo-GGUF (z_image_turbo-Q4_K.gguf) · huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF (Qwen3-4B-Instruct-2507-Q4_K_M.gguf) · huggingface.co/Comfy-Org/z_image_turbo (split_files/vae/ae.safetensors)",
+      "parametre": "6B + 4B metin kodlayıcı",
+      "yerelBaglam": 0,
+      "dusunme": false,
+      "gorsel": false,
+      "dogrulandi": true,
+      "dosyalar": [
+        { "ad": "z_image_turbo-Q4_K.gguf", "rol": "model", "boyut": 3864250304, "sha256": "14b375ab4f226bc5378f68f37e899ef3c2242b8541e61e2bc1aff40976086fbd" },
+        { "ad": "Qwen3-4B-Instruct-2507-Q4_K_M.gguf", "rol": "metin-kodlayici", "boyut": 2497281120, "sha256": "3605803b982cb64aead44f6c1b2ae36e3acdb41d8e46c8a94c6533bc4c67e597" },
+        { "ad": "ae.safetensors", "rol": "vae", "boyut": 335304388, "sha256": "afc8e28272cd15db3919bacdb6918ce9c1ed22e96cb12c4d5ed0fba823529e38" }
+      ],
+      "ornekleme": {},
+      "uretim": { "adim": 8, "cfg": 1, "genislik": 1024, "yukseklik": 1024, "gerekenVramMiB": 6500 },
+      "not": "Metinden görsel üretimi (stable-diffusion.cpp). Üç parçanın da lisansı Apache-2.0 (Z-Image Turbo, Qwen3-4B metin kodlayıcı, FLUX.1-schnell VAE). RTX 4060 8 GB dizüstünde 1024×1024, 8 adım ~65 sn (dil modeli üretim süresince boşaltılır)."
     }
   ],
   "katmanlar": [
@@ -289,6 +310,7 @@
         "embedding": { "model": "qwen3-embedding-0.6b-q8", "baglam": 8192, "yerlesim": "cpu" },
         "rerank": { "model": "qwen3-reranker-0.6b-q8", "baglam": 8192, "yerlesim": "cpu" }
       },
+      "gorselUretim": { "model": "z-image-turbo-q4k" },
       "notlar": ["Yalnızca hat testi ve küçük işler için: 9B model büyük kod tabanında ve uzun yonga oturumlarında zayıf kalır."]
     },
     {
@@ -305,6 +327,7 @@
         "embedding": { "model": "qwen3-embedding-0.6b-q8", "baglam": 8192, "yerlesim": "cpu" },
         "rerank": { "model": "qwen3-reranker-0.6b-q8", "baglam": 8192, "yerlesim": "cpu" }
       },
+      "gorselUretim": { "model": "z-image-turbo-q4k" },
       "notlar": [
         "27B modelin birkaç katmanı RAM'e taşar (llama-server --fit otomatik); üretim hızı 24 GB GPU'ya göre düşüktür.",
         "Aynı anda tek sohbet modeli yüklü kalır: derin ya da yedek istenince ana boşaltılır (model değişimi 30–90 sn)."
@@ -326,6 +349,7 @@
         "embedding": { "model": "qwen3-embedding-0.6b-q8", "baglam": 8192, "yerlesim": "cpu" },
         "rerank": { "model": "qwen3-reranker-0.6b-q8", "baglam": 8192, "yerlesim": "cpu" }
       },
+      "gorselUretim": { "model": "z-image-turbo-q4k" },
       "alternatifler": [
         "derin: Qwen3-Coder-Next 80B-A3B Q4_K_M (256K bağlam, düşünmesiz, koda özel) — en az 64 GB RAM ister",
         "ana: Qwen3.6-27B Q4_K_M (daha güvenilir ajan döngüsü, ~4 kat yavaş) — hız yerine kalite istenirse",
@@ -353,6 +377,7 @@
         "embedding": { "model": "qwen3-embedding-0.6b-q8", "baglam": 8192, "yerlesim": "cpu" },
         "rerank": { "model": "qwen3-reranker-0.6b-q8", "baglam": 8192, "yerlesim": "cpu" }
       },
+      "gorselUretim": { "model": "z-image-turbo-q4k" },
       "alternatifler": ["yedek: Devstral Small 2 (Mistral ailesi, Apache-2.0) gpt-oss-20b yerine"],
       "notlar": ["Aynı anda tek sohbet modeli yüklü kalır: derin ya da yedek istenince ana boşaltılır (model değişimi 30–90 sn)."]
     },
@@ -370,6 +395,7 @@
         "embedding": { "model": "qwen3-embedding-4b-q8", "baglam": 8192, "yerlesim": "cpu" },
         "rerank": { "model": "qwen3-reranker-0.6b-q8", "baglam": 8192, "yerlesim": "cpu" }
       },
+      "gorselUretim": { "model": "z-image-turbo-q4k" },
       "alternatifler": ["derin: Qwen3-Coder-Next Q4_K_M (256K bağlam, koda özel)", "derin: Qwen3.5-122B-A10B Q4 (doğrulanmadı)"],
       "notlar": ["Aynı anda tek sohbet modeli yüklü kalır: derin ya da yedek istenince ana boşaltılır."]
     },
@@ -388,6 +414,7 @@
         "embedding": { "model": "qwen3-embedding-4b-q8", "baglam": 8192 },
         "rerank": { "model": "qwen3-reranker-4b-q8", "baglam": 8192 }
       },
+      "gorselUretim": { "model": "z-image-turbo-q4k" },
       "alternatifler": ["derin: Qwen3-Coder-Next Q8_0 (ana ile aynı anda sığmaz)", "derin: Qwen3.5-397B-A17B, uzmanlar RAM'de (doğrulanmadı)"],
       "notlar": ["ana ve derin aynı anda GPU'da kalır (model değişimi yok); yedek istenince en az kullanılan boşaltılır."]
     }

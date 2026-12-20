@@ -10,6 +10,9 @@ export { markdownToDocx, type DocxOptions } from './docxWrite.ts';
 export { readPdf, pdfPageCount } from './pdf.ts';
 export { readDocx, tableToMarkdown } from './docx.ts';
 export { readXlsx } from './xlsx.ts';
+export { readHtml, htmlToText, decodeHtmlEntities } from './html.ts';
+export { writeXlsx, csvSatirlari, markdownTablolari, type XlsxSheet } from './xlsxWrite.ts';
+import { readHtml } from './html.ts';
 export { ZipReader, writeZip, ZipError } from './zip.ts';
 export { DocError, type Chunk, type DocKind, type DocPart, type Extracted } from './types.ts';
 
@@ -26,11 +29,12 @@ export function kindOf(name: string): DocKind | null {
   if (ext === '.docx' || ext === '.docm') return 'docx';
   if (ext === '.xlsx' || ext === '.xlsm') return 'xlsx';
   if (ext === '.md' || ext === '.markdown') return 'md';
+  if (ext === '.html' || ext === '.htm' || ext === '.xhtml') return 'html';
   if (TEXT_EXT.has(ext) || path.basename(name).toLowerCase() === 'makefile') return 'txt';
   return null;
 }
 
-export const SUPPORTED_HINT = 'PDF, DOCX, XLSX, Markdown ve düz metin/kaynak dosyaları';
+export const SUPPORTED_HINT = 'PDF, DOCX, XLSX, HTML, Markdown ve düz metin/kaynak dosyaları (CSV, XML, JSON, C/C++ …)';
 
 export interface ExtractOptions extends PdfOptions {}
 
@@ -50,6 +54,11 @@ export async function extractDocument(buf: Buffer, name: string, opts: ExtractOp
       return readDocx(buf);
     case 'xlsx':
       return readXlsx(buf);
+    case 'html': {
+      const t = decodeText(buf);
+      if (!t) throw new DocError('Dosya metin değil (ikili içerik).');
+      return readHtml(t.text);
+    }
     default: {
       const t = decodeText(buf);
       if (!t) throw new DocError('Dosya metin değil (ikili içerik).');

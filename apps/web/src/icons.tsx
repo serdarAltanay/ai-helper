@@ -113,6 +113,41 @@ export const IconRight = (p: P) => (
     <path d="M6 4l4 4-4 4" />
   </Svg>
 );
+export const IconClip = (p: P) => (
+  <Svg {...p}>
+    <path d="M10.5 4.5v6a2.5 2.5 0 0 1-5 0V4a1.5 1.5 0 0 1 3 0v6.5" />
+  </Svg>
+);
+export const IconImage = (p: P) => (
+  <Svg {...p}>
+    <rect x="2.5" y="3" width="11" height="10" />
+    <path d="M2.5 11l3.5-3.5 2.5 2.5 2-2 3 3" />
+    <rect x="9.5" y="5" width="1.5" height="1.5" fill="currentColor" stroke="none" />
+  </Svg>
+);
+export const IconFile = (p: P) => (
+  <Svg {...p}>
+    <path d="M3.5 2h6l3 3v9h-9z" />
+    <path d="M9.5 2v3h3M5.5 8.5h5M5.5 11h5" />
+  </Svg>
+);
+export const IconCopy = (p: P) => (
+  <Svg {...p}>
+    <rect x="5.5" y="5.5" width="8" height="8" />
+    <path d="M3.5 10.5h-1v-8h8v1" />
+  </Svg>
+);
+export const IconEdit = (p: P) => (
+  <Svg {...p}>
+    <path d="M3 13l.7-3 6.8-6.8 2.3 2.3L6 12.3z" />
+    <path d="M9 4.7l2.3 2.3" />
+  </Svg>
+);
+export const IconDownload = (p: P) => (
+  <Svg {...p}>
+    <path d="M8 2.5v8M4.5 7L8 10.5 11.5 7M3 13.5h10" />
+  </Svg>
+);
 
 /** Marka işareti: 2x2 ızgara, biri boş — "modüler, çevrimdışı" fikri. */
 export function BrandMark({ className }: { className?: string }) {

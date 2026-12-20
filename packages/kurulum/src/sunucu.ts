@@ -444,11 +444,47 @@ export async function runSupervisor(inst: Install, o: { task: boolean }): Promis
       state.motorHatasi = (err as Error).message;
     }
     save();
+    // Görsel üretimini Gateway motor klasöründen çalıştırır (YONGA_MOTOR_DIR): motor güncellendiyse Gateway yeniden başlar
+    if (child && wanted && gatewayMotorDir !== (inst.engineDir() ?? '')) {
+      note('motor klasörü değişti: Gateway yeniden başlatılıyor (görsel üretimi yeni motoru kullansın)');
+      await stop();
+      wanted = true;
+      restarts = 0;
+      start();
+    }
+  };
+
+  // Model dosyaları sonradan silinir (ya da eksik model eklenirse) motor planı yenilenir: dosyası olmayan model motoru
+  // çöktürmez (o rol plandan çıkar, efor zincirleri eldeki modellere düşer), gelen model kullanılmaya başlar.
+  let planDenetleniyor = false;
+  let sonPlanHatasi = '';
+  const planDenetle = async (neden: string): Promise<void> => {
+    if (planDenetleniyor) return;
+    planDenetleniyor = true;
+    try {
+      const { planFarki, regeneratePlan } = await import('./sunucu-kur.ts');
+      const { readSavedPlan } = await import('./paketler.ts');
+      const fark = planFarki(inst);
+      if (!fark?.length) return;
+      note(`model dosyaları değişti (${neden}): ${fark.join('; ')} — motor planı yenileniyor`);
+      regeneratePlan(inst, readSavedPlan(inst)?.katman ?? null, (s) => note(`plan: ${s.trim()}`));
+      sonPlanHatasi = '';
+      await loadEngines();
+      void sagla();
+    } catch (err) {
+      const hata = (err as Error).message;
+      if (hata !== sonPlanHatasi) note(`model dosyaları denetlenemedi: ${hata}`);
+      sonPlanHatasi = hata;
+    } finally {
+      planDenetleniyor = false;
+    }
   };
 
   let child: ChildProcess | null = null;
   let wanted = true;
   let restarts = 0;
+  /** Çalışan Gateway'e verilen motor klasörü */
+  let gatewayMotorDir = '';
   let startedAt = 0;
   let restartTimer: NodeJS.Timeout | null = null;
 
@@ -466,9 +502,11 @@ export async function runSupervisor(inst: Install, o: { task: boolean }): Promis
     const vd = inst.versionDir(v);
     const nodeExe = path.join(vd, 'node', path.basename(process.execPath));
     note(`Gateway ${v} başlatılıyor`);
+    gatewayMotorDir = inst.engineDir() ?? '';
     const c = spawn(nodeExe, ['--disable-warning=ExperimentalWarning', path.join(vd, 'app', 'baslat.mjs'), 'gateway'], {
       cwd: p.dir,
-      env: { ...process.env, YONGA_CONFIG: p.config },
+      // YONGA_MOTOR_DIR: görsel üretimi planındaki ${motor} (motor\<sürüm>\gorsel\sd-cli.exe)
+      env: { ...process.env, YONGA_CONFIG: p.config, ...(gatewayMotorDir ? { YONGA_MOTOR_DIR: gatewayMotorDir } : {}) },
       stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
       windowsHide: true,
     });
@@ -607,7 +645,9 @@ export async function runSupervisor(inst: Install, o: { task: boolean }): Promis
   setInterval(() => pruneLogs(p.logs, 30), 86_400_000).unref();
 
   note(`denetleyici başladı (pid ${process.pid}${o.task ? ', zamanlanmış görev' : ', ön planda — kapatmak için Ctrl+C'})`);
+  await planDenetle('başlangıç');
   await loadEngines();
+  setInterval(() => void planDenetle('düzenli denetim'), 60_000);
   if (echo && allEngines.adlar().length) note(`motor günlükleri: ${path.join(p.logs, 'motor-<ad>-*.log')}`);
   start();
   await new Promise<never>(() => {});

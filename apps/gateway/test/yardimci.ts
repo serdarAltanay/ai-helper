@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { makeConfig, type GatewayConfig } from '../src/config.ts';
 import { buildApp, type GatewayApp } from '../src/app.ts';
 import { ADMIN_COOKIE, createAdminSession, setAdminPassword } from '../src/security.ts';
@@ -131,3 +132,44 @@ export async function chatStream(
 }
 
 export const user = (content: string) => [{ role: 'user', content }];
+
+/** Küçük, geçerli PNG (tek renk). */
+export function pngYaz(w: number, h: number, rgb: [number, number, number] = [200, 30, 30]): Buffer {
+  const { crc32, deflateSync } = zlib;
+  const chunk = (type: string, data: Buffer) => {
+    const len = Buffer.alloc(4);
+    len.writeUInt32BE(data.length);
+    const td = Buffer.concat([Buffer.from(type, 'latin1'), data]);
+    const crc = Buffer.alloc(4);
+    crc.writeUInt32BE(crc32(td) >>> 0);
+    return Buffer.concat([len, td, crc]);
+  };
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(w, 0);
+  ihdr.writeUInt32BE(h, 4);
+  ihdr[8] = 8; // bit derinliği
+  ihdr[9] = 2; // RGB
+  const row = Buffer.alloc(1 + w * 3);
+  for (let x = 0; x < w; x++) row.set(rgb, 1 + x * 3);
+  const raw = Buffer.concat(Array.from({ length: h }, () => row));
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk('IHDR', ihdr),
+    chunk('IDAT', deflateSync(raw)),
+    chunk('IEND', Buffer.alloc(0)),
+  ]);
+}
+
+/** SSE yanıtının data satırları (JSON). */
+export function sseOlaylari(text: string): Record<string, unknown>[] {
+  return text
+    .split('\n')
+    .filter((l) => l.startsWith('data:'))
+    .map((l) => {
+      try {
+        return JSON.parse(l.slice(5).trim()) as Record<string, unknown>;
+      } catch {
+        return {};
+      }
+    });
+}

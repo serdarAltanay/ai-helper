@@ -114,9 +114,15 @@ function CollectionsSection({
         <div>
           <h2>Doküman koleksiyonları</h2>
           <p>
-            Datasheet, başvuru kılavuzu, register haritası ve kurum standartları koleksiyonlarda toplanır. Sohbette "Kaynaklar" ile seçilen
-            koleksiyonlar yanıtlara alıntılı bağlam olarak verilir; ajan da <span className="mono">search_docs</span> aracıyla arar. Anahtar
-            kelime araması GPU gerektirmez; embedding sunucusu varsa anlamsal arama da eklenir.
+            Kalıcı, ekibin ortak doküman kütüphanesi: datasheet, başvuru kılavuzu, register haritası ve kurum standartları burada
+            koleksiyonlarda toplanır, bir kez yüklenir, parçalara bölünüp aranabilir hâle getirilir. Sohbette "Kaynaklar" ile seçilen
+            koleksiyonlardan soruyla ilgili bölümler bulunup yanıta alıntılı ([1], [2]) bağlam olarak verilir; ajan da{' '}
+            <span className="mono">search_docs</span> aracıyla arar. Binlerce sayfalık belgeler için uygundur. Anahtar kelime araması GPU
+            gerektirmez; embedding sunucusu varsa anlamsal arama da eklenir.
+          </p>
+          <p className="muted" style={{ marginTop: 6 }}>
+            Tek seferlik bir dosya için koleksiyon gerekmez: sohbette ataç düğmesiyle (ya da sürükle-bırak, yapıştır) PDF, Word, Excel, kod
+            dosyası veya görsel eklenir; yalnızca o sohbette kullanılır ve yönetici yetkisi gerektirmez.
           </p>
         </div>
       </div>
@@ -271,7 +277,7 @@ function DocumentsSection({ collection, onChanged, notify }: { collection: Colle
         <div>
           <h2>{collection.name}</h2>
           <p>
-            PDF, DOCX, XLSX, Markdown ve metin/kaynak dosyaları. PDF'lerde yer imleri bölüm başlığı olarak kullanılır; tekrar eden üst/alt bilgiler
+            PDF, DOCX, XLSX, HTML, Markdown ve metin/kaynak dosyaları (CSV, XML, JSON, C/C++ …). PDF'lerde yer imleri bölüm başlığı olarak kullanılır; tekrar eden üst/alt bilgiler
             atılır. Taranmış (metin katmanı olmayan) PDF'ler için OCR henüz yoktur; bu dosyalar uyarıyla işaretlenir.
           </p>
         </div>

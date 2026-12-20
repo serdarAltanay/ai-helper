@@ -20,6 +20,10 @@ import { sunucuRoutes } from './routes/sunucu.ts';
 import { RagService } from './rag.ts';
 import { BackupService } from './backup.ts';
 import { updateRoutes } from './routes/update.ts';
+import { eklerRoutes } from './routes/ekler.ts';
+import { gorselRoutes } from './routes/gorsel.ts';
+import { EkDeposu } from './ekler.ts';
+import { GorselUretici } from './gorsel-uretim.ts';
 import type { Deps } from './deps.ts';
 
 declare module 'fastify' {
@@ -56,7 +60,9 @@ export async function buildApp(cfg: GatewayConfig, opts: { logger?: boolean; dev
 
   const rag = new RagService(db, registry, cfg.dataDir, (msg) => app.log.info(`[rag] ${msg}`));
   const backups = new BackupService(db, cfg.backupDir, cfg.backupKeepDays, (msg) => app.log.info(`[yedek] ${msg}`));
-  const deps: Deps = { db, cfg, access, registry, rag, backups, version: VERSION };
+  const ekler = new EkDeposu(db, cfg.dataDir);
+  const gorsel = new GorselUretici(cfg, registry, (msg) => app.log.info(`[gorsel] ${msg}`));
+  const deps: Deps = { db, cfg, access, registry, rag, backups, ekler, gorsel, version: VERSION };
 
   if (opts.devSeed) devSeed(deps);
 
@@ -97,6 +103,8 @@ export async function buildApp(cfg: GatewayConfig, opts: { logger?: boolean; dev
   openaiRoutes(app, deps);
   ragRoutes(app, deps);
   sunucuRoutes(app, deps);
+  eklerRoutes(app, deps);
+  gorselRoutes(app, deps);
   updateRoutes(app);
 
   // Derlenmiş web arayüzü
@@ -121,7 +129,13 @@ export async function buildApp(cfg: GatewayConfig, opts: { logger?: boolean; dev
       // Denetim kaydı temizliği: açılışta ve günde bir.
       const pruned = pruneAudit(db, cfg.auditRetentionDays);
       if (pruned) app.log.info(`${pruned} eski denetim kaydı silindi`);
-      auditTimer = setInterval(() => pruneAudit(db, cfg.auditRetentionDays), 86_400_000);
+      // Gönderilmeden bırakılan ekler de günde bir temizlenir.
+      const eski = ekler.temizle();
+      if (eski) app.log.info(`${eski} gönderilmemiş ek silindi`);
+      auditTimer = setInterval(() => {
+        pruneAudit(db, cfg.auditRetentionDays);
+        ekler.temizle();
+      }, 86_400_000);
       auditTimer.unref();
       registry.start(cfg.healthIntervalSec);
       rag.start();
@@ -129,6 +143,7 @@ export async function buildApp(cfg: GatewayConfig, opts: { logger?: boolean; dev
     },
     async close() {
       if (auditTimer) clearInterval(auditTimer);
+      gorsel.kapat();
       registry.stop();
       if (started) {
         rag.stop();

@@ -106,6 +106,93 @@ export async function detectContextLength(t: BaglamHedefi, timeoutMs = 3000): Pr
   return null;
 }
 
+// ------------------------------------------------------------------ görsel girdi (mmproj)
+//   router:     GET {kök}/models  → data[id = model].architecture.input_modalities ("image") ya da --mmproj argümanı
+//   tek model:  GET {kök}/props   → modalities.vision
+// Bilinmiyorsa null (llama-server değil, ulaşılamadı): görsel yine gönderilebilir, sunucu reddederse hata gösterilir.
+
+/** Router /models yanıtındaki bir modelin görsel girdisi; bilgi yoksa null. */
+export function gorselModelden(m: unknown): boolean | null {
+  const o = m as { architecture?: { input_modalities?: unknown }; status?: { args?: unknown; preset?: unknown } } | null;
+  const mod = o?.architecture?.input_modalities;
+  if (Array.isArray(mod)) return mod.includes('image');
+  const args = o?.status?.args;
+  if (Array.isArray(args) && args.some((a) => typeof a === 'string')) return args.includes('--mmproj') || args.includes('-mm');
+  const preset = o?.status?.preset;
+  if (typeof preset === 'string') return /^\s*mmproj\s*=/m.test(preset);
+  return null;
+}
+
+function gorselPropsdan(j: unknown): boolean | null {
+  const v = (j as { modalities?: { vision?: unknown } } | null)?.modalities?.vision;
+  return typeof v === 'boolean' ? v : null;
+}
+
+export async function detectVision(t: BaglamHedefi, timeoutMs = 3000): Promise<boolean | null> {
+  const root = rootOf(t.base_url);
+  try {
+    const j = (await getJson(`${root}/models`, t.api_key, timeoutMs)) as { data?: unknown[] } | null;
+    const m = (Array.isArray(j?.data) ? j.data : []).find((x) => (x as { id?: unknown })?.id === t.model);
+    const v = gorselModelden(m);
+    if (v !== null) return v;
+  } catch {
+    /* llama-server değil ya da ulaşılamadı */
+  }
+  try {
+    const v = gorselPropsdan(await getJson(`${root}/props`, t.api_key, timeoutMs));
+    if (v !== null) return v;
+  } catch {
+    /* router modunda model adı ister */
+  }
+  return null;
+}
+
+/** Sunucu başına birkaç dakika önbelleklenen değer (bağlam uzunluğu, görsel girdi). */
+export class Onbellek<T> {
+  private readonly cache = new Map<number, { key: string; deger: T | null; zaman: number }>();
+  private readonly suren = new Map<number, Promise<T | null>>();
+  private readonly detect: (t: BaglamHedefi) => Promise<T | null>;
+
+  constructor(detect: (t: BaglamHedefi) => Promise<T | null>) {
+    this.detect = detect;
+  }
+
+  private key(t: BaglamHedefi): string {
+    return `${t.base_url}\n${t.model}`;
+  }
+
+  cached(t: BaglamHedefi): T | null {
+    const c = this.cache.get(t.id);
+    return c && c.key === this.key(t) ? c.deger : null;
+  }
+
+  async get(t: BaglamHedefi): Promise<T | null> {
+    const c = this.cache.get(t.id);
+    const now = Date.now();
+    if (c && c.key === this.key(t) && now - c.zaman < (c.deger === null ? BOS_TTL_MS : TTL_MS)) return c.deger;
+    const running = this.suren.get(t.id);
+    if (running) return running;
+    const p = this.detect(t)
+      .catch(() => null)
+      .then((deger) => {
+        this.cache.set(t.id, { key: this.key(t), deger, zaman: Date.now() });
+        this.suren.delete(t.id);
+        return deger;
+      });
+    this.suren.set(t.id, p);
+    return p;
+  }
+
+  /** Sunucudan öğrenilen kesin değer (ör. görsel reddedildi). */
+  set(t: BaglamHedefi, deger: T): void {
+    this.cache.set(t.id, { key: this.key(t), deger, zaman: Date.now() });
+  }
+
+  forget(id: number): void {
+    this.cache.delete(id);
+  }
+}
+
 export class BaglamOnbellegi {
   private readonly cache = new Map<number, { key: string; deger: number | null; zaman: number }>();
   private readonly suren = new Map<number, Promise<number | null>>();

@@ -4,6 +4,8 @@ import type { AccessControl } from './security.ts';
 import type { BackendRegistry } from './backends.ts';
 import type { RagService } from './rag.ts';
 import type { BackupService } from './backup.ts';
+import type { EkDeposu } from './ekler.ts';
+import type { GorselUretici } from './gorsel-uretim.ts';
 
 /** Rotalara geçirilen ortak bağımlılıklar. */
 export interface Deps {
@@ -13,5 +15,7 @@ export interface Deps {
   registry: BackendRegistry;
   rag: RagService;
   backups: BackupService;
+  ekler: EkDeposu;
+  gorsel: GorselUretici;
   version: string;
 }

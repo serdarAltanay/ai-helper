@@ -8,13 +8,13 @@ import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFi
 import { createServer } from 'node:net';
 import { tmpdir, type NetworkInterfaceInfo } from 'node:os';
 import path from 'node:path';
-import { buildManifest, fingerprint, generateKeys, manifestBytes, MANIFEST, PACKAGE_KEY, signBytes, SIGNATURE } from '../src/manifest.ts';
+import { buildManifest, compareVersions, fingerprint, generateKeys, manifestBytes, MANIFEST, PACKAGE_KEY, signBytes, SIGNATURE } from '../src/manifest.ts';
 import { Install } from '../src/layout.ts';
 import { bundledKatalog, motorPlani, type Katalog } from '../src/katalog.ts';
 import { buildEnginePackage, buildModelPackage, engineVersion, findPackages, parseLlamaBuild, installEngine, installModels, readSavedPlan, writeEnginePlan, type FoundPackage } from '../src/paketler.ts';
 import { localNetworks, networkAddress, PROFIL_AYARLARI, provisionGateway } from '../src/saglama.ts';
 import { installWizard, parseNetworks, pickModelPack } from '../src/sihirbaz.ts';
-import { regeneratePlan } from '../src/sunucu-kur.ts';
+import { planFarki, regeneratePlan } from '../src/sunucu-kur.ts';
 import { bekleyenSaglamaYaz, otomatikSagla, parolaOzeti, planImzasi, saglananPlan } from '../src/yerel-saglama.ts';
 import { denetle, eksikleriKur } from '../src/bagimlilik.ts';
 import { rmSync } from 'node:fs';
@@ -55,7 +55,7 @@ function fakeLlama(dir: string, cuda: boolean): string {
  * K0 katmanının modellerini küçük sahte dosyalarla değiştirilmiş katalog. Dosyalar kaynak klasöre yazılır: biri
  * <kaynak>\<model kimliği>\<dosya>, diğerleri doğrudan <kaynak>\<dosya> (iki arama biçimi de sınanır).
  */
-function fakeK0(srcDir: string): { katalog: Katalog; files: Record<string, Buffer> } {
+function fakeK0(srcDir: string): { katalog: Katalog; files: Record<string, Buffer>; gorsel: Record<string, Buffer> } {
   const k = structuredClone(bundledKatalog());
   k.surum = '2026.12.9';
   const files: Record<string, Buffer> = {};
@@ -70,7 +70,15 @@ function fakeK0(srcDir: string): { katalog: Katalog; files: Record<string, Buffe
       write(id === 'qwen3-embedding-0.6b-q8' ? path.join(srcDir, id, d.ad) : path.join(srcDir, d.ad), data);
     }
   }
-  return { katalog: k, files };
+  // Görsel üretim modeli: katalogda var, kaynakta yok (sonradan model klasörüne eklenir)
+  const gorsel: Record<string, Buffer> = {};
+  for (const d of k.modeller.find((x) => x.id === 'z-image-turbo-q4k')!.dosyalar) {
+    const data = Buffer.concat([Buffer.from(`z-image-turbo-q4k/${d.ad}\n`), randomBytes(1024)]);
+    d.boyut = data.length;
+    d.sha256 = sha(data);
+    gorsel[d.ad] = data;
+  }
+  return { katalog: k, files, gorsel };
 }
 
 test('engineVersion: llama.cpp derlemesi + arka uç → karşılaştırılabilir sürüm', () => {
@@ -80,6 +88,11 @@ test('engineVersion: llama.cpp derlemesi + arka uç → karşılaştırılabilir
   assert.equal(engineVersion({ llamaCpp: 'b13007', arka: 'vulkan' }), '13007.1');
   assert.throws(() => engineVersion({ llamaCpp: 'son', arka: 'cpu' }), /tanınmadı/);
   assert.throws(() => engineVersion({ llamaCpp: 'b13007', arka: 'cuda' }), /--cuda/);
+  // Görsel üretimi (stable-diffusion.cpp) de pakette: derleme numarası üçüncü parça, görselsiz sürümden yeni sayılır
+  assert.equal(engineVersion({ llamaCpp: 'b13007', arka: 'cuda', cuda: '12.4', sd: 'master-1278-f5917dd' }), '13007.124.1278');
+  assert.equal(engineVersion({ llamaCpp: 'b13007', arka: 'vulkan', sd: '1300-abcdef0' }), '13007.1.1300');
+  assert.equal(compareVersions('13007.124.1278', '13007.124'), 1);
+  assert.throws(() => engineVersion({ llamaCpp: 'b13007', arka: 'cpu', sd: 'f5917dd' }), /stable-diffusion\.cpp sürüm etiketi tanınmadı/);
   // llama-server --version: b13007'nin gerçek çıktısı ve eski biçim
   assert.equal(parseLlamaBuild('ggml_cuda_init: found 1 CUDA devices\nversion: 1.1.1-dev (build 13007, commit 8f50b1db9)\nbuilt with Clang'), 'b13007');
   assert.equal(parseLlamaBuild('version: 4567 (abc1234)\nbuilt with MSVC 19.4'), 'b4567');
@@ -173,12 +186,40 @@ test('motor paketi: üretim, CUDA sürücü denetimi, kurulum, aynı sürümde k
   await assert.rejects(installModels({ inst, packageDir: dir, log: quiet }), /yonga-modeller paketi değil/);
 });
 
+test('motor paketi + görsel üretimi: sd.cpp motor\\gorsel\\ altına girer (sunucusu girmez), sürüm üç parçalı', async () => {
+  const base = tmp();
+  const { keys, keyFile } = setup(base);
+  const src = fakeLlama(path.join(base, 'llama'), true);
+  const sd = path.join(base, 'sd');
+  for (const f of ['sd-cli.exe', 'stable-diffusion.dll', 'ggml-vulkan.dll', 'sd-server.exe', 'start-server.bat', 'stable-diffusion.cpp.txt']) write(path.join(sd, f), `sahte ${f}`);
+  const ortak = { source: src, llamaCpp: 'b13007', cuda: '12.4', crt: null, keyFile, overwrite: false, log: quiet };
+  await assert.rejects(buildEnginePackage({ ...ortak, sd, outDir: path.join(base, 'c0') }), /--sd-surum/);
+  await assert.rejects(buildEnginePackage({ ...ortak, sd: path.join(base, 'yok'), sdSurum: 'master-1278-f5917dd', outDir: path.join(base, 'c0') }), /sd-cli yok/);
+  const { dir, manifest } = await buildEnginePackage({ ...ortak, sd, sdSurum: 'master-1278-f5917dd', outDir: path.join(base, 'cikti') });
+  assert.equal(manifest.surum, '13007.124.1278');
+  assert.deepEqual(manifest.motor, { llamaCpp: 'b13007', arka: 'cuda', cuda: '12.4', sd: 'master-1278-f5917dd' });
+  assert.deepEqual(Object.keys(manifest.dosyalar).filter((r) => r.startsWith('motor/gorsel/')).sort(), [
+    'motor/gorsel/ggml-vulkan.dll',
+    'motor/gorsel/sd-cli.exe',
+    'motor/gorsel/stable-diffusion.cpp.txt',
+    'motor/gorsel/stable-diffusion.dll',
+  ]);
+  assert.match(readFileSync(path.join(dir, 'BENIOKU.txt'), 'utf8'), /görsel üretimi stable-diffusion\.cpp master-1278-f5917dd/);
+  // Kurulum: yeni sürüm klasörü (çalışan eski motorun dosyalarının üstüne yazılmaz)
+  const inst = emptyInstall(path.join(base, 'kok'), keys.publicPem);
+  const r = await installEngine({ inst, packageDir: dir, cuda: '12.4', log: quiet });
+  assert.equal(r.surum, '13007.124.1278');
+  assert.equal(readFileSync(path.join(inst.engineDir()!, 'gorsel', 'sd-cli.exe'), 'utf8'), 'sahte sd-cli.exe');
+  assert.equal(existsSync(path.join(inst.engineDir()!, 'gorsel', 'sd-server.exe')), false);
+  assert.equal(JSON.parse(readFileSync(path.join(inst.engineDir()!, '.yonga-motor.json'), 'utf8')).sd, 'master-1278-f5917dd');
+});
+
 test('model paketi: üretim (sabit bağlantı), katalog özeti denetimi, kurulum, aynı dosyayı atlama, motor planı', async () => {
   const base = tmp();
   const { keys, keyFile } = setup(base);
   const out = path.join(base, 'cikti');
   const src = path.join(base, 'kaynak');
-  const { katalog, files } = fakeK0(src);
+  const { katalog, files, gorsel } = fakeK0(src);
   const katFile = path.join(base, 'katalog.json');
   writeFileSync(katFile, JSON.stringify(katalog));
 
@@ -235,6 +276,55 @@ test('model paketi: üretim (sabit bağlantı), katalog özeti denetimi, kurulum
   let [md] = await denetle(ortam, ['modeller']);
   assert.deepEqual([md!.durum, md!.surum], ['tamam', 'K0 (katalog 2026.12.9)']);
   const silinen = path.join(modelDir, 'qwen3-reranker-0.6b-q8', 'qwen3-reranker-0.6b-q8_0.gguf');
+  assert.deepEqual(planFarki(inst), [], 'plan diskle tutarlı');
+  const silinenVeri = readFileSync(silinen);
+  rmSync(silinen);
+  // Denetleyici farkı görür; plan yenilenince rerank plandan çıkar, sistem eldekilerle sürer
+  assert.deepEqual(planFarki(inst), ['rerank: Qwen3-Reranker-0.6B Q8_0 dosyası yok']);
+  const eksikPlan = regeneratePlan(inst, readSavedPlan(inst)!.katman, quiet)!;
+  assert.equal(eksikPlan.roller.rerank, undefined);
+  assert.deepEqual(eksikPlan.zincirler.rerank, []);
+  assert.ok(eksikPlan.roller.ana && eksikPlan.roller.embedding);
+  assert.deepEqual(JSON.parse(readFileSync(path.join(inst.serverDir, 'motor', 'motor.json'), 'utf8')).motorlar.map((m: { ad: string }) => m.ad), ['router', 'embedding']);
+  assert.deepEqual(planFarki(inst), []);
+  // mmproj silinirse görsel girdi kapanır, model metinle çalışmaya devam eder
+  const mmproj = path.join(modelDir, 'qwen3.5-9b-q4km', 'mmproj-F16.gguf');
+  const mmprojVeri = readFileSync(mmproj);
+  rmSync(mmproj);
+  assert.deepEqual(planFarki(inst), ['görsel girdi dosyası (mmproj) yok']);
+  regeneratePlan(inst, 'K0', quiet);
+  assert.doesNotMatch(readFileSync(path.join(inst.serverDir, 'motor', 'modeller.ini'), 'utf8'), /mmproj/);
+  write(mmproj, mmprojVeri);
+  assert.deepEqual(planFarki(inst), ['görsel girdi dosyası (mmproj) kullanılabilir']);
+  regeneratePlan(inst, 'K0', quiet);
+  // Geri gelen dosya: rerank yeniden kullanılabilir
+  write(silinen, silinenVeri);
+  assert.deepEqual(planFarki(inst), ['rerank: Qwen3-Reranker-0.6B Q8_0 kullanılabilir']);
+  regeneratePlan(inst, 'K0', quiet);
+  assert.deepEqual(planFarki(inst), []);
+  // Görsel üretimi: model paketinde yoktu (kapalı); dosyaları model klasörüne sonradan konunca açılır
+  assert.equal(readSavedPlan(inst)!.gorsel, null);
+  assert.deepEqual(readSavedPlan(inst)!.gorselEksik?.length, 3);
+  const iniOnce = readFileSync(path.join(engines, 'modeller.ini'), 'utf8') + readFileSync(path.join(engines, 'motor.json'), 'utf8');
+  for (const [ad, veri] of Object.entries(gorsel)) write(path.join(modelDir, 'z-image-turbo-q4k', ad), veri);
+  assert.deepEqual(planFarki(inst), ['görsel üretimi: Z-Image Turbo (Q4_K) kullanılabilir']);
+  regeneratePlan(inst, 'K0', quiet);
+  const gp = readSavedPlan(inst)!.gorsel!;
+  assert.equal(gp.program, '${motor}\\gorsel\\sd-cli.exe');
+  assert.deepEqual(gp.dosyalar, {
+    model: path.join(modelDir, 'z-image-turbo-q4k', 'z_image_turbo-Q4_K.gguf'),
+    metinKodlayici: path.join(modelDir, 'z-image-turbo-q4k', 'Qwen3-4B-Instruct-2507-Q4_K_M.gguf'),
+    vae: path.join(modelDir, 'z-image-turbo-q4k', 'ae.safetensors'),
+  });
+  assert.equal(readFileSync(path.join(engines, 'modeller.ini'), 'utf8') + readFileSync(path.join(engines, 'motor.json'), 'utf8'), iniOnce, 'sohbet motorları etkilenmez');
+  assert.deepEqual(planFarki(inst), []);
+  // VAE silinirse görsel üretimi kapanır
+  rmSync(path.join(modelDir, 'z-image-turbo-q4k', 'ae.safetensors'));
+  assert.deepEqual(planFarki(inst), ['görsel üretimi: Z-Image Turbo (Q4_K) dosyası yok']);
+  regeneratePlan(inst, 'K0', quiet);
+  assert.equal(readSavedPlan(inst)!.gorsel, null);
+  assert.deepEqual(readSavedPlan(inst)!.gorselEksik, ['z-image-turbo-q4k\\ae.safetensors']);
+  assert.deepEqual(planFarki(inst), []);
   rmSync(silinen);
   [md] = await denetle(ortam, ['modeller']);
   assert.deepEqual([md!.durum, md!.kaynak], ['eksik', r.dir]);

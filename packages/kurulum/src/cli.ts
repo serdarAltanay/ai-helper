@@ -73,10 +73,12 @@ Geliştirme bilgisayarında (depo kökünde):
   npm run paket:anahtar               İmza anahtarı oluşturur (bir kez; yedekleyin)
   npm run paket:araclar -- <klasör> --surum 2026.12.1
   npm run paket -- motor-paketi <llama.cpp klasörü> [--cuda 12.4] [--llama b13007]
+                                      [--sd <sd.cpp klasörü> --sd-surum master-1278-f5917dd]
   npm run paket -- model-paketi --katman K2 <kaynak klasör...> [--katalog <dosya>]
   npm run paket:bagimliliklar -- --surum 2026.12.10 [--vc-redist <exe>|yok] [--nvidia <sürücü.exe>]
                                       [--nvidia-arg "-s -noreboot -noeula"]
-  (motor-paketi VC++ çalışma zamanını Visual Studio'dan yerel kopya olarak ekler; --crt <klasör>|yok)`;
+  (motor-paketi VC++ çalışma zamanını Visual Studio'dan yerel kopya olarak ekler; --crt <klasör>|yok.
+   --sd: görsel üretimi için stable-diffusion.cpp yayın klasörü, motor\gorsel\ altına girer)`;
 
 const VALUE_FLAGS = new Set([...WIZARD_VALUE_FLAGS, 'cikti', 'anahtar', 'surum', 'paket', 'cuda', 'llama', 'katalog', 'teslim', 'vc-redist', 'nvidia', 'nvidia-arg', 'crt']);
 
@@ -322,6 +324,8 @@ async function main(): Promise<number> {
         llamaCpp: a.str('llama') ?? undefined,
         cuda: a.str('cuda') ?? undefined,
         crt: a.str('crt') === 'yok' ? null : (a.str('crt') ?? undefined),
+        sd: a.str('sd') ? path.resolve(a.str('sd')!) : null,
+        sdSurum: a.str('sd-surum') ?? undefined,
         outDir: path.resolve(a.str('cikti') ?? path.join(repo, 'dist', 'paket')),
         keyFile: a.str('anahtar') ?? defaultKeyFile(),
         overwrite: a.has('uzerine-yaz'),

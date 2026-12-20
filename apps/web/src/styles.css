@@ -723,9 +723,26 @@ a:hover {
 }
 .composer-bar {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   gap: 10px;
   padding: 6px 8px 8px 10px;
+}
+/* Seçiciler sığmazsa kendi alanında alt satıra geçer; durum ve gönder düğmesi sağda kalır */
+.composer-controls {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  min-width: 0;
+}
+.composer-bar > .btn.icon {
+  flex: none;
+}
+.composer.surukle {
+  border-color: var(--accent);
+  border-style: dashed;
+  background: var(--accent-soft);
 }
 .composer-hint {
   max-width: var(--col-w);
@@ -2359,7 +2376,7 @@ pre.out {
 /* Model seçici (sohbet ve ajan): efor düğmeleriyle aynı yükseklik */
 .model-secici {
   height: 28px;
-  max-width: 260px;
+  max-width: 220px;
   padding: 0 6px;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius);
@@ -2379,4 +2396,318 @@ pre.out {
 .model-secici option {
   background: var(--surface);
   color: var(--text);
+}
+
+/* ------------------------------------------------------------- sohbet ekleri */
+
+.ek-seridi {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px 10px 0;
+}
+.ek-kutu {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 260px;
+  height: 44px;
+  padding: 0 4px 0 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  color: var(--text-2);
+}
+.ek-kutu.hata {
+  border-color: var(--err);
+}
+.ek-kutu img {
+  width: 32px;
+  height: 32px;
+  object-fit: cover;
+  border: 1px solid var(--line);
+  flex: none;
+}
+.ek-kutu > svg {
+  flex: none;
+  color: var(--text-3);
+}
+.ek-kutu-metin {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.ek-ad {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12.5px;
+  color: var(--text);
+}
+.ek-bilgi {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 10.5px var(--font-mono);
+  color: var(--text-3);
+}
+.ek-kutu.hata .ek-bilgi {
+  color: var(--err);
+}
+.ek-kaldir {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  flex: none;
+  border: 0;
+  background: transparent;
+  color: var(--text-3);
+  cursor: pointer;
+}
+.ek-kaldir:hover {
+  color: var(--text);
+  background: var(--surface-3);
+}
+
+/* Mesajdaki ekler */
+.user-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  max-width: 85%;
+}
+.user-col .user-msg {
+  max-width: 100%;
+}
+.ek-listesi {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.ek-gorsel {
+  display: block;
+  border: 1px solid var(--line-strong);
+  background: var(--surface-2);
+}
+.ek-gorsel img {
+  display: block;
+  max-width: 220px;
+  max-height: 160px;
+  object-fit: contain;
+}
+.ek-belge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 320px;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text-2);
+  text-decoration: none;
+}
+.ek-belge:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+.ek-belge .ek-ad {
+  min-width: 0;
+}
+.ek-uyari {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  flex: none;
+  background: var(--warn);
+  color: #1a1407;
+  font: 700 11px var(--font-mono);
+}
+.gorsel-istek-etiket {
+  display: block;
+  margin-bottom: 4px;
+  font: 10.5px var(--font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+/* Mesaj işlemleri: fareyle üzerine gelince görünür */
+.msg-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin-top: 6px;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.turn:hover .msg-actions,
+.turn:focus-within .msg-actions {
+  opacity: 1;
+}
+.turn-user .msg-actions {
+  justify-content: flex-end;
+}
+.msg-actions .btn.sm {
+  height: 24px;
+  padding: 0 7px;
+  gap: 5px;
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+.msg-actions .btn.sm:hover {
+  color: var(--text);
+}
+.msg-actions .btn.danger:hover {
+  color: var(--err);
+  border-color: transparent;
+}
+@media (hover: none) {
+  .msg-actions {
+    opacity: 1;
+  }
+}
+
+.duzenleme {
+  width: min(680px, 100%);
+  border: 1px solid #5c584f;
+  background: var(--surface);
+  border-radius: var(--radius);
+}
+.duzenleme textarea {
+  display: block;
+  width: 100%;
+  min-height: 60px;
+  padding: 10px 12px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  resize: none;
+  font-size: 14.5px;
+  line-height: 1.55;
+}
+.duzenleme-alt {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px 8px 12px;
+}
+
+.notice.bilgi {
+  margin: 0 0 10px;
+  border-left-color: var(--line-strong);
+  font-size: 12.5px;
+}
+
+/* Görsel üretimi */
+.gorsel-ilerleme {
+  max-width: 420px;
+  margin: 4px 0 12px;
+}
+.gorsel-ilerleme-metin {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 6px;
+  font-size: 13px;
+  color: var(--text-2);
+}
+.cubuk {
+  position: relative;
+  height: 4px;
+  overflow: hidden;
+  background: var(--surface-3);
+}
+.cubuk > span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--accent);
+  transition: width 0.3s;
+}
+.cubuk.belirsiz > span {
+  width: 30%;
+  animation: cubuk-kay 1.4s linear infinite;
+}
+@keyframes cubuk-kay {
+  from {
+    left: -30%;
+  }
+  to {
+    left: 100%;
+  }
+}
+.uretilen {
+  margin: 0 0 12px;
+  display: inline-block;
+  max-width: 100%;
+}
+.uretilen img {
+  display: block;
+  max-width: 100%;
+  max-height: 560px;
+  border: 1px solid var(--line-strong);
+}
+.uretilen figcaption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 6px;
+  font-size: 12px;
+}
+.mod-dugmesi.on {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.secim {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-2);
+  cursor: pointer;
+  user-select: none;
+}
+
+/* Kod bloğu düğmeleri ve önizleme */
+.codeblock-actions {
+  display: inline-flex;
+  gap: 2px;
+}
+.onizleme-arka {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 4vh 4vw;
+  background: rgba(0, 0, 0, 0.6);
+}
+.onizleme {
+  display: flex;
+  flex-direction: column;
+  width: min(1100px, 100%);
+  height: min(800px, 100%);
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+}
+.onizleme-bas {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 38px;
+  padding: 0 6px 0 12px;
+  border-bottom: 1px solid var(--line);
+}
+.onizleme iframe {
+  flex: 1;
+  width: 100%;
+  border: 0;
+  background: #fff;
 }

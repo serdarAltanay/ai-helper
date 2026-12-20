@@ -216,24 +216,25 @@ function Unavailable({ status }: { status: 'yok' | 'anahtar' }) {
             </p>
           ) : (
             <p className="muted">
-              Ajan dosyalarınıza yalnızca kendi bilgisayarınızda çalışan yerel süreç üzerinden erişir. Bu sayfa doğrudan sunucudan açıldığı
-              için yerel klasörlere ulaşamaz.
+              Kod ajanının tarayıcı arayüzü var: proje klasörünü seçer, ajanla sohbet eder, değişiklikleri onaylar ya da geri alırsınız. Ajan
+              dosyalarınıza yalnızca kendi bilgisayarınızda çalışan yerel süreç üzerinden eriştiği için bu arayüz yerel adreste açılır; bu sayfa
+              doğrudan sunucudan açıldığı için yerel klasörlere ulaşamaz.
             </p>
           )}
           <div className="panel panel-pad steps">
             <div className="step">
               <span className="step-n mono">1</span>
               <div>
-                Arayüzle çalışmak için terminalde:
+                Başlat menüsünden <b>Yonga</b> kısayolunu açın ya da terminalde:
                 <pre className="cmd">yonga ui</pre>
-                <span className="faint">Tarayıcı yerel adreste (127.0.0.1) açılır; klasörü oradan seçersiniz.</span>
+                <span className="faint">Tarayıcı yerel adreste (127.0.0.1:8781) açılır; klasörü oradan seçersiniz. Sohbet, belgeler ve görseller orada da kullanılabilir.</span>
               </div>
             </div>
             <div className="step">
               <span className="step-n mono">2</span>
               <div>
                 Ya da doğrudan proje klasöründe terminalden:
-                <pre className="cmd">cd D:\Projeler\motor-surucu{'\n'}ajan</pre>
+                <pre className="cmd">cd D:\Projeler\motor-surucu{'\n'}yonga</pre>
               </div>
             </div>
           </div>

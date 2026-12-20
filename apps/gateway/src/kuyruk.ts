@@ -27,6 +27,11 @@ export interface Talep {
   signal: AbortSignal;
   /** İstek beklemeye girince ve bekleme nedeni değişince çağrılır. */
   bekliyor?: (sebep: string) => void;
+  /**
+   * Hattı tek başına kullanır (görsel üretimi: GPU'daki modeller boşaltılır). Hatta çalışan istekler bitince başlar;
+   * sürerken hattaki diğer istekler bekler.
+   */
+  ozel?: boolean;
 }
 
 /** Hatta bellekte duran modeller; null = bilinmiyor ya da router değil (model değişimi kısıtı uygulanmaz). */
@@ -60,6 +65,8 @@ interface Hat {
   zamanlayici: NodeJS.Timeout | null;
   /** Hatta çalışan istek yokken bir modelin başladığı son an (model değişimi olmuş olabilir). */
   sonGecis: number;
+  /** Özel (tek başına) kullanım sürüyor. */
+  ozel: boolean;
 }
 
 /** Yüklü model bilgisi bu kadar eski olana dek kullanılır. */
@@ -92,7 +99,7 @@ export class Kuyruk {
   private hat(ad: string): Hat {
     let h = this.hatlar.get(ad);
     if (!h) {
-      h = { aktif: new Map(), sunucuAktif: new Map(), bekleyenler: [], yuklu: null, sorguda: false, zamanlayici: null, sonGecis: 0 };
+      h = { aktif: new Map(), sunucuAktif: new Map(), bekleyenler: [], yuklu: null, sorguda: false, zamanlayici: null, sonGecis: 0, ozel: false };
       this.hatlar.set(ad, h);
     }
     return h;
@@ -113,6 +120,7 @@ export class Kuyruk {
         ver: () => {
           t.signal.removeEventListener('abort', iptal);
           if (toplam(h.aktif) === 0) h.sonGecis = Date.now();
+          if (t.ozel) h.ozel = true;
           artir(h.aktif, t.model, 1);
           artir(h.sunucuAktif, t.sunucu, 1);
           resolve(this.birakici(t, h));
@@ -171,6 +179,11 @@ export class Kuyruk {
     return () => {
       if (birakildi) return;
       birakildi = true;
+      if (t.ozel) {
+        h.ozel = false;
+        // Modeller boşaltılmış olabilir: yüklü bilgisi yeniden sorulsun.
+        h.yuklu = null;
+      }
       artir(h.aktif, t.model, -1);
       artir(h.sunucuAktif, t.sunucu, -1);
       this.pompala(t.hat, h);
@@ -205,11 +218,28 @@ export class Kuyruk {
     while (i < h.bekleyenler.length) {
       const b = h.bekleyenler[i]!;
       if (degisimBekleyen) {
-        this.bildir(b, `Sırada bekleniyor: önce "${degisimBekleyen.t.model}" modeline geçilecek.`);
+        this.bildir(b, degisimBekleyen.t.ozel ? 'Sırada bekleniyor: önce görsel üretimi yapılacak.' : `Sırada bekleniyor: önce "${degisimBekleyen.t.model}" modeline geçilecek.`);
         i++;
         continue;
       }
       const t = b.t;
+      if (h.ozel) {
+        this.bildir(b, 'Bu model sunucusunun GPU\'su görsel üretiminde; bitince sıradaki istek çalışacak.');
+        i++;
+        continue;
+      }
+      if (t.ozel) {
+        if (toplam(h.aktif) > 0) {
+          const calisan = [...h.aktif].map(([m, n]) => `"${m}" (${n} istek)`).join(', ');
+          this.bildir(b, `Model sunucusunda ${calisan} çalışıyor; bitince görsel üretimi başlayacak.`);
+          degisimBekleyen = b;
+          i++;
+          continue;
+        }
+        h.bekleyenler.splice(i, 1);
+        b.ver();
+        continue;
+      }
       const yer = this.yerlesik(h, t.model);
       if (yer !== true) {
         // Model değişimi gerekiyor (ya da router'a soruluyor): çalışanlar bitene dek bu ve arkasındakiler bekler.

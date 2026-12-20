@@ -15,6 +15,9 @@ import type {
   CollectionInput,
   Conversation,
   DocumentInfo,
+  EkBilgisi,
+  GorselIstegi,
+  GorselUretimDurumu,
   RagSearchRequest,
   RagSearchResult,
   ConversationSummary,
@@ -36,9 +39,12 @@ import type {
 
 export class ApiError extends Error {
   readonly status: number;
-  constructor(status: number, message: string) {
+  /** Hata gövdesinin JSON'u (ör. sohbet hatasında kaydedilen kullanıcı mesajının kimliği). */
+  readonly veri: Record<string, unknown> | null;
+  constructor(status: number, message: string, veri: Record<string, unknown> | null = null) {
     super(message);
     this.status = status;
+    this.veri = veri;
   }
 }
 
@@ -123,6 +129,12 @@ export const api = {
   renameConversation: (id: string, title: string) => patch<ConversationSummary>(`/api/conversations/${id}`, { title }),
   setConversationCollections: (id: string, collections: string[]) => patch<ConversationSummary>(`/api/conversations/${id}`, { collections }),
   deleteConversation: (id: string) => del<{ ok: true }>(`/api/conversations/${id}`),
+  /** Kullanıcı mesajı silinirse yanıtlarıyla birlikte silinir; silinen mesaj kimlikleri döner. */
+  deleteMessage: (conversationId: string, messageId: number) =>
+    del<{ ok: true; silinen: number[] }>(`/api/conversations/${conversationId}/messages/${messageId}`),
+  /** Gönderilmemiş eki siler. */
+  deleteEk: (id: string) => del<{ ok: true }>(`/api/ekler/${id}`),
+  gorselDurum: () => get<GorselUretimDurumu>('/api/gorsel-uretim'),
 
   collections: () => get<Collection[]>('/api/collections'),
   ragSearch: (req: RagSearchRequest) => post<RagSearchResult>('/api/rag/search', req),
@@ -226,27 +238,97 @@ export async function streamMessage(
   efor?: Efor,
   /** Elle seçilen model (sunucu adı); verilmezse efora göre. */
   model?: string | null,
+  /** Ek kimlikleri; `yerineGec` verilirse o kullanıcı mesajı ve sonrası silinip yerine bu mesaj yazılır (düzenleme/yeniden üretme). */
+  secenek: { ekler?: string[]; yerineGec?: number } = {},
 ): Promise<void> {
   const h = headers(true);
   if (efor) h['x-yonga-efor'] = efor;
   const res = await fetch(`/api/conversations/${conversationId}/messages`, {
     method: 'POST',
     headers: h,
-    body: JSON.stringify({ content, profileId, collections, ...(model ? { model } : {}) }),
+    body: JSON.stringify({
+      content,
+      profileId,
+      collections,
+      ...(model ? { model } : {}),
+      ...(secenek.ekler?.length ? { ekler: secenek.ekler } : {}),
+      ...(secenek.yerineGec !== undefined ? { yerineGec: secenek.yerineGec } : {}),
+    }),
     signal,
   });
   await readSse<ChatStreamEvent>(res, onEvent);
 }
 
+/** Görsel üretir (SSE: start, gorsel-ilerleme, gorsel, error, done). */
+export async function streamGorsel(
+  conversationId: string,
+  istek: Partial<GorselIstegi> & { yerineGec?: number },
+  onEvent: (ev: ChatStreamEvent) => void,
+  signal: AbortSignal,
+): Promise<void> {
+  const res = await fetch(`/api/conversations/${conversationId}/gorsel`, {
+    method: 'POST',
+    headers: headers(true),
+    body: JSON.stringify(istek),
+    signal,
+  });
+  await readSse<ChatStreamEvent>(res, onEvent);
+}
+
+/** Sohbete eklenecek dosyayı yükler (görsel ya da belge; tür dosya adından ve içerikten anlaşılır). */
+export async function uploadEk(veri: Blob, ad: string, conversationId: string | null, signal?: AbortSignal): Promise<EkBilgisi> {
+  const h = headers(false);
+  h['content-type'] = 'application/octet-stream';
+  const res = await fetch(`/api/ekler?ad=${encodeURIComponent(ad)}${conversationId ? `&sohbet=${encodeURIComponent(conversationId)}` : ''}`, {
+    method: 'POST',
+    headers: h,
+    body: veri,
+    credentials: 'same-origin',
+    signal,
+  });
+  const data = (await res.json().catch(() => null)) as (EkBilgisi & { error?: string }) | null;
+  if (!res.ok) throw new ApiError(res.status, data?.error ?? `Yükleme başarısız (HTTP ${res.status})`);
+  return data!;
+}
+
+/** Metni Word (Markdown'dan) ya da Excel (CSV/Markdown tablosundan) dosyasına çevirip indirir. */
+export async function donusturIndir(bicim: 'docx' | 'xlsx', icerik: string, ad: string, kaynak?: 'csv' | 'tsv' | 'markdown'): Promise<void> {
+  const res = await fetch('/api/donustur', {
+    method: 'POST',
+    headers: headers(true),
+    body: JSON.stringify({ bicim, icerik, ad, ...(kaynak ? { kaynak } : {}) }),
+    credentials: 'same-origin',
+  });
+  if (!res.ok) {
+    const data = (await res.json().catch(() => null)) as { error?: string } | null;
+    throw new ApiError(res.status, data?.error ?? `Dönüştürülemedi (HTTP ${res.status})`);
+  }
+  dosyaIndir(await res.blob(), `${ad}.${bicim}`);
+}
+
+/** Tarayıcıda dosya indirir. */
+export function dosyaIndir(veri: Blob, ad: string): void {
+  const url = URL.createObjectURL(veri);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = ad;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
 async function readSse<T>(res: Response, onEvent: (ev: T) => void): Promise<void> {
   if (!res.ok || !res.body) {
     let msg = `İstek başarısız (HTTP ${res.status})`;
+    let veri: Record<string, unknown> | null = null;
     try {
-      msg = ((await res.json()) as { error?: string }).error ?? msg;
+      veri = (await res.json()) as Record<string, unknown>;
+      if (typeof veri.error === 'string') msg = veri.error;
     } catch {
       /* gövde JSON değil */
     }
-    throw new ApiError(res.status, msg);
+    throw new ApiError(res.status, msg, veri);
   }
   const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
   let buffer = '';

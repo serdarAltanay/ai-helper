@@ -41,6 +41,8 @@ export interface EngineMeta {
   arka: 'cuda' | 'cpu' | 'vulkan';
   /** CUDA derlemesinin istediği en düşük sürücü CUDA sürümü, ör. 12.4 */
   cuda?: string;
+  /** Görsel üretimi için stable-diffusion.cpp derlemesi (motor\gorsel\), ör. master-1278-f5917dd */
+  sd?: string;
 }
 
 /** Model paketi bilgisi. */

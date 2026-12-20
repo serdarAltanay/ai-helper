@@ -86,8 +86,48 @@ export function regeneratePlan(inst: Install, tier: string | null | undefined, l
   return readSavedPlan(inst);
 }
 
+const GORSEL_KAPALI = 'görsel girdi kapalı';
+
+/**
+ * Kayıtlı motor planı diskteki model dosyalarıyla hâlâ tutarlı mı? Model dosyası sonradan silindiyse (ya da yarım
+ * kopyaysa) veya eksik model sonradan eklendiyse farkları döner: denetleyici planı yeniler, eksik model motoru
+ * çöktürmez, gelen model kullanılmaya başlar. Tutarlıysa boş dizi; plan, katalog ya da kurulu model kaydı yoksa null.
+ */
+export function planFarki(inst: Install): string[] | null {
+  const installed = readInstalledModels(inst);
+  const saved = readSavedPlan(inst);
+  const katFile = path.join(inst.modelsDir, 'katalog.json');
+  if (!installed || !saved || !existsSync(katFile)) return null;
+  const katalog = readKatalog(katFile);
+  const yerel = readYerelAyar(inst);
+  const taze = motorPlani(katalog, findTier(katalog, saved.katman ?? installed.katman).ad, {
+    modelDir: saved.modelDir ?? installed.modelDir,
+    ...(yerel ? { yerel } : {}),
+    dosyaVar: dosyaDiskte(),
+  });
+  const fark: string[] = [];
+  for (const rol of ROLLER) {
+    const once = saved.roller[rol];
+    const simdi = taze.roller[rol];
+    if ((once?.modelId ?? null) === (simdi?.modelId ?? null)) continue;
+    if (!simdi) fark.push(`${rol}: ${once!.modelAdi} dosyası yok`);
+    else if (!once) fark.push(`${rol}: ${simdi.modelAdi} kullanılabilir`);
+    else fark.push(`${rol}: ${once.modelAdi} → ${simdi.modelAdi}`);
+  }
+  const gorselKapali = (notlar: readonly string[] | undefined) => (notlar ?? []).filter((n) => n.includes(GORSEL_KAPALI)).sort().join('\n');
+  if (gorselKapali(saved.notlar) !== gorselKapali(taze.notlar)) {
+    fark.push(gorselKapali(taze.notlar) ? 'görsel girdi dosyası (mmproj) yok' : 'görsel girdi dosyası (mmproj) kullanılabilir');
+  }
+  // Görsel üretimi (eski planlarda alan yok: dosyası olmayan model fark sayılmaz)
+  if ((saved.gorsel?.modelId ?? null) !== (taze.gorsel?.modelId ?? null)) {
+    const ad = taze.gorsel?.modelAdi ?? saved.gorsel?.modelAdi ?? 'model';
+    fark.push(taze.gorsel ? `görsel üretimi: ${ad} kullanılabilir` : `görsel üretimi: ${ad} ${taze.gorselEksik.length ? 'dosyası yok' : 'kapatıldı'}`);
+  }
+  return fark;
+}
+
 /** Planın rol satırları + bulunmayan modeller + eksiklerin etkisi (kurulum ve durum çıktısı için). */
-export function planSatirlari(plan: Pick<SavedPlan, 'roller' | 'eksik' | 'notlar'>): string[] {
+export function planSatirlari(plan: Pick<SavedPlan, 'roller' | 'eksik' | 'notlar' | 'gorsel'>): string[] {
   const out: string[] = [];
   const ayniNot: Partial<Record<string, string>> = { hizli: 'düşünme kapalı', yuksek: 'uzun düşünme', derin: 'düşünme sınırsız, en geniş bağlam' };
   for (const rol of ROLLER) {
@@ -99,6 +139,7 @@ export function planSatirlari(plan: Pick<SavedPlan, 'roller' | 'eksik' | 'notlar
   for (const e of plan.eksik ?? []) {
     out.push(`${e.rol.padEnd(9)} YOK: ${e.modelAdi} (${e.dosyalar[0]}${e.dosyalar.length > 1 ? ` +${e.dosyalar.length - 1} dosya` : ''})`);
   }
+  if (plan.gorsel) out.push(`${'görsel'.padEnd(9)} ${plan.gorsel.modelAdi} (metinden görsel üretimi, ${plan.gorsel.varsayilan.genislik}×${plan.gorsel.varsayilan.yukseklik}, ${plan.gorsel.varsayilan.adim} adım)`);
   for (const n of plan.notlar ?? []) out.push(`not: ${n}`);
   return out;
 }

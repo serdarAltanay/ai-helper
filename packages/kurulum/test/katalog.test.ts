@@ -84,8 +84,57 @@ test('K0 planı: tek sohbet modeli, derin = ana, CPU\'da embedding/rerank', () =
   assert.ok(rr!.args!.includes('--reranking'));
   assert.equal(p.roller.embedding!.baseUrl, 'http://127.0.0.1:8801/v1');
   assert.equal(p.roller.rerank!.baseUrl, 'http://127.0.0.1:8802/v1');
-  assert.equal(p.dosyalar.length, 4);
-  assert.equal(p.toplamBoyut, 5680522464 + 918166080 + 639150592 + 639153184);
+  // + görsel üretimi (Z-Image Turbo: model, metin kodlayıcı, VAE)
+  assert.equal(p.dosyalar.length, 7);
+  assert.equal(p.toplamBoyut, 5680522464 + 918166080 + 639150592 + 639153184 + 3864250304 + 2497281120 + 335304388);
+  assert.deepEqual(p.gorsel, {
+    modelId: 'z-image-turbo-q4k',
+    modelAdi: 'Z-Image Turbo (Q4_K)',
+    program: '${motor}\\gorsel\\sd-cli.exe',
+    dosyalar: {
+      model: path.join(MD, 'z-image-turbo-q4k', 'z_image_turbo-Q4_K.gguf'),
+      metinKodlayici: path.join(MD, 'z-image-turbo-q4k', 'Qwen3-4B-Instruct-2507-Q4_K_M.gguf'),
+      vae: path.join(MD, 'z-image-turbo-q4k', 'ae.safetensors'),
+    },
+    varsayilan: { adim: 8, cfg: 1, genislik: 1024, yukseklik: 1024 },
+    gerekenVramMiB: 6500,
+    ek: [],
+  });
+  assert.deepEqual(p.gorselEksik, []);
+});
+
+test('görsel üretimi isteğe bağlı: dosyası eksikse ya da yerel ayarla kapatılınca plan sohbetle aynı kalır', () => {
+  const k = bundledKatalog();
+  const tam = motorPlani(k, 'K0', { modelDir: MD });
+  // VAE yok: görsel üretimi kapalı, dosyaları pakete/plana girmez, sohbet modelleri etkilenmez
+  const vaeYok = motorPlani(k, 'K0', { modelDir: MD, dosyaVar: (d) => d.ad !== 'ae.safetensors' });
+  assert.equal(vaeYok.gorsel, null);
+  assert.deepEqual(vaeYok.gorselEksik, ['z-image-turbo-q4k\\ae.safetensors']);
+  assert.ok(vaeYok.notlar.some((n) => /görsel üretimi kapalı: Z-Image Turbo \(Q4_K\) dosyaları yok/.test(n)), vaeYok.notlar.join('\n'));
+  assert.deepEqual(vaeYok.eksik, [], 'görsel üretimi eksik rol sayılmaz');
+  assert.ok(!vaeYok.dosyalar.some((d) => d.modelId === 'z-image-turbo-q4k'));
+  assert.equal(vaeYok.ini, tam.ini);
+  assert.deepEqual(vaeYok.motorDosyasi, tam.motorDosyasi);
+  // Yerel ayar: gorselUretim false
+  const kapali = motorPlani(k, 'K0', { modelDir: MD, yerel: parseYerelAyar('{"bicim":1,"gorselUretim":false}') });
+  assert.equal(kapali.gorsel, null);
+  assert.deepEqual(kapali.gorselEksik, []);
+  assert.ok(kapali.notlar.some((n) => n.includes('yerel ayarla kapatıldı')));
+  assert.throws(() => parseYerelAyar('{"bicim":1,"gorselUretim":"hayir"}'), /gorselUretim true ya da false/);
+  // Katalog denetimi: görsel üretim modeli sohbet rolüne verilemez; katman yalnızca görsel üretim modeli gösterebilir
+  const j = JSON.parse(JSON.stringify(k));
+  j.katmanlar[0].gorselUretim = { model: 'qwen3.5-9b-q4km' };
+  assert.throws(() => parseKatalog(JSON.stringify(j)), /K0.gorselUretim: katalogda görsel üretim modeli yok/);
+  const j2 = JSON.parse(JSON.stringify(k));
+  j2.katmanlar[0].roller.ana.model = 'z-image-turbo-q4k';
+  assert.throws(() => parseKatalog(JSON.stringify(j2)), /gorsel-uretim modeli; bu rol sohbet ister/);
+  const j3 = JSON.parse(JSON.stringify(k));
+  delete j3.modeller.find((m: { id: string }) => m.id === 'z-image-turbo-q4k').uretim;
+  assert.throws(() => parseKatalog(JSON.stringify(j3)), /uretim \{ adim, cfg, genislik, yukseklik, gerekenVramMiB \} gerekli/);
+  // .safetensors yalnızca görsel üretim modelinde
+  const j4 = JSON.parse(JSON.stringify(k));
+  j4.modeller[0].dosyalar[0].ad = 'model.safetensors';
+  assert.throws(() => parseKatalog(JSON.stringify(j4)), /geçersiz dosya adı "model.safetensors"/);
 });
 
 test('K1.5 planı (20 GB, RTX 4000 Ada): efor başına model — hızlı 9B, normal 35B-A3B, yüksek Qwen4, derin yoğun 27B', () => {
@@ -126,6 +175,7 @@ test('K1.5 planı (20 GB, RTX 4000 Ada): efor başına model — hızlı 9B, nor
     'qwen3.5-9b-q4km', // hızlı görselsiz: mmproj paketlenmez
     'qwen4-35b-a3b-q4km', 'qwen4-35b-a3b-q4km', 'qwen4-35b-a3b-q4km', // 2 parça + mmproj
     'qwen3.6-27b-q4km', 'gpt-oss-20b', 'qwen3-embedding-0.6b-q8', 'qwen3-reranker-0.6b-q8',
+    'z-image-turbo-q4k', 'z-image-turbo-q4k', 'z-image-turbo-q4k', // görsel üretimi: model + metin kodlayıcı + VAE
   ]);
 });
 

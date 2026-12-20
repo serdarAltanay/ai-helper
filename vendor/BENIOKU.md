@@ -10,6 +10,7 @@ ile verilir ya da depo kökündeki `modeller\` klasörüne konur (git dışında
 | `node/` | Node.js (node.exe, npm, npx) | 24.11.1 win-x64 | nodejs.org | MIT (+ `node/LICENSE`) |
 | `npm.tar` | `package-lock.json`'daki 115 paketin npm önbelleği (tek arşiv; aşağıda) | kilit dosyasıyla aynı | registry.npmjs.org | her paketin kendi lisansı (`app\node_modules\<paket>\LICENSE`) |
 | `motor/llama.cpp-b13007/` | llama-server ve CUDA kitaplıkları (cudart, cublas, cublasLt) | b13007, CUDA 12.4 | github.com/ggml-org/llama.cpp sürümleri | MIT; CUDA kitaplıkları NVIDIA CUDA EULA (uygulamayla dağıtılabilir) |
+| `motor/sd.cpp-master-1278-f5917dd/` | Görsel üretimi: sd-cli ve ggml/Vulkan kitaplıkları (motor paketinde `motor\gorsel\`) | master-1278-f5917dd, Vulkan | github.com/leejet/stable-diffusion.cpp sürümleri | MIT (+ yanındaki `*.txt` lisansları) |
 | `motor/vc-crt/` | VC++ çalışma zamanı DLL'leri (motorun yanına yerel kopya) | 14.50 | Visual Studio `VC\Redist` | Microsoft, uygulamayla dağıtılabilir |
 | `bagimliliklar/` | `vc_redist.x64.exe` | 14.50 | Visual Studio `VC\Redist` | Microsoft, uygulamayla dağıtılabilir |
 | `araclar/llvm/` | clang, clang++, lld, clang-tidy, clangd | 20.1.8 (Visual Studio 2026) | llvm.org | Apache-2.0 (LLVM istisnasıyla) |
@@ -40,8 +41,12 @@ klasöre açar (Node ile gelen npm'in tar modülüyle; ek araç gerekmez), `npm 
 Bir bağımlılığın sürümü değişince (yeni llama.cpp, Node, araçlar) ya da `package-lock.json` değişince:
 
 ```powershell
-node scripts/vendor-hazirla.ts --llama D:\hazirlik\llama-b13007-bin-win-cuda-12.4-x64 --llama-surum b13007 --cuda 12.4 --araclar D:\hazirlik\araclar --araclar-surum 2026.12.15
+node scripts/vendor-hazirla.ts --llama D:\hazirlik\llama-b13007-bin-win-cuda-12.4-x64 --llama-surum b13007 --cuda 12.4 --araclar D:\hazirlik\araclar --araclar-surum 2026.12.15 --sd D:\hazirlik\sd-master-f5917dd-bin-win-vulkan-x64 --sd-surum master-1278-f5917dd
 ```
+
+- `--sd`: görsel üretimi için stable-diffusion.cpp Vulkan yayını (`sd-master-<commit>-bin-win-vulkan-x64.zip` açılmış
+  hâli). Vulkan derlemesi seçildi: CUDA DLL'leri gerektirmez (~90 MB), NVIDIA/AMD/Intel GPU'da çalışır. `sd-server`
+  ve başlatma betikleri alınmaz. Verilmezse görsel üretimi motor paketine girmez (sohbet etkilenmez).
 
 - `--node` verilmezse betiği çalıştıran Node kopyalanır (Node 24 olmalı).
 - `--crt` ve `--vc-redist` verilmezse bu bilgisayardaki Visual Studio'dan alınır.

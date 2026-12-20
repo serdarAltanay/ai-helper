@@ -168,6 +168,33 @@ const migrations: string[] = [
 
   ALTER TABLE backends ADD COLUMN etiket TEXT NOT NULL DEFAULT '';
   `,
+  // 5: sohbet ekleri (görsel ve belge) ve üretilen görseller. Dosyalar <veri>\ekler altında içerik özetiyle durur;
+  //    belgenin okunan metni (parçalar, JSON) burada saklanır. message_id NULL: yüklendi, henüz gönderilmedi.
+  `
+  CREATE TABLE ekler (
+    id              TEXT PRIMARY KEY,
+    owner_ip        TEXT NOT NULL,
+    conversation_id TEXT REFERENCES conversations(id) ON DELETE CASCADE,
+    message_id      INTEGER,
+    ad              TEXT NOT NULL,
+    tur             TEXT NOT NULL CHECK (tur IN ('gorsel', 'belge')),
+    mime            TEXT NOT NULL,
+    boyut           INTEGER NOT NULL,
+    sha256          TEXT NOT NULL,
+    sayfa           INTEGER,
+    karakter        INTEGER,
+    genislik        INTEGER,
+    yukseklik       INTEGER,
+    uyarilar        TEXT NOT NULL DEFAULT '[]',
+    uretilen        INTEGER NOT NULL DEFAULT 0,
+    parcalar        TEXT,
+    created_at      TEXT NOT NULL
+  );
+  CREATE INDEX idx_ekler_mesaj ON ekler(conversation_id, message_id);
+  CREATE INDEX idx_ekler_sha ON ekler(sha256);
+  -- Görsel üretim isteği: {"boyut","adim","tohum","iyilestir"} (düz sohbet mesajında NULL)
+  ALTER TABLE messages ADD COLUMN istek TEXT;
+  `,
 ];
 
 export type Db = DatabaseSync;

@@ -7,7 +7,7 @@
  *   [uzun-dusunme]  durmadan düşünür; POST /v1/chat/completions/control {id, action:"reasoning_end"} gelince yanıta geçer
  *   [durgun]        bir parça gönderir, sonra bağlantıyı açık tutup susar (durma zaman aşımı denemesi)
  *   [kopma]         birkaç parçadan sonra bağlantıyı koparır
- *   [yavas]         kısa yanıtı yavaş (parça başına 100 ms) gönderir (kuyruk denemesi)
+ *   [yavas]         kısa yanıtı yavaş (15 parça, parça başına 100 ms) gönderir (kuyruk denemesi)
  * llama-server benzeri uçlar: GET /props, GET /models (router biçimi), POST /models/load | /models/unload.
  * models_max > 0: router gibi, sohbet isteği gelen model yüklenir, sınır aşılırsa diğerleri boşaltılır
  * (Gateway'in aynı router'da model değişimi beklemesini denemek için; 0 = durumlar yalnızca load/unload ile değişir).
@@ -307,10 +307,23 @@ export interface MockSecenekleri {
   nCtx?: number;
   /** Router modunda bellekte aynı anda en çok kaç model; 0 = istekler model durumunu değiştirmez. */
   modelsMax?: number;
+  /**
+   * Görsel girdi: router'da görsel destekli model adları, tek modelde true/false. Verilmezse eski davranış (bilgi yok,
+   * görsel kabul edilir). Destek yoksa görselli istek llama-server gibi 500 "image input is not supported" alır.
+   */
+  gorsel?: string[] | boolean;
+  /** Görsel desteği /models ve /props'ta bildirilmez (eski llama-server) ama yine uygulanır. */
+  gorselBilgisiGizli?: boolean;
   sessiz?: boolean;
 }
 
-function createMockServer(o: Required<Omit<MockSecenekleri, 'port' | 'sessiz'>>, istekler: MockIstek[], kontroller: MockLlm['kontroller']): Server {
+function createMockServer(
+  o: Required<Omit<MockSecenekleri, 'port' | 'sessiz' | 'gorsel' | 'gorselBilgisiGizli'>> & { gorsel?: string[] | boolean; gorselBilgisiGizli?: boolean },
+  istekler: MockIstek[],
+  kontroller: MockLlm['kontroller'],
+): Server {
+  const gorselVar = (model: string | undefined): boolean | null =>
+    o.gorsel === undefined ? null : typeof o.gorsel === 'boolean' ? o.gorsel : o.gorsel.includes(model ?? 'mock-model');
   const delay = o.tokenDelayMs;
   /** Süren akışlar: control isteğiyle düşünmesi bitirilebilir. */
   const aktif = new Map<string, { dusunmeBitti: boolean }>();
@@ -335,7 +348,8 @@ function createMockServer(o: Required<Omit<MockSecenekleri, 'port' | 'sessiz'>>,
     if (req.method === 'GET' && (url === '/props' || url.startsWith('/props?'))) {
       const model = new URL(url, 'http://x').searchParams.get('model');
       if (o.mod === 'router' && !model) return json(res, 400, { error: { message: 'router modunda model gerekli' } });
-      return json(res, 200, { default_generation_settings: { n_ctx: o.nCtx }, model_path: model ?? 'mock-model.gguf' });
+      const g = o.gorselBilgisiGizli ? null : gorselVar(model ?? undefined);
+      return json(res, 200, { default_generation_settings: { n_ctx: o.nCtx }, model_path: model ?? 'mock-model.gguf', ...(g !== null ? { modalities: { vision: g } } : {}) });
     }
     if (req.method === 'GET' && url === '/models') {
       if (o.mod === 'tek') return json(res, 200, { object: 'list', data: [{ id: 'mock-model', object: 'model', owned_by: 'mock', meta: { n_ctx_train: 262144 } }] });
@@ -347,6 +361,7 @@ function createMockServer(o: Required<Omit<MockSecenekleri, 'port' | 'sessiz'>>,
           owned_by: 'llamacpp',
           status: { value },
           memory: { effective: { n_ctx: id === 'mock-buyuk' ? o.nCtx * 4 : o.nCtx } },
+          ...(gorselVar(id) !== null && !o.gorselBilgisiGizli ? { architecture: { input_modalities: gorselVar(id) ? ['text', 'image'] : ['text'] } } : {}),
         })),
       });
     }
@@ -410,7 +425,19 @@ function createMockServer(o: Required<Omit<MockSecenekleri, 'port' | 'sessiz'>>,
         tools?: { function: { name: string } }[];
       };
       const messages = body.messages ?? [];
-      const lastUser = String([...messages].reverse().find((m) => m.role === 'user')?.content ?? '');
+      // Görselli mesaj (OpenAI içerik parçaları): metin parçaları birleşir, görseller sayılır.
+      let gorselSayisi = 0;
+      for (const m of messages) {
+        if (!Array.isArray(m.content)) continue;
+        const parts = m.content as unknown as { type: string; text?: string }[];
+        gorselSayisi += parts.filter((p) => p.type === 'image_url').length;
+        (m as { content: string | null }).content = parts.filter((p) => p.type === 'text').map((p) => p.text ?? '').join('\n');
+      }
+      if (gorselSayisi && gorselVar(body.model) === false) {
+        return json(res, 500, { error: { code: 500, message: 'image input is not supported - hint: if this is unexpected, you may need to provide the mmproj', type: 'server_error' } });
+      }
+      const sonKullanici = String([...messages].reverse().find((m) => m.role === 'user')?.content ?? '');
+      const lastUser = gorselSayisi ? `[${gorselSayisi} görsel] ${sonKullanici}` : sonKullanici;
       const id = `chatcmpl-mock-${Date.now()}-${++sira}`;
       const created = Math.floor(Date.now() / 1000);
 
@@ -506,7 +533,8 @@ function createMockServer(o: Required<Omit<MockSecenekleri, 'port' | 'sessiz'>>,
         return;
       }
       if (lastUser.includes('[yavas]')) {
-        for (let i = 1; i <= 10; i++) {
+        // 1,5 sn: kuyrukta bekleyen isteğin bekleme süresi denetim kaydına düşecek kadar (> 1 sn) uzun
+        for (let i = 1; i <= 15; i++) {
           if (closed) return;
           send({ content: `parça${i} ` });
           await sleep(100);
@@ -534,7 +562,11 @@ function createMockServer(o: Required<Omit<MockSecenekleri, 'port' | 'sessiz'>>,
 export async function startMockLlm(opts: MockSecenekleri = {}): Promise<MockLlm> {
   const istekler: MockIstek[] = [];
   const kontroller: MockLlm['kontroller'] = [];
-  const server = createMockServer({ tokenDelayMs: opts.tokenDelayMs ?? 18, mod: opts.mod ?? 'router', nCtx: opts.nCtx ?? 32768, modelsMax: opts.modelsMax ?? 0 }, istekler, kontroller);
+  const server = createMockServer(
+    { tokenDelayMs: opts.tokenDelayMs ?? 18, mod: opts.mod ?? 'router', nCtx: opts.nCtx ?? 32768, modelsMax: opts.modelsMax ?? 0, gorsel: opts.gorsel, gorselBilgisiGizli: opts.gorselBilgisiGizli },
+    istekler,
+    kontroller,
+  );
   await new Promise<void>((resolve, reject) => {
     server.once('error', reject);
     server.listen(opts.port ?? 0, '127.0.0.1', () => resolve());

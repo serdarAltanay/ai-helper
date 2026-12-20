@@ -4,6 +4,9 @@
 //   - motor.json: router + embedding + rerank süreçleri (denetleyici çalıştırır, motor.ts)
 //   - Gateway'e tanımlanacak model sunucuları ve profil zincirleri (kurulum Yönetim API'siyle yazar)
 //
+//   - plan.json'daki "gorsel" bölümü: metinden görsel üretimi (stable-diffusion.cpp, motor paketindeki gorsel\sd-cli.exe);
+//     dosyaları yoksa görsel üretimi kapalıdır, sohbet etkilenmez
+//
 // Model dosyaları <model klasörü>\<model kimliği>\<dosya> düzeninde durur (aynı adlı mmproj-F16.gguf'lar çakışmasın).
 // GPU yerleşimini llama-server'ın --fit seçeneği yapar (varsayılan açık): bağlam uzunluğu sabit verilir, katman ve
 // MoE uzmanları belleğe sığmayınca kendiliğinden RAM'e taşınır. Böylece aynı katalog farklı PC'lerde çalışır.
@@ -15,7 +18,7 @@ import type { Donanim } from './donanim.ts';
 import type { Install } from './layout.ts';
 import type { MotorTanimi } from './motor.ts';
 
-export type ModelTuru = 'sohbet' | 'embedding' | 'rerank';
+export type ModelTuru = 'sohbet' | 'embedding' | 'rerank' | 'gorsel-uretim';
 /**
  * Sohbet rolleri ve eforlar: ana = normal (sohbet/ajan) · hizli = hızlı efor (yoksa ana, düşünme kapalı) ·
  * yuksek = yüksek efor (yoksa ana) · derin = derin efor (yoksa ana) · yedek = farklı aile, zincirde ana'dan sonra.
@@ -28,8 +31,11 @@ const KV = ['f16', 'q8_0', 'q4_0'] as const;
 
 export interface KatalogDosya {
   ad: string;
-  /** model: yüklenen dosya (parçalıysa ilk parça) · mmproj: görsel kodlayıcı · parca: bölünmüş GGUF'un diğer parçaları */
-  rol: 'model' | 'mmproj' | 'parca';
+  /**
+   * model: yüklenen dosya (parçalıysa ilk parça) · mmproj: görsel kodlayıcı · parca: bölünmüş GGUF'un diğer parçaları ·
+   * metin-kodlayici / vae: görsel üretim modelinin metin kodlayıcısı ve görüntü çözücüsü
+   */
+  rol: 'model' | 'mmproj' | 'parca' | 'metin-kodlayici' | 'vae';
   boyut: number;
   sha256: string | null;
 }
@@ -49,7 +55,20 @@ export interface KatalogModel {
   boyutYaklasik?: boolean;
   dosyalar: KatalogDosya[];
   ornekleme: Record<string, number>;
+  /** Görsel üretim modelinin (tur gorsel-uretim) sd-cli varsayılanları */
+  uretim?: GorselUretimAyari;
   not?: string;
+}
+
+export interface GorselUretimAyari {
+  adim: number;
+  cfg: number;
+  genislik: number;
+  yukseklik: number;
+  /** Üretim için GPU'da gereken boş bellek; yoksa dil modeli üretim süresince boşaltılır (Gateway). */
+  gerekenVramMiB: number;
+  /** sd-cli'ye eklenecek argümanlar */
+  ek?: string[];
 }
 
 export interface RolAyari {
@@ -80,6 +99,8 @@ export interface Katman {
   fitPayiMiB?: number;
   dogrulandi: boolean;
   roller: { ana: RolAyari; hizli?: RolAyari; yuksek?: RolAyari; derin?: KatmanRolu; yedek?: RolAyari; embedding: RolAyari; rerank: RolAyari };
+  /** Metinden görsel üretimi modeli (tur gorsel-uretim). Dosyaları yoksa görsel üretimi kapalıdır. */
+  gorselUretim?: { model: string };
   alternatifler?: string[];
   notlar?: string[];
 }
@@ -108,15 +129,24 @@ export function parseKatalog(text: string, kaynak = 'katalog.json'): Katalog {
   for (const m of k.modeller) {
     if (!m || typeof m.id !== 'string' || !ID.test(m.id)) throw bad(`geçersiz model kimliği: ${JSON.stringify(m?.id)}`);
     if (models.has(m.id)) throw bad(`model kimliği iki kez kullanılmış: ${m.id}`);
-    if (!['sohbet', 'embedding', 'rerank'].includes(m.tur)) throw bad(`${m.id}: tur sohbet | embedding | rerank olmalı.`);
+    if (!['sohbet', 'embedding', 'rerank', 'gorsel-uretim'].includes(m.tur)) throw bad(`${m.id}: tur sohbet | embedding | rerank | gorsel-uretim olmalı.`);
+    const uretimMi = m.tur === 'gorsel-uretim';
+    const dosyaRolleri: KatalogDosya['rol'][] = uretimMi ? ['model', 'metin-kodlayici', 'vae'] : ['model', 'mmproj', 'parca'];
     if (!Array.isArray(m.dosyalar) || m.dosyalar.filter((d) => d.rol === 'model').length !== 1) throw bad(`${m.id}: tam olarak bir "model" dosyası olmalı.`);
     for (const d of m.dosyalar) {
-      if (typeof d.ad !== 'string' || !/^[\w.+-]+\.gguf$/i.test(d.ad)) throw bad(`${m.id}: geçersiz dosya adı ${JSON.stringify(d.ad)}`);
-      if (!['model', 'mmproj', 'parca'].includes(d.rol)) throw bad(`${m.id}/${d.ad}: rol model | mmproj | parca olmalı.`);
+      if (typeof d.ad !== 'string' || !(uretimMi ? /^[\w.+-]+\.(gguf|safetensors)$/i : /^[\w.+-]+\.gguf$/i).test(d.ad)) throw bad(`${m.id}: geçersiz dosya adı ${JSON.stringify(d.ad)}`);
+      if (!dosyaRolleri.includes(d.rol)) throw bad(`${m.id}/${d.ad}: rol ${dosyaRolleri.join(' | ')} olmalı.`);
       if (!Number.isInteger(d.boyut) || d.boyut <= 0) throw bad(`${m.id}/${d.ad}: boyut pozitif tam sayı olmalı.`);
       if (d.sha256 !== null && !/^[0-9a-f]{64}$/.test(d.sha256)) throw bad(`${m.id}/${d.ad}: sha256 64 onaltılık karakter ya da null olmalı.`);
     }
-    if (!Number.isInteger(m.yerelBaglam) || m.yerelBaglam <= 0) throw bad(`${m.id}: yerelBaglam pozitif tam sayı olmalı.`);
+    if (uretimMi) {
+      const u = m.uretim;
+      const pozitif = (x: unknown) => Number.isInteger(x) && (x as number) > 0;
+      if (!u || ![u.adim, u.genislik, u.yukseklik, u.gerekenVramMiB].every(pozitif) || !(typeof u.cfg === 'number' && u.cfg > 0)) {
+        throw bad(`${m.id}: uretim { adim, cfg, genislik, yukseklik, gerekenVramMiB } gerekli.`);
+      }
+      if (u.ek !== undefined && (!Array.isArray(u.ek) || !u.ek.every((x) => typeof x === 'string'))) throw bad(`${m.id}: uretim.ek metin dizisi olmalı.`);
+    } else if (!Number.isInteger(m.yerelBaglam) || m.yerelBaglam <= 0) throw bad(`${m.id}: yerelBaglam pozitif tam sayı olmalı.`);
     models.set(m.id, m);
   }
   const tiers = new Set<string>();
@@ -128,6 +158,9 @@ export function parseKatalog(text: string, kaynak = 'katalog.json'): Katalog {
     if (!Number.isInteger(t.modelsMax) || t.modelsMax < 1) throw bad(`${t.ad}: modelsMax en az 1 olmalı.`);
     if (t.fitPayiMiB !== undefined && !(Number.isInteger(t.fitPayiMiB) && t.fitPayiMiB >= 0 && t.fitPayiMiB <= 16384)) throw bad(`${t.ad}: fitPayiMiB 0–16384 olmalı.`);
     for (const r of ['ana', 'embedding', 'rerank'] as const) if (!t.roller?.[r]) throw bad(`${t.ad}: "${r}" rolü gerekli.`);
+    if (t.gorselUretim !== undefined && models.get(t.gorselUretim?.model)?.tur !== 'gorsel-uretim') {
+      throw bad(`${t.ad}.gorselUretim: katalogda görsel üretim modeli yok: ${JSON.stringify(t.gorselUretim?.model)}`);
+    }
     for (const r of ROLLER) {
       const ra = t.roller[r];
       if (!ra) continue;
@@ -204,6 +237,11 @@ export interface YerelAyar {
   /** Bütün sohbet modellerine (ön ayarın [*] bölümü) ek ayarlar */
   genel?: Record<string, EkDeger>;
   roller?: Partial<Record<RolAdi, YerelRolAyari>>;
+  /**
+   * false: görsel üretimi kapalı (dosyaları kurulu olsa da). GPU'su dil modeline yetmeyen çok kullanıcılı sunucuda
+   * görsel üretimi sohbet modelini bir dakika kadar boşaltır; bunu istemeyen yönetici kapatır.
+   */
+  gorselUretim?: boolean;
 }
 export const YEREL_AYAR_DOSYASI = 'yerel-ayar.json';
 
@@ -240,6 +278,7 @@ export function parseYerelAyar(text: string, kaynak = YEREL_AYAR_DOSYASI): Yerel
   if (!tam(y.modelsMax, 1, 8)) throw bad('modelsMax 1–8 olmalı.');
   if (!tam(y.bellekPayiMiB, 0, 1048576)) throw bad('bellekPayiMiB 0–1048576 olmalı.');
   if (!tam(y.motorPortu, 1024, 65533)) throw bad('motorPortu 1024–65533 arasında tam sayı olmalı (router bu port, embedding +1, rerank +2).');
+  if (y.gorselUretim !== undefined && typeof y.gorselUretim !== 'boolean') throw bad('gorselUretim true ya da false olmalı.');
   ekDenetle(y.genel, 'genel', bad);
   if (y.roller !== undefined && (!y.roller || typeof y.roller !== 'object')) throw bad('roller nesne olmalı.');
   for (const [r, ra] of Object.entries(y.roller ?? {})) {
@@ -341,8 +380,26 @@ export interface MotorPlani {
   eksik: EksikModel[];
   /** Eksik modeller yüzünden yapılan değişiklikler (ör. ana'nın yerine geçen model, kapanan görsel girdi). */
   notlar: string[];
+  /** Metinden görsel üretimi (plan.json'a yazılır, Gateway okur); katmanda yoksa, kapatıldıysa ya da dosyası eksikse null. */
+  gorsel: GorselPlanBolumu | null;
+  /** Görsel üretim modelinin bulunmayan dosyaları (model kimliği\dosya). */
+  gorselEksik: string[];
   dosyalar: PlanDosyasi[];
   toplamBoyut: number;
+}
+
+/** Motor paketinde sd-cli'nin yeri; ${motor} = kurulu motor klasörü (Gateway'e denetleyici YONGA_MOTOR_DIR ile verir). */
+export const GORSEL_PROGRAMI = '${motor}\\gorsel\\sd-cli.exe';
+
+/** plan.json'daki "gorsel" bölümü: Gateway'deki GorselPlani (apps/gateway/src/gorsel-uretim.ts). */
+export interface GorselPlanBolumu {
+  modelId: string;
+  modelAdi: string;
+  program: string;
+  dosyalar: { model: string; metinKodlayici: string | null; vae: string | null };
+  varsayilan: { adim: number; cfg: number; genislik: number; yukseklik: number };
+  gerekenVramMiB: number;
+  ek: string[];
 }
 
 /** Ana modelin dosyası yoksa yerine geçecek rollerin sırası (en güçlü genel modelden başlayarak). */
@@ -597,6 +654,31 @@ export function motorPlani(k: Katalog, katmanAdi: string, o: PlanSecenekleri): M
     ...[aux('embedding', ports.embedding), aux('rerank', ports.rerank)].filter((x): x is Partial<MotorTanimi> => x !== null),
   ];
 
+  // --- görsel üretimi (isteğe bağlı; ayrı süreç, Gateway her istekte çalıştırır): dosyaları yoksa kapalı
+  let gorsel: GorselPlanBolumu | null = null;
+  let gorselEksik: string[] = [];
+  if (t.gorselUretim && o.yerel?.gorselUretim === false) {
+    notlar.push('görsel üretimi yerel ayarla kapatıldı (yerel-ayar.json: "gorselUretim": false)');
+  } else if (t.gorselUretim) {
+    const m = findModel(k, t.gorselUretim.model);
+    gorselEksik = yoklar(m, ['model', 'metin-kodlayici', 'vae']);
+    if (gorselEksik.length) {
+      notlar.push(`görsel üretimi kapalı: ${m.ad} dosyaları yok (${gorselEksik.join(', ')})`);
+    } else {
+      take(m.id);
+      const u = m.uretim!;
+      gorsel = {
+        modelId: m.id,
+        modelAdi: m.ad,
+        program: GORSEL_PROGRAMI,
+        dosyalar: { model: modelFile(o.modelDir, m)!, metinKodlayici: modelFile(o.modelDir, m, 'metin-kodlayici'), vae: modelFile(o.modelDir, m, 'vae') },
+        varsayilan: { adim: u.adim, cfg: u.cfg, genislik: u.genislik, yukseklik: u.yukseklik },
+        gerekenVramMiB: u.gerekenVramMiB,
+        ek: u.ek ?? [],
+      };
+    }
+  }
+
   const dosyalar: PlanDosyasi[] = [];
   for (const m of used.values()) {
     for (const d of m.dosyalar) {
@@ -612,6 +694,8 @@ export function motorPlani(k: Katalog, katmanAdi: string, o: PlanSecenekleri): M
     roller,
     eksik,
     notlar,
+    gorsel,
+    gorselEksik,
     dosyalar,
     toplamBoyut: dosyalar.reduce((s, d) => s + d.boyut, 0),
   };

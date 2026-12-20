@@ -53,8 +53,9 @@ export function ModelPicker({ value, onChange, efor, disabled }: Props) {
     };
   }, []);
 
-  // Eski Gateway ya da tek model: seçici gereksiz
-  if (!models || (models.length < 2 && !value)) return null;
+  // Eski Gateway (liste yok) ya da hiç model yok: seçici gereksiz. Tek model olsa da gösterilir: hangi modelin
+  // çalıştığı görünsün.
+  if (!models || (models.length === 0 && !value)) return null;
 
   const auto = models.find((m) => m.eforlar.includes(efor));
   const selected = value ? models.find((m) => m.ad === value) : undefined;
@@ -69,7 +70,7 @@ export function ModelPicker({ value, onChange, efor, disabled }: Props) {
       title={
         value
           ? `Elle seçilen model: ${selected?.etiket ?? value}. Her eforda önce bu model denenir; düşünme süresi efordan gelir.`
-          : `Otomatik: efora göre model${auto ? ` (şu an ${auto.etiket})` : ''}`
+          : `Otomatik: efora göre model${auto ? ` (şu an ${auto.etiket})` : ''}. "görsel" işaretli modeller görsel okuyabilir.`
       }
       onChange={(e) => onChange(e.target.value || null)}
     >
@@ -77,6 +78,7 @@ export function ModelPicker({ value, onChange, efor, disabled }: Props) {
       {models.map((m) => (
         <option key={m.ad} value={m.ad}>
           {m.etiket}
+          {m.gorsel ? ' · görsel' : ''}
           {m.durum === 'down' ? ' (yanıt vermiyor)' : ''}
         </option>
       ))}

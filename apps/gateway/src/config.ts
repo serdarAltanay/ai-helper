@@ -33,6 +33,15 @@ export interface GatewayConfig {
   backupDir: string;
   /** Kaç günlük yedek tutulacağı (0: günlük yedek kapalı). */
   backupKeepDays: number;
+  /**
+   * Görsel üretimi planı: "gorsel" bölümü olan JSON (kurulumun yazdığı sunucu\motor\plan.json). Boşsa
+   * <supervisorDir>\motor\plan.json. Dosya ya da bölüm yoksa görsel üretimi kapalıdır.
+   */
+  gorselPlan: string;
+  /** Plandaki ${motor} yer tutucusu: kurulu motor klasörü (denetleyici YONGA_MOTOR_DIR ile verir). */
+  motorDir: string;
+  /** Görsel üretiminin en uzun süresi. */
+  gorselZamanAsimiSn: number;
 }
 
 const defaults: GatewayConfig = {
@@ -51,6 +60,9 @@ const defaults: GatewayConfig = {
   appName: 'Yonga',
   backupDir: '',
   backupKeepDays: 14,
+  gorselPlan: '',
+  motorDir: '',
+  gorselZamanAsimiSn: 900,
 };
 
 /**
@@ -73,6 +85,7 @@ export function loadConfig(): GatewayConfig {
   if (process.env.YONGA_PORT) cfg.port = Number(process.env.YONGA_PORT);
   if (process.env.YONGA_DATA_DIR) cfg.dataDir = process.env.YONGA_DATA_DIR;
   if (process.env.YONGA_WEB_DIST) cfg.webDist = process.env.YONGA_WEB_DIST;
+  if (process.env.YONGA_MOTOR_DIR) cfg.motorDir = process.env.YONGA_MOTOR_DIR;
   return finalize(cfg);
 }
 
@@ -86,5 +99,6 @@ function finalize(cfg: GatewayConfig): GatewayConfig {
   cfg.backupDir = cfg.backupDir ? resolve(cfg.backupDir) : resolve(cfg.dataDir, 'yedekler');
   cfg.webDist = resolve(cfg.webDist);
   cfg.supervisorDir = resolve(cfg.supervisorDir || '.');
+  cfg.gorselPlan = resolve(cfg.gorselPlan || resolve(cfg.supervisorDir, 'motor', 'plan.json'));
   return cfg;
 }

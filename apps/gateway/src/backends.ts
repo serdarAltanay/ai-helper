@@ -3,7 +3,7 @@ import type { Db } from './db.ts';
 import { tx } from './db.ts';
 import { Kuyruk, type Oncelik } from './kuyruk.ts';
 import { DusunmeBekcisi, guardBody } from './akis.ts';
-import { BaglamOnbellegi, loadedModels, rootOf } from './baglam.ts';
+import { BaglamOnbellegi, detectVision, loadedModels, Onbellek, rootOf } from './baglam.ts';
 import { parseAyarlar, prepareRequest, PROFIL_EFORU } from './profil.ts';
 
 export interface BackendRow {
@@ -82,6 +82,9 @@ function describeError(err: unknown): string {
   return e?.cause?.code ?? e?.cause?.message ?? e?.message ?? String(err);
 }
 
+/** llama-server'ın görsel girdisi olmayan modele görsel gönderilince verdiği hata. */
+export const GORSEL_DESTEKSIZ = /image input is not supported|mmproj|multimodal (?:is )?not (?:supported|enabled)|does not support (?:image|vision)/i;
+
 const PROFILE_ORDER: ProfileId[] = ['sohbet', 'ajan', 'hizli', 'yuksek', 'derin', 'embedding', 'rerank'];
 /** Model seçicide listelenen sunucular bu profillerin zincirinden gelir (embedding/rerank sunucuları seçilmez). */
 export const SOHBET_PROFILLERI: ProfileId[] = ['hizli', 'sohbet', 'ajan', 'yuksek', 'derin'];
@@ -104,6 +107,8 @@ export class BackendRegistry {
   private timer: NodeJS.Timeout | null = null;
   readonly kuyruk = new Kuyruk((hat) => this.yukluModeller(hat));
   readonly baglam = new BaglamOnbellegi();
+  /** Görsel girdi desteği (mmproj); bilinmiyorsa null. */
+  readonly gorsel = new Onbellek<boolean>((t) => detectVision(t));
   /** Düşünme bütçesi nedeniyle kesilen akış sayısı (yönetim/test için). */
   dusunmeKesilen = 0;
 
@@ -235,7 +240,10 @@ export class BackendRegistry {
         eforlar: EFOR_SIRASI.filter((e) => eforlar.has(e)),
         durum: this.health.get(r.id)?.status ?? 'unknown',
         baglam: r.context_length && r.context_length > 0 ? r.context_length : this.baglam.cached(r),
+        gorsel: this.gorsel.cached(r),
       });
+      // Bir sonraki listede görsel bilgisi hazır olsun (istek atmayan önbellek okuması yukarıda).
+      if (this.gorsel.cached(r) === null) void this.gorsel.get(r);
     }
     // Varsayılanı olan modeller efor sırasıyla, kalanlar adla
     const rank = (m: SecilebilirModel) => (m.eforlar.length ? EFOR_SIRASI.indexOf(m.eforlar[0]!) : EFOR_SIRASI.length);
@@ -275,6 +283,35 @@ export class BackendRegistry {
   forget(id: number): void {
     this.health.delete(id);
     this.baglam.forget(id);
+    this.gorsel.forget(id);
+  }
+
+  /** Sunucunun bağlam uzunluğu: elle girilen, yoksa llama-server'dan okunan; bilinmiyorsa null. */
+  async sunucuBaglami(b: BackendRow): Promise<number | null> {
+    if (b.context_length && b.context_length > 0) return b.context_length;
+    return this.baglam.get(b);
+  }
+
+  /**
+   * Görsel içeren istek için sunucu seçimi: önce seçilen sunucu, sonra profilin zinciri, sonra elle seçilebilen
+   * diğer sohbet modelleri. Görsel desteği kesin olan ilk sağlıklı sunucu; yoksa desteği bilinmeyen ilk sunucu
+   * (denenir); hiçbiri yoksa null.
+   */
+  async gorselSunucusu(profileId: ProfileId, secilen: BackendRow | null): Promise<{ sunucu: BackendRow; kesin: boolean } | null> {
+    const sira: BackendRow[] = [];
+    const ekle = (r: BackendRow | null | undefined) => {
+      if (r && r.enabled && !sira.some((x) => x.id === r.id)) sira.push(r);
+    };
+    ekle(secilen);
+    for (const r of this.candidates(profileId)) ekle(r);
+    const adlar = new Set(this.secilebilirModeller().map((m) => m.ad));
+    for (const r of this.rows()) if (adlar.has(r.name)) ekle(r);
+    const durumlar = await Promise.all(sira.map((r) => this.gorsel.get(r)));
+    const saglikli = (r: BackendRow) => this.health.get(r.id)?.status !== 'down';
+    const kesin = sira.find((r, i) => durumlar[i] === true && saglikli(r)) ?? sira.find((r, i) => durumlar[i] === true);
+    if (kesin) return { sunucu: kesin, kesin: true };
+    const belirsiz = sira.find((r, i) => durumlar[i] === null && saglikli(r));
+    return belirsiz ? { sunucu: belirsiz, kesin: false } : null;
   }
 
   async check(b: BackendRow): Promise<Backend> {
@@ -285,6 +322,7 @@ export class BackendRegistry {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       this.mark(b.id, 'up', Math.round(performance.now() - t0), null);
       if (!b.context_length) void this.baglam.get(b);
+      if (this.gorsel.cached(b) === null) void this.gorsel.get(b);
     } catch (err) {
       this.mark(b.id, 'down', null, describeError(err));
     }
@@ -358,7 +396,10 @@ export class BackendRegistry {
           const text = (await response.text().catch(() => '')).slice(0, 200);
           release();
           attempts.push(`${b.name}: HTTP ${response.status} ${text}`.trim());
-          if (response.status !== 429) this.mark(b.id, 'down', null, `HTTP ${response.status}`);
+          // Görsel desteği olmayan modele görsel gitti: sunucu sağlam, yalnızca bu istek için uygun değil.
+          const yetenek = GORSEL_DESTEKSIZ.test(text);
+          if (yetenek) this.gorsel.set(b, false);
+          if (response.status !== 429 && !yetenek) this.mark(b.id, 'down', null, `HTTP ${response.status}`);
           continue;
         }
         const akis = (response.headers.get('content-type') ?? '').includes('text/event-stream');

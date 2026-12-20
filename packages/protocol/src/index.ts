@@ -124,6 +124,8 @@ export interface SecilebilirModel {
   durum: BackendStatus;
   /** Bağlam uzunluğu (elle girilen ya da llama-server'dan okunan); bilinmiyorsa null. */
   baglam: number | null;
+  /** Görsel girdi (llama.cpp'de mmproj): true/false; henüz öğrenilemediyse null. */
+  gorsel: boolean | null;
 }
 
 /** Profil = sıralı yedek zinciri. İlk sağlıklı uç nokta kullanılır. */
@@ -173,6 +175,69 @@ export interface ChatMessage {
   incomplete: boolean;
   /** Yanıta bağlam olarak verilen doküman parçaları (yalnızca assistant; koleksiyon seçiliyse). */
   sources: ChatSource[] | null;
+  /** Kullanıcının eklediği görsel/belgeler ya da (assistant) üretilen görseller. */
+  ekler: EkBilgisi[];
+  /** Kullanıcı mesajı bir görsel üretim isteğiyse ayarları (yeniden üretmede kullanılır); değilse null. */
+  gorselIstegi: Omit<GorselIstegi, 'istem'> | null;
+}
+
+/**
+ * Sohbete eklenen dosya. Görsel: görsel destekli modele (mmproj) verilir. Belge: metni okunur ve sohbet boyunca
+ * modele verilir (uzunsa soruyla ilgili bölümleri). Üretilen görseller de ek olarak saklanır (uretilen: true).
+ */
+export interface EkBilgisi {
+  id: string;
+  ad: string;
+  tur: 'gorsel' | 'belge';
+  mime: string;
+  boyut: number;
+  /** Belge: PDF sayfa sayısı (diğerlerinde null). */
+  sayfa: number | null;
+  /** Belge: okunan metnin uzunluğu (karakter). */
+  karakter: number | null;
+  /** Görsel boyutu (piksel). */
+  genislik: number | null;
+  yukseklik: number | null;
+  /** Okuma uyarıları (taranmış sayfa, kesilen metin vb.). */
+  uyarilar: string[];
+  /** Görsel üretimiyle oluşturuldu. */
+  uretilen: boolean;
+}
+
+/** GET /api/gorsel-uretim: sohbette görsel üretimi yapılabilir mi. */
+export interface GorselUretimDurumu {
+  kullanilabilir: boolean;
+  /** Kullanılamıyorsa nedeni (kullanıcıya gösterilir). */
+  neden: string | null;
+  /** Üretim modelinin adı (ör. "Z-Image-Turbo Q4_K"). */
+  model: string | null;
+  boyutlar: GorselBoyutu[];
+  varsayilanAdim: number;
+  /** Şu an üretim sürüyor ya da sırada bekleyen var. */
+  mesgul: boolean;
+}
+
+export interface GorselBoyutu {
+  /** kare | yatay | dikey | genis */
+  ad: string;
+  etiket: string;
+  genislik: number;
+  yukseklik: number;
+}
+
+/** POST /api/conversations/:id/gorsel */
+export interface GorselIstegi {
+  /** Kullanıcının tarifi (Türkçe olabilir). */
+  istem: string;
+  /** GorselBoyutu.ad; verilmezse kare. */
+  boyut?: string;
+  adim?: number;
+  /** Tekrarlanabilir sonuç için; verilmezse rastgele. */
+  tohum?: number;
+  /** Tarifi dil modeline ayrıntılı (İngilizce) görsel istemine çevirt (varsayılan: açık, dil modeli varsa). */
+  iyilestir?: boolean;
+  /** Elle seçilen model (istem iyileştirme için). */
+  model?: string | null;
 }
 
 export interface Conversation extends ConversationSummary {
@@ -191,7 +256,15 @@ export type ChatStreamEvent =
   | { type: 'done'; messageId: number; title: string }
   | { type: 'error'; message: string }
   /** Model sunucusu meşgul: istek Gateway kuyruğunda bekliyor (start'tan önce, neden değiştikçe). */
-  | { type: 'bekliyor'; message: string };
+  | { type: 'bekliyor'; message: string }
+  /** Bilgi notu (ör. görsel için görsel destekli model seçildi, belge uzun olduğu için ilgili bölümler verildi). */
+  | { type: 'not'; message: string }
+  /** Görsel üretiminin aşaması; adım/toplam yalnızca örnekleme sırasında. */
+  | { type: 'gorsel-ilerleme'; asama: GorselAsamasi; mesaj: string; adim: number | null; toplam: number | null }
+  /** Üretilen görsel (asistan mesajının eki); istem modele verilen son metin, metin asistan mesajına yazılan özet. */
+  | { type: 'gorsel'; ek: EkBilgisi; istem: string; metin: string };
+
+export type GorselAsamasi = 'sira' | 'istem' | 'hazirlik' | 'uretim' | 'cozme' | 'bitti';
 
 export interface AuditEntry {
   id: number;

@@ -1,4 +1,4 @@
-export type DocKind = 'pdf' | 'docx' | 'xlsx' | 'md' | 'txt';
+export type DocKind = 'pdf' | 'docx' | 'xlsx' | 'md' | 'txt' | 'html';
 
 /**
  * Dokümanın bir parçası: PDF'te bir sayfa, XLSX'te bir çalışma sayfası, diğerlerinde dokümanın tamamı.

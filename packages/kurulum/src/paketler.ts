@@ -87,17 +87,31 @@ function freshDir(dir: string, overwrite: boolean): void {
 
 // ------------------------------------------------------------------ motor paketi
 
-/** b13007 + cuda 12.4 → "13007.124"; cpu → "13007.0"; vulkan → "13007.1" (sürüm karşılaştırması için sayısal). */
+/**
+ * b13007 + cuda 12.4 → "13007.124"; cpu → "13007.0"; vulkan → "13007.1" (sürüm karşılaştırması için sayısal).
+ * Görsel üretimi (sd.cpp master-1278-…) da varsa üçüncü parça: "13007.124.1278".
+ */
 export function engineVersion(m: EngineMeta): string {
   const n = /^b?(\d+)$/.exec(m.llamaCpp)?.[1];
   if (!n) throw new PackageError(`llama.cpp sürüm etiketi tanınmadı: ${m.llamaCpp} (ör. b13007)`);
+  const sd = m.sd ? `.${sdDerlemeNo(m.sd)}` : '';
   if (m.arka === 'cuda') {
     const c = /^(\d+)\.(\d)$/.exec(m.cuda ?? '');
     if (!c) throw new PackageError(`CUDA derlemesi için --cuda <sürüm> verin (ör. 12.4).`);
-    return `${n}.${c[1]}${c[2]}`;
+    return `${n}.${c[1]}${c[2]}${sd}`;
   }
-  return `${n}.${m.arka === 'cpu' ? 0 : 1}`;
+  return `${n}.${m.arka === 'cpu' ? 0 : 1}${sd}`;
 }
+
+/** stable-diffusion.cpp sürüm etiketi (master-1278-f5917dd) → derleme numarası (1278). */
+export function sdDerlemeNo(etiket: string): number {
+  const n = /^(?:master-)?(\d+)-[0-9a-f]{7,40}$/i.exec(etiket)?.[1];
+  if (!n) throw new PackageError(`stable-diffusion.cpp sürüm etiketi tanınmadı: ${etiket} (ör. master-1278-f5917dd; yayın sayfasındaki ad)`);
+  return Number(n);
+}
+
+/** sd.cpp yayınında motor paketine girmeyenler: HTTP sunucusu ve onun başlatma betikleri (Gateway sd-cli kullanır). */
+const SD_GEREKSIZ = /^(sd-server(\.exe)?|start-server\.(bat|sh))$/i;
 
 /**
  * llama-server --version çıktısından derleme numarası. Yeni biçim "version: 1.1.1-dev (build 13007, commit …)"
@@ -120,6 +134,10 @@ export async function buildEnginePackage(o: {
   cuda?: string;
   /** VC++ çalışma zamanı DLL'lerinin alınacağı klasör (Microsoft.VC14x.CRT); verilmezse Visual Studio'da aranır, null: eklenmez */
   crt?: string | null;
+  /** Görsel üretimi: stable-diffusion.cpp yayın klasörü (sd-cli.exe ve DLL'leri) → motor\gorsel\ */
+  sd?: string | null;
+  /** sd.cpp sürüm etiketi (ör. master-1278-f5917dd); sd verilince gerekli */
+  sdSurum?: string;
   outDir: string;
   keyFile: string;
   overwrite: boolean;
@@ -132,12 +150,24 @@ export async function buildEnginePackage(o: {
   const arka = o.arka ?? (files.some((f) => /^ggml-cuda\.(dll|so)$/i.test(f)) ? 'cuda' : files.some((f) => /^ggml-vulkan/i.test(f)) ? 'vulkan' : 'cpu');
   const llamaCpp = o.llamaCpp ?? detectLlamaBuild(exe);
   if (!llamaCpp) throw new PackageError('llama.cpp sürümü okunamadı; --llama b13007 biçiminde verin.');
-  const meta: EngineMeta = { llamaCpp, arka, ...(arka === 'cuda' ? { cuda: o.cuda } : {}) };
+  let sdSurum: string | undefined;
+  if (o.sd) {
+    const sdExe = path.join(o.sd, process.platform === 'win32' ? 'sd-cli.exe' : 'sd-cli');
+    if (!existsSync(sdExe)) throw new PackageError(`${o.sd} içinde sd-cli yok (stable-diffusion.cpp yayın klasörünü verin).`);
+    if (!o.sdSurum) throw new PackageError('Görsel üretimi için --sd-surum <etiket> verin (ör. master-1278-f5917dd).');
+    sdDerlemeNo(o.sdSurum);
+    sdSurum = o.sdSurum;
+  }
+  const meta: EngineMeta = { llamaCpp, arka, ...(arka === 'cuda' ? { cuda: o.cuda } : {}), ...(sdSurum ? { sd: sdSurum } : {}) };
   const surum = engineVersion(meta);
   const dir = path.join(o.outDir, `yonga-motor-${llamaCpp}-${arka}${meta.cuda ?? ''}-${PLATFORM}`);
   freshDir(dir, o.overwrite);
   o.log(`Kopyalanıyor: ${o.source}`);
   copyTree(o.source, path.join(dir, 'motor'));
+  if (o.sd) {
+    o.log(`Görsel üretimi (stable-diffusion.cpp ${sdSurum}): ${o.sd}`);
+    copyTree(o.sd, path.join(dir, 'motor', 'gorsel'), (ad) => !SD_GEREKSIZ.test(ad));
+  }
   // llama.cpp VC++ çalışma zamanını ister ama taşımaz: yerel kopya, hedefte sistem kurulumu olmasa da motoru açar.
   const motorDir = path.join(dir, 'motor');
   if (process.platform === 'win32' && o.crt !== null && !VC_DLL.every((f) => existsSync(path.join(motorDir, f)))) {
@@ -154,7 +184,9 @@ export async function buildEnginePackage(o: {
   }
   writeFileSync(
     path.join(dir, 'BENIOKU.txt'),
-    `Yonga motor paketi: llama.cpp ${llamaCpp} (${arka}${meta.cuda ? ` ${meta.cuda}` : ''}, ${PLATFORM})\r\n\r\n` +
+    `Yonga motor paketi: llama.cpp ${llamaCpp} (${arka}${meta.cuda ? ` ${meta.cuda}` : ''}, ${PLATFORM})` +
+      (sdSurum ? ` + görsel üretimi stable-diffusion.cpp ${sdSurum} (Vulkan)` : '') +
+      `\r\n\r\n` +
       `İlk kurulumda KUR.cmd bu paketi kendisi bulur. Sonradan motor güncellemek için (yönetici olarak):\r\n` +
       `  yonga-kurulum motor-kur "<bu klasör>"\r\n` +
       (arka === 'cuda' ? `\r\nNVIDIA sürücüsü en az CUDA ${meta.cuda} desteklemeli (nvidia-smi başlığında görünür).\r\n` : ''),
@@ -164,12 +196,13 @@ export async function buildEnginePackage(o: {
   return { dir, manifest };
 }
 
-function copyTree(src: string, dest: string): void {
+function copyTree(src: string, dest: string, al: (ad: string) => boolean = () => true): void {
   mkdirSync(dest, { recursive: true });
   for (const e of readdirSync(src, { withFileTypes: true })) {
+    if (!al(e.name)) continue;
     const s = path.join(src, e.name);
     const d = path.join(dest, e.name);
-    if (e.isDirectory()) copyTree(s, d);
+    if (e.isDirectory()) copyTree(s, d, al);
     else if (e.isFile()) copyFileSync(s, d);
   }
 }
@@ -227,7 +260,7 @@ export async function installEngine(o: { inst: Install; packageDir: string; cuda
   const { manifest: m } = readSignedManifest(dir, inst.trustedKey());
   checkManifest(m, 'yonga-motor');
   const meta = m.motor;
-  log(`Motor paketi: llama.cpp ${meta?.llamaCpp ?? '?'} (${meta?.arka ?? '?'}${meta?.cuda ? ` ${meta.cuda}` : ''}), ${gb(totalSize(m))}`);
+  log(`Motor paketi: llama.cpp ${meta?.llamaCpp ?? '?'} (${meta?.arka ?? '?'}${meta?.cuda ? ` ${meta.cuda}` : ''})${meta?.sd ? ` + görsel üretimi (sd.cpp ${meta.sd})` : ''}, ${gb(totalSize(m))}`);
   if (meta?.arka === 'cuda' && meta.cuda && o.cuda !== undefined) {
     // Sürücü yoksa llama.cpp CUDA arka ucunu yükleyemez ve işlemcide çalışır (çok yavaş ama çalışır).
     if (!o.cuda) log('UYARI: NVIDIA sürücüsü bulunamadı; motor işlemcide çalışacak (çok yavaş).');
@@ -424,6 +457,9 @@ export interface SavedPlan {
   /** Dosyası bulunmadığı için plana girmeyen roller (eski planlarda yok). */
   eksik?: MotorPlani['eksik'];
   notlar?: string[];
+  /** Görsel üretimi (Gateway okur; eski planlarda yok): katmanda yoksa ya da dosyaları eksikse null */
+  gorsel?: MotorPlani['gorsel'];
+  gorselEksik?: string[];
   olusturma: string;
 }
 
@@ -446,6 +482,8 @@ export function writeEnginePlan(inst: Install, katalog: Katalog, plan: MotorPlan
     zincirler: profileChains(plan),
     eksik: plan.eksik,
     notlar: plan.notlar,
+    gorsel: plan.gorsel,
+    gorselEksik: plan.gorselEksik,
     olusturma: new Date().toISOString(),
   };
   writeAtomic(path.join(dir, 'plan.json'), JSON.stringify(saved, null, 2) + '\n');

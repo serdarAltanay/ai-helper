@@ -326,3 +326,39 @@ arşivi, gömülü araç zinciri, 72 saatlik soak testi, GPU çıkarma tatbikat�
 - Qwen3.8-27B için resmî GGUF boyutları ve llama.cpp tool-call davranışı doğrulanmadı.
 - GLM-5.2'nin resmî FP8 deposu doğrulanmadı.
 - SVD'den üretilen header'ların register halüsinasyonunu ne kadar azalttığını ölçen yayımlanmış çalışma yok (çıkarım).
+
+## 10. Görsel üretimi (metinden görsel)
+
+Sohbetteki **Görsel** kipi, tarifinden görsel üretir. Dil modeliyle aynı GPU'yu paylaşır; ayrı bir sunucu gerekmez.
+
+| | |
+|---|---|
+| Model | **Z-Image Turbo** (6B, damıtılmış: 8 adımda sonuç), GGUF Q4_K — 3,9 GB |
+| Metin kodlayıcı | Qwen3-4B-Instruct-2507 Q4_K_M — 2,5 GB |
+| Görüntü çözücü (VAE) | FLUX.1-schnell `ae.safetensors` — 0,3 GB |
+| Lisans | Üçü de Apache-2.0 |
+| Motor | stable-diffusion.cpp `master-1278-f5917dd`, Vulkan derlemesi (MIT). Motor paketinde `motor\<sürüm>\gorsel\sd-cli.exe` |
+| Model klasörü | `<model klasörü>\z-image-turbo-q4k\` (üç dosya; katalogda SHA-256 ile) |
+
+**Ölçüm (RTX 4060 Laptop 8 GB, 16 GB RAM, 20.12.2026):** 1024×1024, 8 adım, model yükleme dahil **~65 sn**. Dil modeli
+(Qwen3.5-9B) GPU'yu doldurduğu için üretim süresince boşaltılır ve hemen ardından yeniden yüklenir; o arada gelen sohbet
+istekleri sırada bekler.
+
+**Nasıl çalışır (Gateway):** her istek `sd-cli`'yi ayrı süreç olarak çalıştırır; aynı anda tek görsel üretilir.
+GPU'da `gerekenVramMiB` (6500 MiB) kadar boş yer yoksa aynı bilgisayardaki router'ın kuyruğunda özel yer alınır,
+çalışan istekler bitince modeller boşaltılır, görsel üretilir, modeller arka planda yeniden yüklenir. Bellek yetmezse
+(OOM) kullanıcıya açık bir hata döner. 20 GB'lık RTX 4000 Ada'da da sohbet modeli `--fit` ile GPU'yu doldurduğu için
+aynı yol izlenir (ölçülmedi).
+
+**İstem:** kullanıcı Türkçe yazabilir. "İstemi iyileştir" açıksa dil modeli tarifi ayrıntılı bir İngilizce isteme
+çevirir (Z-Image'ın metin kodlayıcısı İngilizcede daha iyi); kapalıysa tarif olduğu gibi gider. Kullanılan istem
+yanıtta gösterilir.
+
+**Neden bu model:** 8 GB kartta 1024×1024'ü bir dakikada üreten, ticari kullanıma açık (Apache-2.0) ve
+stable-diffusion.cpp'nin desteklediği en güçlü seçenek. FLUX.1-schnell (12B, Apache-2.0) aynı kartta belirgin biçimde
+yavaş ve daha çok bellek ister; FLUX.1-dev ve SDXL-Turbo'nun lisansları ticari kullanıma kapalıdır.
+
+**Kapatma:** dosyalar yoksa görsel üretimi kendiliğinden kapalıdır (sohbet etkilenmez; düğme gerekçeyi gösterir).
+Dosyalar varken kapatmak için `<kurulum>\sunucu\motor\yerel-ayar.json`'a `"gorselUretim": false` yazıp
+`yonga-kurulum modeller-kur` çalıştırın. Çok kullanıcılı sunucuda, görsel üretiminin sohbet modelini bir dakika
+boşaltması istenmiyorsa bu önerilir.

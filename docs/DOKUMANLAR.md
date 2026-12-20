@@ -4,6 +4,21 @@ Kurumun datasheet, başvuru kılavuzu (reference manual), errata, register harit
 **koleksiyonlar** hâlinde tutulur. Kullanıcılar sohbette **Kaynaklar** düğmesiyle koleksiyon seçer. Yanıtlar bulunan
 parçalara dayanır ve `[1]`, `[2]` alıntılarıyla gelir. Ajan aynı koleksiyonlarda `search_docs` aracıyla arar.
 
+## 0. Kalıcı kütüphane mi, sohbete ek mi?
+
+Belge vermenin iki yolu var:
+
+| | **Yönetim → Dokümanlar** (koleksiyon) | **Sohbette ek** (ataş, sürükle-bırak, yapıştır) |
+|---|---|---|
+| Kimin için | Bütün ekip; kalıcı kurum kütüphanesi | Yalnızca o sohbet |
+| Kim ekler | Yönetici | Herkes (yönetici izni gerekmez) |
+| Nasıl kullanılır | Parçalara bölünür, dizinlenir; soruyla ilgili parçalar bulunur. Sohbette **Kaynaklar** ile seçilir, ajan `search_docs` ile arar | Belgenin metni o sorunun bağlamına konur. Uzunsa soruyla en ilgili bölümleri verilir |
+| Ne zaman | Yüzlerce sayfalık başvuru kılavuzu, datasheet, standart: sık başvurulan | Tek seferlik dosya: bir log, bir CSV, bir şema görseli, bir kod dosyası |
+| Yanıtta | `[1]`, `[2]` alıntıları ve sayfa numarası | Belge adıyla anılır |
+
+Kısaca: herkesin tekrar tekrar başvuracağı belge koleksiyona, bir kerelik soru için gereken dosya sohbete eklenir
+(§5).
+
 ## 1. Koleksiyon oluşturma ve doküman yükleme
 
 **Yönetim → Dokümanlar**
@@ -21,7 +36,8 @@ parçalara dayanır ve `[1]`, `[2]` alıntılarıyla gelir. Ajan aynı koleksiyo
 | PDF | Metin katmanı, sayfa numaraları, yer imleri (bölüm başlıkları) | Tekrarlayan üst/alt bilgi atılır. **Taranmış PDF'te metin yoktur** (OCR henüz yok); uyarıyla işaretlenir. Parola korumalı PDF okunmaz. |
 | DOCX | Başlıklar, numaralı/madde listeler, tablolar, metin kutuları | Üst/alt bilgi, dipnot ve izlenen silmeler atlanır. Eski `.doc` desteklenmez; Word ile `.docx` olarak kaydedin. |
 | XLSX | Her çalışma sayfası bir tablo | Formüllerin son hesaplanan değerleri okunur. Tarihler seri sayı olarak görünür. Eski `.xls` desteklenmez. |
-| MD, TXT, CSV, kaynak kod, SVD | Metin olduğu gibi | UTF-8, UTF-16 ve Windows-1254 kodlamaları tanınır. |
+| HTML | Görünen metin, başlıklar, tablolar | Betik, stil ve gizli öğeler atılır (sayfadaki betik modele ulaşmaz). |
+| MD, TXT, CSV, XML, JSON, kaynak kod, SVD | Metin olduğu gibi | UTF-8, UTF-16 ve Windows-1254 kodlamaları tanınır. |
 
 Aynı dosya bir koleksiyona iki kez yüklenemez; içerik özeti (SHA-256) ile kontrol edilir. Özgün dosyalar
 `<dataDir>/documents/` altında saklanır. Ayrıştırıcı güncellendiğinde dokümanı *Yeniden işle* (↻) ile baştan
@@ -83,3 +99,36 @@ Başka bir sunucu eklemek için **Modeller** sekmesinde sunucuyu ekleyip ilgili 
 - **Taranmış dokümanlar:** OCR desteği gelene kadar, metin katmanı olan bir kopyasını (üreticinin sitesindeki asıl PDF)
   arşive koyun.
 - **Kayıtlar:** yükleme, silme ve arama işlemleri **Denetim** sekmesine yazılır (`rag.*`).
+
+## 5. Sohbette dosya ve görsel ekleme
+
+Sohbet kutusundaki **ataş** düğmesi, dosyayı kutuya **sürükleyip bırakmak** ya da panodan **yapıştırmak** (ekran
+görüntüsü) aynı işi yapar. Dosya yüklenir, kutunun üstünde görünür; soruyla birlikte gönderilir.
+
+| Tür | Ne olur |
+|-----|---------|
+| PDF, DOCX, XLSX, HTML, MD, TXT, CSV, XML, JSON, C/C++ ve diğer kaynak dosyaları | Metni çıkarılır ve soruya eklenir (koleksiyondaki okuyucularla aynı). Bağlama sığmayan uzun belgede soruyla en ilgili bölümler verilir; yanıtın üstünde not görünür |
+| PNG, JPEG, GIF, BMP | Görsel destekli modele olduğu gibi gider |
+| WebP, AVIF, SVG, ICO ve 1600 pikselden büyük görseller | Tarayıcı PNG/JPEG'e çevirir (gerekirse küçültür), sonra gönderir |
+| HEIC, TIFF | Desteklenmez: PNG ya da JPEG olarak kaydedip ekleyin |
+| Eski `.doc`, `.xls`, `.ppt` | Desteklenmez: `.docx`/`.xlsx` olarak kaydedin |
+
+Sınırlar: dosya başına 100 MB, görsel başına 20 MB, bir mesajda en çok 4 görsel ve 20 ek.
+
+**Görseli okuyan model:** görsel girdi, modelin görsel kodlayıcısı (mmproj) kuruluysa çalışır. Model seçicide bu
+modellerin yanında **· görsel** yazar. "Otomatik" seçiliyken görsel ekli soru, görsel destekli bir modele gider (araya
+bilgi notu düşer). Görselsiz bir model elle seçilmişse soru reddedilir ve görsel destekli model seçmeniz istenir.
+
+**Yanıtı dışarı almak:**
+
+- Her yanıtın altında **Kopyala**, **Word** (.docx) ve yanıtta tablo varsa **Excel** (.xlsx) düğmeleri vardır.
+- Kod bloklarında **İndir** (dosya adı ilk satırdaki yorumdan ya da dilden), **Kopyala**; CSV/TSV bloğunda **Excel**;
+  HTML/SVG bloğunda **Önizle** (ağ erişimi olmayan, yalıtılmış bir çerçevede gösterilir).
+
+**Sorular üzerinde işlem:** sorunun altındaki **Düzenle** soruyu değiştirip yeniden gönderir (sonraki mesajlar
+silinir, ekler korunur); **Sil** soruyu yanıtıyla siler; son yanıttaki **Yeniden üret** aynı soruya yeni yanıt alır.
+
+**Görsel oluşturma:** kutunun altındaki **Görsel** düğmesi görsel üretim kipini açar. Tarifi Türkçe yazabilirsiniz;
+"istemi iyileştir" açıksa dil modeli tarifi ayrıntılı bir İngilizce isteme çevirir. Boyut seçilir (kare, yatay, dikey,
+geniş, küçük). Üretilen görsel sohbette kalır ve indirilebilir. Model ve donanım ayrıntısı:
+[MODELLER.md §10](MODELLER.md#10-görsel-üretimi-metinden-görsel).

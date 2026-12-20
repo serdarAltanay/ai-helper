@@ -2,7 +2,7 @@
 // Yalnızca geliştirme bilgisayarında, bağımlılık sürümü değişince çalıştırılır (npm adımı için internet gerekir).
 //
 //   node scripts/vendor-hazirla.ts --llama <llama.cpp klasörü> --llama-surum b13007 --cuda 12.4 --araclar <araç klasörü>
-//        [--node <Node klasörü>] [--crt <Microsoft.VC14x.CRT klasörü>] [--vc-redist <vc_redist.x64.exe>]
+//        [--sd <stable-diffusion.cpp klasörü> --sd-surum master-1278-f5917dd] [--node <Node klasörü>] [--crt <Microsoft.VC14x.CRT klasörü>] [--vc-redist <vc_redist.x64.exe>]
 //        [--araclar-surum 2026.12.15] [--npm-yok | --npm-onbellek <var olan npm önbelleği>]
 //
 // Ayrıntı: vendor/BENIOKU.md
@@ -28,6 +28,8 @@ import { vsCrtKlasoru, vsVcRedist } from '../packages/kurulum/src/vc.ts';
 export interface Surumler {
   node: string;
   motor: { klasor: string; llama: string; cuda: string };
+  /** Görsel üretimi: stable-diffusion.cpp (Vulkan) yayını; motor paketinde motor\gorsel\ altına girer */
+  gorsel?: { klasor: string; surum: string };
   araclar: string;
   bagimliliklar: string;
 }
@@ -155,6 +157,16 @@ function main(): void {
   kopyala(llama, path.join(vendor, ...motorKlasor.split('/')));
   log(`VC++ CRT: ${crt}`);
   kopyala(crt, path.join(vendor, 'motor', 'vc-crt'));
+  // Görsel üretimi (isteğe bağlı): HTTP sunucusu ve betikleri gerekmez (Gateway sd-cli çalıştırır)
+  const sd = arg('sd');
+  const sdSurum = sd ? gerekli('sd-surum') : null;
+  const sdKlasor = sdSurum ? `motor/sd.cpp-${sdSurum}` : null;
+  if (sd && sdKlasor) {
+    log(`Görsel üretimi: ${sd} → vendor/${sdKlasor}`);
+    kopyala(sd, path.join(vendor, ...sdKlasor.split('/')), (rel) => !/^(sd-server(\.exe)?|start-server\.(bat|sh))$/i.test(rel));
+  } else {
+    log('UYARI: --sd verilmedi; görsel üretimi motor paketine girmeyecek.');
+  }
 
   log(`vc_redist: ${vcRedist}`);
   rmSync(path.join(vendor, 'bagimliliklar'), { recursive: true, force: true });
@@ -180,6 +192,7 @@ function main(): void {
   const s: Surumler = {
     node: nodeSurum,
     motor: { klasor: motorKlasor, llama: llamaSurum, cuda },
+    ...(sdKlasor && sdSurum ? { gorsel: { klasor: sdKlasor, surum: sdSurum } } : {}),
     araclar: araclarSurum,
     bagimliliklar: araclarSurum,
   };

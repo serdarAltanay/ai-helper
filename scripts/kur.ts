@@ -158,7 +158,7 @@ async function main(): Promise<number> {
   const ortak = ['--cikti', teslim, '--uzerine-yaz'];
 
   calistir('Uygulama paketi', [cli, 'paket', ...(s.kontrol ? [] : ['--kontrol-yok']), ...ortak]);
-  calistir('Motor paketi (llama.cpp)', [
+  calistir(surum.gorsel ? 'Motor paketi (llama.cpp + görsel üretimi)' : 'Motor paketi (llama.cpp)', [
     cli,
     'motor-paketi',
     path.join(vendor, ...surum.motor.klasor.split('/')),
@@ -168,6 +168,7 @@ async function main(): Promise<number> {
     surum.motor.cuda,
     '--crt',
     path.join(vendor, 'motor', 'vc-crt'),
+    ...(surum.gorsel ? ['--sd', path.join(vendor, ...surum.gorsel.klasor.split('/')), '--sd-surum', surum.gorsel.surum] : []),
     ...ortak,
   ]);
   calistir('Araç paketi (clang, cmake, ninja, cppcheck, python, qemu)', [cli, 'araclar-paketi', path.join(vendor, 'araclar'), '--surum', surum.araclar, ...ortak]);

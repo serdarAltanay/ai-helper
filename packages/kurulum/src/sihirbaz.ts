@@ -14,7 +14,7 @@ import { bundledKatalog, suggestTier } from './katalog.ts';
 import { defaultRoot, install } from './install.ts';
 import { hasServer, type Role } from './layout.ts';
 import { PackageError, PLATFORM } from './manifest.ts';
-import { findPackages, type FoundPackage } from './paketler.ts';
+import { findPackages, kopyalanacakModelBoyutu, type FoundPackage } from './paketler.ts';
 import { localNetworks, passwordProblem } from './saglama.ts';
 import { printHardware } from './sunucu-kur.ts';
 import type { ServiceAccount } from './sunucu.ts';
@@ -253,12 +253,14 @@ export async function installWizard(a: Args, packageDir: string, log: Log): Prom
   }
 
   let modelDir = path.resolve(a.str('model-klasoru') ?? path.join(root, 'modeller'));
-  if (modelsPackage && packSize) {
+  if (modelsPackage) {
     for (;;) {
       const d = diskInfo(path.parse(modelDir).root);
-      const need = packSize * 1.02;
-      if (!d || d.bosMiB * 1048576 >= need) break;
-      const msg = `${modelDir} diskinde ${gb(d.bosMiB * 1048576)} boş; model paketi ${gb(packSize)} ister.`;
+      // Klasörde zaten duran model dosyaları yeniden kopyalanmaz; yalnızca eksikler yer ister.
+      const copy = kopyalanacakModelBoyutu(modelsPackage, modelDir) ?? packSize;
+      const need = copy * 1.02;
+      if (!d || !copy || d.bosMiB * 1048576 >= need) break;
+      const msg = `${modelDir} diskinde ${gb(d.bosMiB * 1048576)} boş; model paketinden kopyalanacak dosyalar ${gb(copy)} ister.`;
       if (!interactive) throw new PackageError(`${msg} --model-klasoru ile başka bir disk verin.`);
       log(`UYARI: ${msg}`);
       modelDir = path.resolve(await ask('Model klasörü (başka bir disk)', 'D:\\Yonga-modeller'));

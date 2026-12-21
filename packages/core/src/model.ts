@@ -130,6 +130,12 @@ export const MODEL_YOK_NOTU =
   'Sunucuda bu iş için tanımlı model yok. Model eklemek için sunucuda: yonga-kurulum modeller-kur <model paketi>; ' +
   "Yönetim → Modeller'den elle de tanımlanabilir.";
 
+/** 403 iletisi: Gateway'in kendi açıklaması (IP adresi ve ne yapılacağı) korunur, öneri ikinci kez eklenmez. */
+function erisimReddi(msg: string): string {
+  const m = msg.replace(/[.\s]+$/, '');
+  return `Gateway erişimi reddetti: ${m}.${/\bIP\b/.test(m) ? '' : ' Bu bilgisayarın IP adresi Gateway izin listesinde olmalı (Yönetim → Erişim).'}`;
+}
+
 function parseErrorBody(text: string, status: number): string {
   try {
     const j = JSON.parse(text) as { error?: string | { message?: string } };
@@ -225,7 +231,7 @@ function open(ep: ModelEndpoint, path: string, body: Record<string, unknown>, si
           clear();
           void readAll(res).then((text) => {
             const msg = parseErrorBody(text, status);
-            if (status === 403) return reject(new ModelError(`Gateway erişimi reddetti: ${msg}. Bu bilgisayarın IP adresi izin listesinde olmalı.`, false, 403));
+            if (status === 403) return reject(new ModelError(erisimReddi(msg), false, 403));
             if (status === 503 && noModelAssigned(text)) return reject(new ModelError(`${msg} ${MODEL_YOK_NOTU}`, false, 503));
             const e = new ModelError(`Model hatası (HTTP ${status}): ${msg}`, RETRYABLE_STATUS.has(status), status);
             const ra = Number(res.headers['retry-after']);
@@ -498,6 +504,37 @@ export function getJson(url: string, timeoutMs: number, headers: Record<string, 
     });
     req.on('timeout', () => req.destroy(new Error('zaman aşımı')));
     req.on('error', () => resolve(null));
+    req.end();
+  });
+}
+
+/**
+ * Gateway'e neden ulaşılamadığını tek cümleyle söyler (yonga modeller gibi komutların hata iletisi için): ağ hatası
+ * (adres, port, kapalı sunucu, güvenlik duvarı), 403 (IP izin listesinde değil) ya da başka bir HTTP durumu.
+ */
+export function gatewayTanisi(server: string, timeoutMs = 5000): Promise<string> {
+  const base = server.replace(/\/+$/, '');
+  let u: URL;
+  try {
+    u = new URL(`${base}/api/me`);
+  } catch {
+    return Promise.resolve(`Geçersiz Gateway adresi: ${server}`);
+  }
+  if (u.protocol !== 'http:' && u.protocol !== 'https:') return Promise.resolve(`Geçersiz Gateway adresi: ${server} (http://sunucu:8780 biçiminde olmalı)`);
+  const fn = u.protocol === 'https:' ? httpsRequest : httpRequest;
+  return new Promise((resolve) => {
+    const req = fn(u, { method: 'GET', timeout: timeoutMs }, (res) => {
+      void readAll(res).then((text) => {
+        const s = res.statusCode ?? 0;
+        if (s === 403) return resolve(erisimReddi(parseErrorBody(text, s)));
+        if (s >= 200 && s < 300) return resolve(`Gateway (${base}) yanıt veriyor ama istenen bilgiyi vermedi; sürümü eski olabilir.`);
+        resolve(`Gateway hata döndürdü (${base}, HTTP ${s}): ${parseErrorBody(text, s)}`);
+      });
+    });
+    req.on('timeout', () => req.destroy(Object.assign(new Error('zaman aşımı'), { code: 'zaman aşımı' })));
+    req.on('error', (e: NodeJS.ErrnoException) =>
+      resolve(`Gateway'e ulaşılamıyor (${base}: ${e.code ?? e.message}). Adresi ve portu denetleyin: sunucu açık mı, güvenlik duvarı bu porta gelen bağlantıya izin veriyor mu?`),
+    );
     req.end();
   });
 }

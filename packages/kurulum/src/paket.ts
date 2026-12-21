@@ -168,18 +168,22 @@ function readme(v: string, fp: string): string {
 İmza anahtarı parmak izi: ${fp}
 (Bu değeri paketi hazırlayan kişinin bildirdiği değerle karşılaştırın.)
 
-İLK KURULUM
-  Geliştirici bilgisayarı:  kur.cmd  → "İstemci" seçin, Gateway adresini girin.
-                            Yönetici hakkı gerekmez; %LOCALAPPDATA%\\Programs\\Yonga altına kurulur.
-  Sunucu (Gateway):         Yönetici olarak açılmış komut isteminde:
-                            kur.cmd --rol sunucu --hizmet
-                            C:\\Yonga altına kurulur, açılışta başlayan bir görev ve güvenlik duvarı kuralı ekler.
+İLK KURULUM: kur.cmd'yi çift tıklayın, sihirbaz sorar.
+  1) Tek bilgisayar   Sunucu ve ajan bu bilgisayarda. Yönetici izni ister; C:\\Yonga altına kurulur.
+  2) Sunucu           Diğer bilgisayarlar bağlanır. Yönetici izni ister; C:\\Yonga altına kurulur,
+                      açılışta başlayan bir görev ve güvenlik duvarı kuralı ekler.
+  3) Geliştirici      Sunucuya bağlanan bilgisayar (Gateway adresi sorulur). Yönetici hakkı gerekmez;
+                      %LOCALAPPDATA%\\Programs\\Yonga altına kurulur.
+  Sessiz kurulum örneği: kur.cmd --rol istemci --sunucu http://sunucu:8780 --evet
 
 GÜNCELLEME (paket zaten kuruluysa)
-  Sunucu:   yonga-kurulum guncelle <bu klasör>        (yönetici olarak)
+  Sunucu:   yonga-kurulum guncelle <bu klasör>        (yönetici olarak; sonra hizmet-durdur + hizmet-baslat)
   İstemci:  yonga guncelle                            (yeni sürüm Gateway'den alınır)
 
-Ayrıntı: app\\docs\\KURULUM.md
+Kılavuzlar (teknik olmayan, adım adım):
+  app\\docs\\kilavuz\\KURULUM-KILAVUZU.md     kurulum, güncelleme, yedek, sorun giderme
+  app\\docs\\kilavuz\\KULLANIM-KILAVUZU.md    sohbet, belgeler, görsel, kod ajanı, yönetim
+Teknik ayrıntı: app\\docs\\KURULUM.md
 `;
 }
 

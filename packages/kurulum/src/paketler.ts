@@ -408,6 +408,31 @@ export interface ModelsInstallResult {
   atlanan: number;
 }
 
+/**
+ * Model paketinden model klasörüne kopyalanacak bayt. Klasörde aynı boyutta duran dosyalar sayılmaz: kurulum onları
+ * özetiyle denetler ve kopyalamaz (modeller klasörde dururken yeniden kurulum, ikinci kurulum ya da ikinci paket
+ * gereksiz yere "disk yetmiyor" demesin). Manifest okunamazsa null (kurulum zaten imza denetiminde durur).
+ */
+export function kopyalanacakModelBoyutu(packageDir: string, modelDir: string): number | null {
+  let m: Manifest;
+  try {
+    m = JSON.parse(readFileSync(path.join(packageDir, MANIFEST), 'utf8')) as Manifest;
+  } catch {
+    return null;
+  }
+  let n = 0;
+  for (const [rel, f] of Object.entries(m.dosyalar as Record<string, ManifestFile>)) {
+    if (!rel.startsWith('modeller/')) continue;
+    try {
+      if (statSync(path.join(modelDir, ...rel.slice('modeller/'.length).split('/'))).size === f.boyut) continue;
+    } catch {
+      /* dosya yok: kopyalanacak */
+    }
+    n += f.boyut;
+  }
+  return n;
+}
+
 /** Model paketini model klasörüne kurar. Aynı dosya zaten sağlamsa (boyut + özet) yeniden kopyalanmaz. */
 export async function installModels(o: { inst: Install; packageDir: string; modelDir?: string; log: Log }): Promise<ModelsInstallResult> {
   const { inst, log } = o;

@@ -12,6 +12,15 @@ const MOTOR_DURUM: Record<MotorBilgisi['durum'], string> = {
   hata: 'hata',
 };
 
+/** Denetleyici durum dosyasındaki değerler (packages/kurulum/src/sunucu.ts). */
+const DENETLEYICI_DURUM: Record<string, string> = {
+  baslatiliyor: 'başlatılıyor',
+  calisiyor: 'çalışıyor',
+  beklemede: 'beklemede',
+  'yeniden-deneniyor': 'yeniden deneniyor',
+  kapaniyor: 'kapanıyor',
+};
+
 const MODEL_DURUM: Record<string, string> = {
   loaded: 'yüklü',
   loading: 'yükleniyor',
@@ -335,7 +344,7 @@ function SupervisorSection({
             <div className="k">Durum</div>
             <div className="row" style={{ gap: 8 }}>
               <span className={`dot ${d.calisiyor ? 'up' : 'down'}`} />
-              {d.calisiyor ? (d.durum ?? 'çalışıyor') : 'çalışmıyor (durum dosyası eski ya da süreç yok)'}
+              {d.calisiyor ? (d.durum ? (DENETLEYICI_DURUM[d.durum] ?? d.durum) : 'çalışıyor') : 'çalışmıyor (durum dosyası eski ya da süreç yok)'}
               {d.calisiyor && <span className="faint mono" style={{ fontSize: 12 }}>pid {d.pid}</span>}
             </div>
             <div className="k">Gateway</div>

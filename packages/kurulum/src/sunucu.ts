@@ -45,6 +45,15 @@ type Log = (s: string) => void;
 /** node:sqlite yalnızca gerektiğinde yüklenir (ajan komutu her açılışta deneysel özellik uyarısı görmesin). */
 const sqlite = () => createRequire(import.meta.url)('node:sqlite') as typeof import('node:sqlite');
 
+/** Denetleyici durumunun ekranda gösterilen adı (durum dosyasındaki değerler ASCII kalır). */
+export const DURUM_ETIKETI: Record<SupervisorState['durum'], string> = {
+  baslatiliyor: 'başlatılıyor',
+  calisiyor: 'çalışıyor',
+  beklemede: 'beklemede',
+  'yeniden-deneniyor': 'yeniden deneniyor',
+  kapaniyor: 'kapanıyor',
+};
+
 export interface SupervisorState {
   pid: number;
   durum: 'baslatiliyor' | 'calisiyor' | 'beklemede' | 'yeniden-deneniyor' | 'kapaniyor';

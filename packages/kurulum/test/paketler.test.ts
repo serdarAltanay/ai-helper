@@ -13,7 +13,7 @@ import path from 'node:path';
 import { buildManifest, compareVersions, fingerprint, generateKeys, manifestBytes, MANIFEST, PACKAGE_KEY, signBytes, SIGNATURE } from '../src/manifest.ts';
 import { Install } from '../src/layout.ts';
 import { bundledKatalog, motorPlani, type Katalog } from '../src/katalog.ts';
-import { buildEnginePackage, buildModelPackage, engineVersion, findPackages, kopyalanacakModelBoyutu, parseLlamaBuild, installEngine, installModels, readSavedPlan, writeEnginePlan, type FoundPackage } from '../src/paketler.ts';
+import { buildEnginePackage, buildModelPackage, engineVersion, findPackages, hazirModelDosyasiVar, kopyalanacakModelBoyutu, paketKlasoruDenetle, parseLlamaBuild, installEngine, installModels, readSavedPlan, writeEnginePlan, type FoundPackage } from '../src/paketler.ts';
 import { localNetworks, networkAddress, PROFIL_AYARLARI, provisionGateway } from '../src/saglama.ts';
 import { installWizard, parseNetworks, pickModelPack } from '../src/sihirbaz.ts';
 import { planFarki, regeneratePlan } from '../src/sunucu-kur.ts';
@@ -635,6 +635,41 @@ test('sihirbaz, sessiz tek bilgisayar kurulumu (hizmetsiz): teslim diskindeki mo
     // Ajan aynı bilgisayardaki Gateway'e bağlanır
     assert.equal(JSON.parse(readFileSync(path.join(base, 'home', 'config.json'), 'utf8')).sunucu, 'http://127.0.0.1:8780');
     assert.ok(logs.some((l) => /yonga-sunucu\.cmd/.test(l)), 'hizmetsiz kurulumda nasıl başlatılacağı yazılmalı');
+  } finally {
+    if (prevHome === undefined) delete process.env.YONGA_HOME;
+    else process.env.YONGA_HOME = prevHome;
+  }
+});
+
+test('paket bekleyen seçenek: hazır model klasörü kurulumdan önce açıklayıcı hatayla durur, yarım kurulum kalmaz', async () => {
+  const base = tmp();
+  const { keys } = setup(base);
+  const disk = path.join(base, 'teslim');
+  const app = await appPackage(path.join(disk, `yonga-1.0.0-${process.platform}-${process.arch}`), keys);
+  const gguf = path.join(base, 'D', 'qwen4');
+  mkdirSync(path.join(gguf, 'alt'), { recursive: true });
+  writeFileSync(path.join(gguf, 'alt', 'Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf'), 'x');
+  const bos = path.join(base, 'bos');
+  mkdirSync(bos);
+  assert.equal(hazirModelDosyasiVar(gguf), true);
+  assert.equal(hazirModelDosyasiVar(bos), false);
+  assert.throws(
+    () => paketKlasoruDenetle(gguf, 'model'),
+    (e: Error) => /bir model paketi değil \(MANIFEST\.json yok\)/.test(e.message) && /hazır model dosyaları var/.test(e.message) && e.message.includes(`--model-yolu "${gguf}"`),
+  );
+  assert.throws(() => paketKlasoruDenetle(bos, 'motor'), (e: Error) => /bir motor paketi değil/.test(e.message) && !/hazır model/.test(e.message));
+  assert.throws(() => paketKlasoruDenetle(path.join(base, 'yok'), 'model'), /Model paketi klasörü yok/);
+  paketKlasoruDenetle(app, 'model'); // MANIFEST.json olan klasör geçer; ürün ve imza kurulumda denetlenir
+
+  // Sihirbaz: --modeller hazır model klasörünü gösterirse hiçbir şey kurulmadan durur
+  const prevHome = process.env.YONGA_HOME;
+  process.env.YONGA_HOME = path.join(base, 'home');
+  try {
+    const root = path.join(base, 'Yonga');
+    const flags: Record<string, string | true> = { rol: 'tek', hedef: root, 'hizmet-yok': true, evet: true, 'path-yok': true, 'kisayol-yok': true, modeller: gguf };
+    const args = { str: (k: string) => (typeof flags[k] === 'string' ? (flags[k] as string) : null), has: (k: string) => k in flags };
+    await assert.rejects(installWizard(args, app, () => {}), /bir model paketi değil/);
+    assert.equal(existsSync(root), false, 'yarım kurulum kalmamalı');
   } finally {
     if (prevHome === undefined) delete process.env.YONGA_HOME;
     else process.env.YONGA_HOME = prevHome;

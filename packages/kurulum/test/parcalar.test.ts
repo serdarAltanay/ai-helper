@@ -21,7 +21,7 @@ import {
 } from '../src/parcalar.ts';
 const VENDOR = path.resolve(import.meta.dirname, '..', '..', '..', 'vendor');
 
-import { digerModelVar, secenekler } from '../../../scripts/kur.ts';
+import { digerModelVar, modellerSecenegiDuzelt, secenekler } from '../../../scripts/kur.ts';
 import { qemuGerekli } from '../../../scripts/vendor-hazirla.ts';
 
 function vendorKur(): { kok: string; liste: ParcaListesi; icerik: Map<string, Buffer> } {
@@ -146,6 +146,29 @@ test('kur.bat seçenekleri: kendi bayrakları ayıklanır, gerisi sihirbaza ilet
   assert.equal(s.yalnizPaket, true);
   assert.equal(s.teslim, 'E:\\T');
   assert.throws(() => secenekler(['--model-yolu']), /değer/);
+});
+
+test('kur.bat: --modeller ile verilen hazır model klasörü --model-yolu sayılır; gerçek paket ve model olmayan klasör sihirbaza gider', () => {
+  const d = mkdtempSync(path.join(tmpdir(), 'yonga-modeller-'));
+  try {
+    const gguf = path.join(d, 'qwen4');
+    const paket = path.join(d, 'yonga-modeller-K0');
+    const bos = path.join(d, 'bos');
+    mkdirSync(path.join(gguf, 'alt'), { recursive: true });
+    writeFileSync(path.join(gguf, 'alt', 'Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf'), 'x');
+    mkdirSync(paket);
+    writeFileSync(path.join(paket, 'MANIFEST.json'), '{}');
+    writeFileSync(path.join(paket, 'model.gguf'), 'x');
+    mkdirSync(bos);
+    const s = secenekler(['--rol', 'tek', '--modeller', gguf, `--modeller=${paket}`, '--MODELLER', bos, '--hizmet-yok']);
+    assert.deepEqual(modellerSecenegiDuzelt(s), [gguf]);
+    assert.deepEqual(s.modelYollari, [gguf]);
+    assert.deepEqual(s.ilet, ['--rol', 'tek', `--modeller=${paket}`, '--MODELLER', bos, '--hizmet-yok']);
+    const s2 = secenekler([`--modeller=${gguf}`]);
+    assert.deepEqual([modellerSecenegiDuzelt(s2), s2.ilet], [[gguf], []]);
+  } finally {
+    rmSync(d, { recursive: true, force: true });
+  }
 });
 
 test('vendor QEMU: yalnızca Arm/RISC-V sistemleri kalır, UEFI firmware ve belgeler atılır', () => {

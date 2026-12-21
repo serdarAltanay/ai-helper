@@ -14,7 +14,7 @@ import { bundledKatalog, suggestTier } from './katalog.ts';
 import { defaultRoot, install } from './install.ts';
 import { hasServer, type Role } from './layout.ts';
 import { PackageError, PLATFORM } from './manifest.ts';
-import { findPackages, kopyalanacakModelBoyutu, type FoundPackage } from './paketler.ts';
+import { findPackages, kopyalanacakModelBoyutu, paketKlasoruDenetle, type FoundPackage } from './paketler.ts';
 import { localNetworks, passwordProblem } from './saglama.ts';
 import { printHardware } from './sunucu-kur.ts';
 import type { ServiceAccount } from './sunucu.ts';
@@ -216,6 +216,9 @@ export async function installWizard(a: Args, packageDir: string, log: Log): Prom
   const found = findPackages(diskRoot);
   const engines = found.filter((p) => p.urun === 'yonga-motor' && p.platform === PLATFORM).sort((x, y) => (x.surum < y.surum ? 1 : -1));
   const modelPacks = found.filter((p) => p.urun === 'yonga-modeller');
+  // Paket bekleyen seçeneğe paket olmayan klasör verildiyse hiçbir şey kurulmadan dur (yarım kurulum kalmasın)
+  if (a.str('motor')) paketKlasoruDenetle(path.resolve(a.str('motor')!), 'motor');
+  if (a.str('modeller')) paketKlasoruDenetle(path.resolve(a.str('modeller')!), 'model');
 
   log('\nDonanım:');
   const hw = printHardware((l) => log(`  ${l}`), path.parse(root).root);

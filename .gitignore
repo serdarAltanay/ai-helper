@@ -7,6 +7,13 @@ data/
 .dev-home/
 .claude/settings.local.json
 
+# Modeller: depoda yalnızca küçük modellerin parçaları (modeller/parcalar/), BENIOKU ve lisans metni bulunur.
+# Parçalardan birleştirilen ve modelleri-indir.bat'ın indirdiği dosyalar (onlarca GB) git dışında kalır.
+/modeller/*
+!/modeller/parcalar/
+!/modeller/BENIOKU.md
+!/modeller/LISANS-Apache-2.0.txt
+
 # >>> vendor (scripts/vendor-hazirla.ts yazar; elle değiştirmeyin)
 # vendor/ depoyla gelir: yukarıdaki genel kurallar (node_modules/, data/, *.log …) ona uygulanmaz.
 !/vendor/**

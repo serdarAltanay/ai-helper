@@ -9,3 +9,6 @@ packages/olcum/src/cli.ts text eol=lf
 # vendor/: üçüncü taraf dosyalar olduğu gibi saklanır. Satır sonu dönüştürülmez (npm önbelleğinin dizin
 # dosyaları ve özetler buna duyarlı), fark ve birleştirme yapılmaz.
 vendor/** binary
+
+# Depodaki küçük modellerin parçaları (modeller/parcalar/): aynı kural
+modeller/parcalar/** binary

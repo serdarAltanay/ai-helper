@@ -38,6 +38,11 @@ export interface KatalogDosya {
   rol: 'model' | 'mmproj' | 'parca' | 'metin-kodlayici' | 'vae';
   boyut: number;
   sha256: string | null;
+  /**
+   * İndirme adresi: Hugging Face'te sabitlenmiş sürüm (…/resolve/<commit>/<yol>), böylece aynı adres hep aynı baytları
+   * verir. Yalnızca internetli bilgisayardaki scripts/modelleri-indir.ts kullanır; kurulu sistem internete çıkmaz.
+   */
+  url?: string;
 }
 
 export interface KatalogModel {
@@ -138,6 +143,10 @@ export function parseKatalog(text: string, kaynak = 'katalog.json'): Katalog {
       if (!dosyaRolleri.includes(d.rol)) throw bad(`${m.id}/${d.ad}: rol ${dosyaRolleri.join(' | ')} olmalı.`);
       if (!Number.isInteger(d.boyut) || d.boyut <= 0) throw bad(`${m.id}/${d.ad}: boyut pozitif tam sayı olmalı.`);
       if (d.sha256 !== null && !/^[0-9a-f]{64}$/.test(d.sha256)) throw bad(`${m.id}/${d.ad}: sha256 64 onaltılık karakter ya da null olmalı.`);
+      // http yalnızca bu bilgisayardaki bir sunucu için (denemeler, yerel ayna)
+      if (d.url !== undefined && (typeof d.url !== 'string' || !/^(https:\/\/|http:\/\/(127\.0\.0\.1|localhost)[:/])\S+$/.test(d.url))) {
+        throw bad(`${m.id}/${d.ad}: url https:// ile başlayan bir adres olmalı.`);
+      }
     }
     if (uretimMi) {
       const u = m.uretim;

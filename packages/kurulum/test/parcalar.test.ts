@@ -11,6 +11,7 @@ import {
   birlestirCmd,
   bol,
   buyukDosyalar,
+  eksikleriBirlestir,
   LISTE_DOSYASI,
   npmTar,
   PARCA_KLASORU,
@@ -20,7 +21,7 @@ import {
 } from '../src/parcalar.ts';
 const VENDOR = path.resolve(import.meta.dirname, '..', '..', '..', 'vendor');
 
-import { secenekler } from '../../../scripts/kur.ts';
+import { digerModelVar, secenekler } from '../../../scripts/kur.ts';
 import { qemuGerekli } from '../../../scripts/vendor-hazirla.ts';
 
 function vendorKur(): { kok: string; liste: ParcaListesi; icerik: Map<string, Buffer> } {
@@ -62,6 +63,55 @@ test('parçalar: sınırı aşanlar bölünür, Node ile birleştirilir ve doğr
     assert.match(parcalariDogrula(kok, liste)[0]!, /SHA-256/);
   } finally {
     rmSync(kok, { recursive: true, force: true });
+  }
+});
+
+test('parçalar: kaynaktan bölme, başka köke eksikleri birleştirme (depodaki modeller)', () => {
+  const kok = mkdtempSync(path.join(tmpdir(), 'parcalar-'));
+  const disari = mkdtempSync(path.join(tmpdir(), 'parcalar-hedef-'));
+  try {
+    const kaynak = path.join(disari, 'kaynak.gguf');
+    const b = randomBytes(1700);
+    writeFileSync(kaynak, b);
+    const d = bol(kok, 'model-a/a.gguf', 500, kaynak);
+    assert.deepEqual([d.boyut, d.parca], [1700, 4]);
+    assert.ok(!existsSync(path.join(kok, 'model-a', 'a.gguf')), 'bütün hâli köke kopyalanmaz');
+    const liste: ParcaListesi = { bicim: 1, parcaBoyutu: 500, dosyalar: [d] };
+    const hedef = path.join(disari, 'hedef');
+    assert.deepEqual(eksikleriBirlestir(kok, liste, hedef), ['model-a/a.gguf']);
+    assert.ok(readFileSync(path.join(hedef, 'model-a', 'a.gguf')).equals(b));
+    assert.deepEqual(parcalariDogrula(kok, liste, hedef), []);
+    assert.ok(!existsSync(path.join(hedef, 'model-a', 'a.gguf.birlesiyor')), 'geçici dosya kalmaz');
+    // Boyutu doğru dosyaya dokunulmaz; yarım kalanı yeniden birleştirilir
+    assert.deepEqual(eksikleriBirlestir(kok, liste, hedef), []);
+    writeFileSync(path.join(hedef, 'model-a', 'a.gguf'), 'yarım');
+    assert.deepEqual(eksikleriBirlestir(kok, liste, hedef), ['model-a/a.gguf']);
+    assert.ok(readFileSync(path.join(hedef, 'model-a', 'a.gguf')).equals(b));
+  } finally {
+    rmSync(kok, { recursive: true, force: true });
+    rmSync(disari, { recursive: true, force: true });
+  }
+});
+
+test('kur.bat: depodaki modeller\\ klasöründe küçük modeller dışında model var mı', () => {
+  const d = mkdtempSync(path.join(tmpdir(), 'depo-modeller-'));
+  try {
+    const liste: ParcaListesi = { bicim: 1, parcaBoyutu: 1, dosyalar: [{ yol: 'qwen3-embedding-0.6b-q8/Qwen3-Embedding-0.6B-Q8_0.gguf', boyut: 1, sha256: 'a', parca: 1 }] };
+    const yaz = (rel: string) => {
+      mkdirSync(path.dirname(path.join(d, rel)), { recursive: true });
+      writeFileSync(path.join(d, rel), 'x');
+    };
+    yaz('parcalar/qwen3-embedding-0.6b-q8/Qwen3-Embedding-0.6B-Q8_0.gguf.001');
+    yaz('qwen3-embedding-0.6b-q8/Qwen3-Embedding-0.6B-Q8_0.gguf');
+    yaz('BENIOKU.md');
+    assert.equal(digerModelVar(d, liste), false);
+    yaz('qwen3.5-9b-q4km/Qwen3.5-9B-Q4_K_M.gguf.part');
+    assert.equal(digerModelVar(d, liste), false, 'yarım indirme sayılmaz');
+    yaz('qwen3.5-9b-q4km/Qwen3.5-9B-Q4_K_M.gguf');
+    assert.equal(digerModelVar(d, liste), true);
+    assert.equal(digerModelVar(path.join(d, 'yok'), liste), false);
+  } finally {
+    rmSync(d, { recursive: true, force: true });
   }
 });
 

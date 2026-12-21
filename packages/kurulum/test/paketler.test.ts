@@ -5,7 +5,9 @@ import assert from 'node:assert/strict';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { createServer } from 'node:net';
+import { fileURLToPath } from 'node:url';
 import { tmpdir, type NetworkInterfaceInfo } from 'node:os';
 import path from 'node:path';
 import { buildManifest, compareVersions, fingerprint, generateKeys, manifestBytes, MANIFEST, PACKAGE_KEY, signBytes, SIGNATURE } from '../src/manifest.ts';
@@ -212,6 +214,18 @@ test('motor paketi + görsel üretimi: sd.cpp motor\\gorsel\\ altına girer (sun
   assert.equal(readFileSync(path.join(inst.engineDir()!, 'gorsel', 'sd-cli.exe'), 'utf8'), 'sahte sd-cli.exe');
   assert.equal(existsSync(path.join(inst.engineDir()!, 'gorsel', 'sd-server.exe')), false);
   assert.equal(JSON.parse(readFileSync(path.join(inst.engineDir()!, '.yonga-motor.json'), 'utf8')).sd, 'master-1278-f5917dd');
+
+  // Komut satırından (kur.bat bu yolu kullanır): --sd ve --sd-surum değer alır; fazladan argüman yutulmaz
+  const cli = fileURLToPath(new URL('../src/cli.ts', import.meta.url));
+  const cliOrtak = [cli, 'motor-paketi', src, '--llama', 'b13007', '--cuda', '12.4', '--crt', 'yok', '--anahtar', keyFile];
+  const k = spawnSync(process.execPath, [...cliOrtak, '--sd', sd, '--sd-surum', 'master-1278-f5917dd', '--cikti', path.join(base, 'cli')], { encoding: 'utf8' });
+  assert.equal(k.status, 0, k.stdout + k.stderr);
+  const cliManifest = JSON.parse(readFileSync(path.join(base, 'cli', path.basename(dir), MANIFEST), 'utf8'));
+  assert.deepEqual([cliManifest.surum, cliManifest.motor.sd], ['13007.124.1278', 'master-1278-f5917dd']);
+  assert.ok(Object.keys(cliManifest.dosyalar).includes('motor/gorsel/sd-cli.exe'));
+  const fazla = spawnSync(process.execPath, [...cliOrtak, 'fazla', '--cikti', path.join(base, 'cli2')], { encoding: 'utf8' });
+  assert.equal(fazla.status, 1);
+  assert.match(fazla.stdout + fazla.stderr, /beklenmeyen argüman: fazla/);
 });
 
 test('model paketi: üretim (sabit bağlantı), katalog özeti denetimi, kurulum, aynı dosyayı atlama, motor planı', async () => {

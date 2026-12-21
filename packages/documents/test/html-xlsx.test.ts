@@ -1,7 +1,7 @@
 // HTML okuma (görünen metin, tablolar; betik/stil/gizli öğe dışarıda) ve Excel yazma (CSV / Markdown tablosu → .xlsx).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { csvSatirlari, extractDocument, formatExtracted, htmlToText, kindOf, markdownTablolari, readXlsx, writeXlsx } from '../src/index.ts';
+import { BELGE_UZANTILARI, csvSatirlari, extractDocument, formatExtracted, htmlToText, kindOf, markdownTablolari, readXlsx, writeXlsx } from '../src/index.ts';
 
 test('HTML: başlık, metin ve tablo okunur; betik, stil ve gizli öğeler modele ulaşmaz', async () => {
   const html = `<!doctype html><html><head><title>Register Haritası</title>
@@ -20,6 +20,18 @@ test('HTML: başlık, metin ve tablo okunur; betik, stil ve gizli öğeler model
   assert.equal(kindOf('sayfa.htm'), 'html');
   const doc = await extractDocument(Buffer.from(html), 'harita.html');
   assert.match(formatExtracted(doc), /0x40004400/);
+});
+
+test('Desteklenen uzantı listesi (web dosya seçicisi) okuyucuyla aynı: listedekiler okunur, HTML/XML dahil', () => {
+  for (const ext of BELGE_UZANTILARI) {
+    assert.match(ext, /^\.[a-z0-9]+$/, `${ext} küçük harfli, noktalı uzantı olmalı`);
+    assert.ok(kindOf(`dosya${ext}`), `${ext} listede ama okuyucu tanımıyor`);
+    assert.ok(kindOf(`DOSYA${ext.toUpperCase()}`), `${ext} büyük harfle de tanınmalı`);
+  }
+  for (const ext of ['.pdf', '.docx', '.xlsx', '.md', '.html', '.htm', '.xhtml', '.xml', '.csv', '.json', '.cpp', '.h', '.svd']) assert.ok(BELGE_UZANTILARI.includes(ext), `${ext} dosya seçicide görünmeli`);
+  for (const ad of ['eski.doc', 'eski.xls', 'resim.png', 'arsiv.zip', 'uzantisiz', 'x.constructor', 'x.__proto__']) assert.equal(kindOf(ad), null, ad);
+  assert.equal(kindOf('Makefile'), 'txt');
+  assert.equal(new Set(BELGE_UZANTILARI).size, BELGE_UZANTILARI.length, 'listede tekrar olmamalı');
 });
 
 test('Excel yazma: CSV ve Markdown tablosu .xlsx olur, okuyucu aynı hücreleri geri verir', () => {

@@ -41,31 +41,65 @@ export interface MesajIslemleri {
 
 const BOYUT_ETIKETI: Record<string, string> = { kare: 'kare', yatay: 'yatay', dikey: 'dikey', genis: 'geniş', kucuk: 'küçük' };
 
-function Sources({ sources, note }: { sources: ChatSource[]; note: string | null | undefined }) {
+/** Yanıtta geçen [n] alıntıları; kod blokları ve satır içi kod sayılmaz ("buf[1]"). [1, 3] ve [2–4] biçimleri de. */
+function alintiNumaralari(metin: string): Set<number> {
+  const duz = metin.replace(/```[\s\S]*?(?:```|$)/g, ' ').replace(/`[^`\n]*`/g, ' ');
+  const set = new Set<number>();
+  for (const m of duz.matchAll(/\[(\d+(?:\s*[,;–-]\s*\d+)*)\]/g)) {
+    for (const parca of m[1]!.split(/[,;]/)) {
+      const [a = 0, b] = parca.split(/[–-]/).map((x) => Number(x.trim()));
+      if (b !== undefined && b >= a && b - a <= 50) for (let i = a; i <= b; i++) set.add(i);
+      else set.add(a);
+    }
+  }
+  return set;
+}
+
+/**
+ * Modele verilen doküman parçaları. Yanıtın alıntıladıkları ([n]) görünür; alıntılanmayanlar düğmenin arkasındadır:
+ * yanıt onlara dayanmadığı hâlde altında listelenip öyleymiş gibi görünmesinler.
+ */
+function Sources({ sources, note, content }: { sources: ChatSource[]; note: string | null | undefined; content: string }) {
   const [open, setOpen] = useState<number | null>(null);
+  const [digerleri, setDigerleri] = useState(false);
+  const alintilar = useMemo(() => alintiNumaralari(content), [content]);
+  const kullanilan = sources.filter((s) => alintilar.has(s.n));
+  const diger = sources.filter((s) => !alintilar.has(s.n));
+  const satir = (s: ChatSource, ek = '') => (
+    <div key={s.n} className={`source${ek}${open === s.n ? ' open' : ''}`}>
+      <button className="source-line" onClick={() => setOpen(open === s.n ? null : s.n)} aria-expanded={open === s.n}>
+        <span className="source-n">[{s.n}]</span>
+        <span className="source-doc">{s.documentName}</span>
+        {s.pageFrom && (
+          <span className="mono faint">
+            s. {s.pageFrom}
+            {s.pageTo && s.pageTo !== s.pageFrom ? `–${s.pageTo}` : ''}
+          </span>
+        )}
+        <span className="source-heading">{s.heading}</span>
+      </button>
+      {open === s.n && <pre className="out">{s.text}</pre>}
+    </div>
+  );
   return (
     <div className="sources">
       <div className="sources-head">
         <span className="label">Kaynaklar</span>
         {!sources.length && <span className="faint" style={{ fontSize: 12.5 }}>Seçili koleksiyonlarda ilgili parça bulunamadı.</span>}
+        {sources.length > 0 && !kullanilan.length && (
+          <span className="faint" style={{ fontSize: 12.5 }}>Yanıt, bulunan parçalardan alıntı yapmadı.</span>
+        )}
       </div>
       {note && <div className="notice" style={{ margin: '0 0 8px' }}>{note}</div>}
-      {sources.map((s) => (
-        <div key={s.n} className={`source${open === s.n ? ' open' : ''}`}>
-          <button className="source-line" onClick={() => setOpen(open === s.n ? null : s.n)} aria-expanded={open === s.n}>
-            <span className="source-n">[{s.n}]</span>
-            <span className="source-doc">{s.documentName}</span>
-            {s.pageFrom && (
-              <span className="mono faint">
-                s. {s.pageFrom}
-                {s.pageTo && s.pageTo !== s.pageFrom ? `–${s.pageTo}` : ''}
-              </span>
-            )}
-            <span className="source-heading">{s.heading}</span>
+      {kullanilan.map((s) => satir(s))}
+      {diger.length > 0 && (
+        <>
+          <button className="btn ghost sm sources-diger" onClick={() => setDigerleri(!digerleri)} aria-expanded={digerleri}>
+            {digerleri ? 'Gizle' : `${kullanilan.length ? 'Alıntılanmayan' : 'Bulunan'} ${diger.length} parça`}
           </button>
-          {open === s.n && <pre className="out">{s.text}</pre>}
-        </div>
-      ))}
+          {digerleri && diger.map((s) => satir(s, ' diger'))}
+        </>
+      )}
     </div>
   );
 }
@@ -375,7 +409,7 @@ export const Message = memo(function Message({ m, islemler, mesgul, son }: Props
 
       {m.content && <AssistantBody content={m.content} bildir={islemler?.bildir} />}
 
-      {m.sources && !m.streaming && <Sources sources={m.sources} note={m.sourceNote} />}
+      {m.sources && !m.streaming && <Sources sources={m.sources} note={m.sourceNote} content={m.content} />}
 
       {m.error && <div className="notice error">{m.error}</div>}
       {!m.error && m.incomplete && !m.streaming && <div className="notice">Yanıt yarıda kesildi. Yeniden üretebilirsiniz.</div>}

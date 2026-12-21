@@ -251,7 +251,7 @@ ile aynı KV belleğini kullanır, ama iki kişi aynı anda yanıt alır.
 
 | Anahtar | Ne yapar | Öneri |
 |---------|----------|-------|
-| `cache-ram` | İstem önbelleği RAM'de (MiB, varsayılan 8192) | Ajan aynı uzun girişi tekrar tekrar gönderir; önbellek bunları yeniden işlemekten kurtarır. 64 GB+ RAM'de 16384; 32 GB'ta 4096 |
+| `cache-ram` | İstem önbelleği RAM'de (MiB) | Kurulum RAM'in sekizde birini yazar (512–16384; 16 GB → 2048, 32 GB → 4096, 64 GB → 8192). Ajan aynı uzun girişi tekrar tekrar gönderir; önbellek onu yeniden işlemekten kurtarır. RAM'i bol ve model RAM'e taşmıyorsa `genel`'de büyütün. llama.cpp'nin kendi varsayılanı (8192) 16 GB RAM'de RAM'i doldurur |
 | `load-mode` | `mmap+mlock`: model RAM'den diske atılmaz [D] | Uzun beklemeden sonra ilk yanıt yavaşsa deneyin. Windows izin vermezse günlükte uyarı çıkar; o zaman kaldırın |
 | `spec-type` | Taslak modelsiz hızlandırma (ör. `ngram-mod`) [D] | Kod düzenlemede tekrar eden metin çoktur, işe yarayabilir. Mutlaka hız ve kalite ölçümüyle |
 | `flash-attn`, `jinja` | Katalog açık tutar | Değiştirmeyin |

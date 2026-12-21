@@ -15,23 +15,14 @@ export { writeXlsx, csvSatirlari, markdownTablolari, type XlsxSheet } from './xl
 import { readHtml } from './html.ts';
 export { ZipReader, writeZip, ZipError } from './zip.ts';
 export { DocError, type Chunk, type DocKind, type DocPart, type Extracted } from './types.ts';
-
-const TEXT_EXT = new Set([
-  '.txt', '.text', '.log', '.csv', '.tsv', '.json', '.yaml', '.yml', '.xml', '.ini', '.cfg', '.conf', '.toml', '.rst', '.adoc',
-  '.c', '.h', '.cc', '.cpp', '.cxx', '.hpp', '.hh', '.hxx', '.inc', '.s', '.asm', '.ld', '.lds', '.cmake', '.mk', '.py', '.sh', '.ps1', '.bat',
-  '.svd', '.dts', '.dtsi',
-]);
+export { BELGE_UZANTILARI, METIN_UZANTILARI } from './uzantilar.ts';
+import { UZANTI_TURU } from './uzantilar.ts';
 
 /** Dosya adından tür; desteklenmiyorsa null. */
 export function kindOf(name: string): DocKind | null {
-  const ext = path.extname(name).toLowerCase();
-  if (ext === '.pdf') return 'pdf';
-  if (ext === '.docx' || ext === '.docm') return 'docx';
-  if (ext === '.xlsx' || ext === '.xlsm') return 'xlsx';
-  if (ext === '.md' || ext === '.markdown') return 'md';
-  if (ext === '.html' || ext === '.htm' || ext === '.xhtml') return 'html';
-  if (TEXT_EXT.has(ext) || path.basename(name).toLowerCase() === 'makefile') return 'txt';
-  return null;
+  const kind = UZANTI_TURU.get(path.extname(name).toLowerCase());
+  if (kind) return kind;
+  return path.basename(name).toLowerCase() === 'makefile' ? 'txt' : null;
 }
 
 export const SUPPORTED_HINT = 'PDF, DOCX, XLSX, HTML, Markdown ve düz metin/kaynak dosyaları (CSV, XML, JSON, C/C++ …)';

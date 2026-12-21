@@ -47,7 +47,7 @@ test('K0 planı: tek sohbet modeli, derin = ana, CPU\'da embedding/rerank', () =
   assert.deepEqual(Object.keys(ini), ['', '*', 'ana']);
   assert.deepEqual(ini[''], { version: '1' });
   // fit-target: 8 GB kartta llama.cpp'nin 1024 MiB varsayılan payı modelin bir kısmını işlemciye itiyor (denendi)
-  // cache-ram: 16 GB RAM'de llama.cpp'nin 8192 MiB varsayılanı RAM'i dolduruyor (denendi); RAM'in sekizde biri
+  // cache-ram: llama.cpp'nin 8192 MiB varsayılanı 16 GB RAM'de RAM'in yarısına kadar büyüyebilir; RAM'in sekizde biri
   assert.deepEqual(ini['*'], { jinja: 'true', 'flash-attn': 'on', fit: 'on', 'fit-target': '256', 'cache-ram': '2048', offline: 'true' });
   assert.deepEqual(ini.ana, {
     model: 'C:/Yonga/modeller/qwen3.5-9b-q4km/Qwen3.5-9B-Q4_K_M.gguf',

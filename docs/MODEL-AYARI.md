@@ -250,7 +250,7 @@ ile aynı KV belleğini kullanır, ama iki kişi aynı anda yanıt alır.
 
 | Anahtar | Ne yapar | Öneri |
 |---------|----------|-------|
-| `cache-ram` | İstem önbelleği RAM'de (MiB) | Kurulum RAM'in sekizde birini yazar (512–16384; 16 GB → 2048, 32 GB → 4096, 64 GB → 8192). Ajan aynı uzun girişi tekrar tekrar gönderir; önbellek onu yeniden işlemekten kurtarır. RAM'i bol ve model RAM'e taşmıyorsa `genel`'de büyütün. llama.cpp'nin kendi varsayılanı (8192) 16 GB RAM'de RAM'i doldurur |
+| `cache-ram` | İstem önbelleği RAM'de (MiB) | Kurulum RAM'in sekizde birini yazar (512–16384; 16 GB → 2048, 32 GB → 4096, 64 GB → 8192). Ajan aynı uzun girişi tekrar tekrar gönderir; önbellek onu yeniden işlemekten kurtarır. RAM'i bol ve model RAM'e taşmıyorsa `genel`'de büyütün. llama.cpp'nin kendi varsayılanı (8192) 16 GB RAM'de RAM'in yarısına kadar büyüyebilir |
 | `load-mode` | `mmap+mlock`: model RAM'den diske atılmaz [D] | Uzun beklemeden sonra ilk yanıt yavaşsa deneyin. Windows izin vermezse günlükte uyarı çıkar; o zaman kaldırın |
 | `spec-type` | Taslak modelsiz hızlandırma (ör. `ngram-mod`) [D] | Kod düzenlemede tekrar eden metin çoktur, işe yarayabilir. Mutlaka hız ve kalite ölçümüyle |
 | `flash-attn`, `jinja` | Katalog açık tutar | Değiştirmeyin |
@@ -411,6 +411,7 @@ Aynı ayar bütün RTX 4000 Ada'larda işe yarıyorsa iki yol vardır:
 | Yanıt yarıda kesiliyor | `max_tokens` ya da bağlam doldu | Profil istek varsayılanında `max_tokens`; `baglam` artırın |
 | Efor değişince uzun bekleme | Ana ↔ derin model geçişi (`modelsMax` 1) | Beklenen davranış; §3 |
 | `modeller-kur` "yerel-ayar.json: …" hatası veriyor | Dosyada hata | Mesajdaki alanı düzeltin; eski plan çalışmaya devam eder |
+| Görev Yöneticisi'nde model süreci (`llama-server`) VRAM kadar "özel bellek" gösteriyor | Windows (WDDM) GPU'ya ayrılan belleği sürecin bellek taahhüdüne yazar; bu çoğunlukla fiziksel RAM değildir | Fiziksel kullanım için "Çalışma kümesi"ne bakın. Taahhüt sınırına yaklaşılıyorsa sayfa dosyasını sistem yönetsin |
 
 ---
 

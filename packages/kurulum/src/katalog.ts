@@ -498,7 +498,8 @@ function yereliUygula(k: Katalog, t0: Katman, y: YerelAyar | undefined): Katman 
 /**
  * llama-server'ın istem önbelleği (cache-ram, MiB): RAM'in sekizde biri, 256'nın katı, 512–16384 arası.
  * Önbellek, aynı uzun girişin (ajan, sohbete dönüş) yeniden işlenmesini önler. llama.cpp'nin varsayılanı 8192 MiB'dir:
- * 16 GB RAM'li bilgisayarda birkaç sohbetten sonra RAM'i doldurdu (model süreci 9 GB, RAM %98; denendi).
+ * sohbetler biriktikçe 16 GB RAM'li bilgisayarda RAM'in yarısına kadar büyüyebilir. (Görev Yöneticisi'nde model
+ * sürecinin büyük "özel bellek"i önbellek değildir: Windows GPU'daki modeli de sürecin bellek taahhüdüne yazar.)
  */
 export function istemOnbellegiMiB(ramMiB: number): number {
   return Math.min(16384, Math.max(512, Math.round(ramMiB / 8 / 256) * 256));

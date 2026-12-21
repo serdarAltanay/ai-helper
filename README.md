@@ -42,8 +42,11 @@ git clone https://github.com/serdarAltanay/ai-helper.git C:\Yonga-Depo
 C:\Yonga-Depo\kur.bat --model-yolu D:\modeller
 ```
 
-- Modeller (GGUF) depoda yoktur: `--model-yolu <klasör>` ile verin ya da depo kökündeki `modeller\` klasörüne koyun.
-  Vermezseniz sistem modelsiz kurulur; model sonradan eklenir.
+- Belge araması için iki küçük model (embedding, rerank; 1.3 GB) depoyla gelir (`modeller\parcalar\`). Büyük modeller
+  (GGUF, katmana göre 13–157 GB) depoda yoktur: internetli bir bilgisayarda `modelleri-indir.bat --katman K1.5 --hedef E:\modeller`
+  ile indirilir (sabit Hugging Face sürümleri, boyut ve SHA-256 denetimi, kaldığı yerden sürme), sonra
+  `--model-yolu <klasör>` ile verilir. Ayrıntı: [Kurulum Kılavuzu §4.2](docs/kilavuz/KURULUM-KILAVUZU.md#42-büyük-modelleri-indirme).
+  Büyük model verilmezse sistem yalnızca küçük modellerle kurulur; büyükler sonradan eklenir.
 - Modeller iki yoldan verilir, her yol ayrı bir daldadır: `modeller-paketle` (`main` ile aynı; `kur.bat` modellerden
   imzalı model paketi üretir) ve `modeller-elle` (hazır GGUF klasörü paketsiz kopyalanır ya da taşınır;
   `git clone -b modeller-elle …`). Seçim ve adımlar: [Kurulum Kılavuzu §2.2](docs/kilavuz/KURULUM-KILAVUZU.md#22-modeller-nasıl-gelecek).

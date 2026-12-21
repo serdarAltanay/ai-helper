@@ -244,6 +244,10 @@ yazın. Klasörde katmanın bütün dosyaları vardır, küçük modeller de dah
   zaman depo klasörünü bütünüyle kurulacak bilgisayara götürün. `kur.bat` bu klasörü kendiliğinden kullanır;
   `--model-yolu` gerekmez.
 - **Görsel üretimi** istemiyorsanız `--gorsel-yok` ekleyin. Görsel üretiminin üç dosyası (6.7 GB) inmez.
+- **Bir modeli atlamak için** `--atla <kimlik>` ekleyin; birden çok kimliği virgülle ayırın. Kimlik, modelin hedef
+  klasördeki klasör adıdır (ör. `qwen3.6-35b-a3b-q4km`). Elinizde zaten olan bir modeli ya da hedef bilgisayarda
+  kullanılmayacak bir modeli böyle atlarsınız. Örneğin ana model elle başka bir modele verildiyse
+  ([§10.3](#103-hazır-model-dosyalarıyla-çalışma-modeller-elle-dalı)), katmanın kendi ana modeli gerekmez.
 - **Yalnızca listelemek için** `--dene` ekleyin. Hiçbir şey inmez. Elinizdeki bir model klasöründe neyin eksik
   olduğunu böyle görürsünüz.
 - **Elinizdeki dosyaları denetlemek için** `--dogrula` ekleyin. Klasörde duran dosyaların SHA-256 özeti yeniden

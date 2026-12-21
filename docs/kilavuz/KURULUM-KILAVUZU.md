@@ -16,7 +16,7 @@ seçeneğin teknik ayrıntısı ise [KURULUM.md](../KURULUM.md)'dedir.
 1. [Yonga nasıl çalışır?](#1-yonga-nasıl-çalışır)
 2. [Hangi kurulumu seçmeliyim?](#2-hangi-kurulumu-seçmeliyim)
 3. [Gereksinimler](#3-gereksinimler)
-4. [Kurulum dosyalarını hazırlama](#4-kurulum-dosyalarını-hazırlama)
+4. [Kurulum dosyalarını ve modelleri hazırlama](#4-kurulum-dosyalarını-ve-modelleri-hazırlama)
 5. [Kurulum A: Tek bilgisayar](#5-kurulum-a-tek-bilgisayar)
 6. [Kurulum B: Sunucu](#6-kurulum-b-sunucu)
 7. [Kurulum C: Geliştirici bilgisayarı](#7-kurulum-c-geliştirici-bilgisayarı)
@@ -60,6 +60,10 @@ Sunucunun kendi adı "Gateway"dir. Ekranda ve komutlarda bu adı görürseniz su
 
 ## 2. Hangi kurulumu seçmeliyim?
 
+Kurulumdan önce iki şeye karar verirsiniz: Yonga **kaç bilgisayarda** çalışacak ve **modeller nasıl gelecek**.
+
+### 2.1 Kaç bilgisayar?
+
 | Durum | Seçim | Bölüm |
 |-------|-------|-------|
 | Tek kişi kullanacak ya da denemek istiyorsunuz | **Tek bilgisayar.** Sunucu ve ajan aynı bilgisayarda. | [§5](#5-kurulum-a-tek-bilgisayar) |
@@ -68,6 +72,35 @@ Sunucunun kendi adı "Gateway"dir. Ekranda ve komutlarda bu adı görürseniz su
 
 > Kodlama ajanı (dosya düzenleyen, derleyen yardımcı) yalnızca Yonga kurulu bilgisayarda çalışır. Çünkü proje
 > dosyalarına erişmesi gerekir. Sohbet, belge araması ve görsel üretimi için tarayıcı yeterlidir.
+
+### 2.2 Modeller nasıl gelecek?
+
+Yapay zekâ modelleri `.gguf` uzantılı büyük dosyalardır. Katmana göre toplam 15–160 GB tutarlar. Git deposunda
+bulunmazlar; ayrı bir diskte ya da klasörde gelirler. Yonga'ya iki yoldan verilirler. Her yol, deponun ayrı bir
+**dalındadır**. Dal, deponun bir çeşididir ve indirirken seçilir ([§4.1](#41-depoyu-alma-ve-dal-seçimi)).
+
+| | **Yol A: Model paketiyle** | **Yol B: Hazır model dosyalarıyla** |
+|--|--|--|
+| Depo dalı | `modeller-paketle` (`main` ile aynı) | `modeller-elle` |
+| Nasıl çalışır | `kur.bat`, model dosyalarından imzalı bir **model paketi** üretir. Paket, teslim diskinde uygulamanın yanında durur. Sihirbaz onu kendisi bulur. | Paket üretilmez. Sihirbaza model klasörünün yolunu verirsiniz. Sihirbaz tanıdığı dosyaları kurulum klasörüne kopyalar ya da taşır. |
+| Ne zaman seçilir | Aynı modelleri birden çok bilgisayara kuracaksınız ya da her şeyi tek bir teslim diskinde saklamak istiyorsunuz. | Model dosyaları zaten kurulacak bilgisayarda ya da bir USB diskte duruyor. |
+| Disk | Kurulumda modeller paketten kopyalanır. Paket de teslim diskinde kalır. | Taşımayı seçerseniz ek yer gerekmez. |
+| Denetim | Bütün dosyalar imzalı paketle doğrulanır. | Dosyalar adından ve boyutundan tanınır. Kopyalanan dosyalar ayrıca doğrulanır. |
+| Ayrıntı | [§4.2](#42-yol-a-model-paketiyle-modeller-paketle-dalı) | [§4.3](#43-yol-b-hazır-model-dosyalarıyla-modeller-elle-dalı) |
+
+Kurulduktan sonra Yonga iki yolda da aynı çalışır. Fark yalnızca modellerin kuruluma nasıl girdiğidir. Modelleriniz
+henüz yoksa iki dalda da **modelsiz** kurup modelleri sonra ekleyebilirsiniz ([§4.4](#44-modelsiz-kurulum)).
+
+### 2.3 Hangi bölümleri okuyacağım?
+
+| Kurulum | Bölümler, sırasıyla |
+|---------|--------------------|
+| Tek bilgisayar, model paketiyle | [§4.1](#41-depoyu-alma-ve-dal-seçimi) → [§4.2](#42-yol-a-model-paketiyle-modeller-paketle-dalı) → [§5](#5-kurulum-a-tek-bilgisayar) |
+| Tek bilgisayar, hazır model dosyalarıyla | [§4.1](#41-depoyu-alma-ve-dal-seçimi) → [§4.3](#43-yol-b-hazır-model-dosyalarıyla-modeller-elle-dalı) → [§5](#5-kurulum-a-tek-bilgisayar) |
+| Ayrı sunucu, model paketiyle | [§4.1](#41-depoyu-alma-ve-dal-seçimi) → [§4.2](#42-yol-a-model-paketiyle-modeller-paketle-dalı) → [§6](#6-kurulum-b-sunucu) → [§7](#7-kurulum-c-geliştirici-bilgisayarı) |
+| Ayrı sunucu, hazır model dosyalarıyla | [§4.1](#41-depoyu-alma-ve-dal-seçimi) → [§4.3](#43-yol-b-hazır-model-dosyalarıyla-modeller-elle-dalı) → [§6](#6-kurulum-b-sunucu) → [§7](#7-kurulum-c-geliştirici-bilgisayarı) |
+| Sunucu kurulu, yeni bir geliştirici bilgisayarı ekleniyor | [§7](#7-kurulum-c-geliştirici-bilgisayarı) |
+| Modelsiz başlayıp modelleri sonra eklemek | [§4.4](#44-modelsiz-kurulum) → [§10](#10-model-ekleme-ve-değiştirme) |
 
 ## 3. Gereksinimler
 
@@ -104,51 +137,178 @@ başka bir diske koymayı önerir.
 - Yaklaşık 1.5 GB disk. Bunun 1 GB'ı derleme ve analiz araçlarıdır (clang, cmake, cppcheck, QEMU…).
 - Sunucuya ağ üzerinden erişim. Sunucu bu bilgisayarın IP adresine izin vermiş olmalıdır ([§8.2](#82-kimler-bağlanabilir-erişim-listesi)).
 
-## 4. Kurulum dosyalarını hazırlama
+## 4. Kurulum dosyalarını ve modelleri hazırlama
 
-Kurulum dosyaları iki yoldan gelir. İkisi de internetsiz çalışır.
+Kurulum, Git deposundaki `kur.bat` ile başlar. `kur.bat`, depodan **teslim diski** denen bir kurulum klasörü hazırlar
+ve aynı bilgisayarda kurulumu başlatır. Başka bilgisayarlar bu teslim diskinden, depo olmadan kurulur
+([§4.5](#45-teslim-diski-başka-bilgisayarlara-götürme)). Hepsi internetsiz çalışır.
 
-### 4.1 Yol 1: Git deposundan (kur.bat)
+### 4.1 Depoyu alma ve dal seçimi
 
-Depo, kurulum için gereken her şeyi içerir. Tek eksiği modellerdir: model dosyaları çok büyük olduğu için depoya
-konmaz, ayrı bir klasörde gelir.
+Depo, kurulum için gereken her şeyi içerir: Node.js, model motoru, Visual C++ bileşeni, derleme ve analiz araçları.
+Tek eksiği modellerdir ([§2.2](#22-modeller-nasıl-gelecek)).
 
-1. Depoyu internetsiz bilgisayara getirin. Git ile ya da USB diskle kopyalayabilirsiniz. **Kısa bir yol seçin**,
-   örneğin `C:\Yonga-Depo`. Uzun klasör yolları Windows'ta sorun çıkarır.
-2. Model dosyalarını (`.gguf` uzantılı dosyalar) bir klasöre koyun, örneğin `D:\modeller`.
-3. Komut istemini açın (Başlat → "cmd" yazın) ve şunu çalıştırın:
+Depoyu internetli bir bilgisayarda indirin ve internetsiz bilgisayara USB diskle taşıyın. **Kısa bir yol seçin**,
+örneğin `C:\Yonga-Depo`. Uzun klasör yolları Windows'ta sorun çıkarır. Hangi dalı indireceğiniz, modellerin geliş
+yoluna bağlıdır:
 
-```powershell
-C:\Yonga-Depo\kur.bat --model-yolu D:\modeller
-```
+- Model paketiyle (Yol A):
+
+  ```powershell
+  git clone -b modeller-paketle https://github.com/serdarAltanay/ai-helper.git C:\Yonga-Depo
+  ```
+
+- Hazır model dosyalarıyla (Yol B):
+
+  ```powershell
+  git clone -b modeller-elle https://github.com/serdarAltanay/ai-helper.git C:\Yonga-Depo
+  ```
+
+Depo zaten indirildiyse dalı internetli bilgisayarda değiştirebilirsiniz: `C:\Yonga-Depo` klasöründe
+`git checkout modeller-elle` ya da `git checkout modeller-paketle`. Hangi dalda olduğunuzu `git branch --show-current`
+gösterir. Git kurulu olmayan bilgisayarda şöyle anlaşılır: `C:\Yonga-Depo\packages\kurulum\src\model-yerlestir.ts`
+dosyası varsa depo `modeller-elle` dalıdır, yoksa model paketi dalıdır.
+
+### 4.2 Yol A: Model paketiyle (`modeller-paketle` dalı)
+
+1. Model dosyalarını (`.gguf`) bir klasöre koyun, örneğin `D:\modeller`. Alt klasörler olabilir. Dosyaları depo
+   kökündeki `modeller\` klasörüne de koyabilirsiniz (`C:\Yonga-Depo\modeller\`). O zaman yol vermeniz gerekmez.
+2. Komut istemini açın ve çalıştırın:
+
+   ```powershell
+   C:\Yonga-Depo\kur.bat --model-yolu D:\modeller
+   ```
 
 `kur.bat` sırasıyla şunları yapar:
 
 1. Depodaki büyük dosyaları birleştirir ve bozuk olmadıklarını denetler.
 2. Gerekli program kitaplıklarını depodan kurar. İnternet kullanılmaz.
-3. Kurulum paketlerini `C:\Yonga-Depo\dist\teslim\` klasörüne hazırlar. Bu klasöre **teslim diski** denir.
-4. Kurulum sihirbazını açar. Sonrası [§5](#5-kurulum-a-tek-bilgisayar) ve [§6](#6-kurulum-b-sunucu)'daki gibidir.
+3. Kurulum paketlerini `C:\Yonga-Depo\dist\teslim\` klasörüne, yani teslim diskine hazırlar.
+4. **Model paketini** üretir, örneğin `dist\teslim\yonga-modeller-K0-2026.12.21`. Katman, bu bilgisayarın ekran
+   kartına göre seçilir. Klasörde katmanın bazı modelleri yoksa paket eldekilerle üretilir ve eksikler şöyle yazılır:
 
-Model klasörü verilmezse Yonga modelsiz kurulur. Modeller sonra eklenebilir ([§10](#10-model-ekleme-ve-değiştirme)).
+   ```
+   UYARI: derin modeli kaynakta yok, pakete girmeyecek: Qwen3.6-27B Q4_K_M (…)
+   ```
 
-> **Diğer bilgisayarlar için:** `dist\teslim\` klasörünü USB diske ya da ağ paylaşımına kopyalayın. Geliştirici
-> bilgisayarlarına depo değil, bu klasör götürülür ([§7](#7-kurulum-c-geliştirici-bilgisayarı)).
+   Yonga o modelin işini eldeki modellerle yapar. Eksik model sonradan eklenebilir.
+5. Kurulum sihirbazını açar. Sihirbaz model paketini kendisi bulur. Sonrası [§5](#5-kurulum-a-tek-bilgisayar) ya da
+   [§6](#6-kurulum-b-sunucu)'daki gibidir.
 
-### 4.2 Yol 2: Teslim diskinden (KUR.cmd)
+`--model-yolu` vermediyseniz ve depo kökünde `modeller\` klasörü de yoksa `kur.bat` sorar:
 
-Paketler önceden hazırlandıysa bir USB disk ya da ağ paylaşımında şöyle durur:
+```
+Model dosyaları (GGUF) hangi klasörde? Yoksa boş bırakın; sonradan da eklenebilir:
+```
+
+Boyutu beklenenden farklı bir dosya (yarım kopyalanmış ya da yanlış dosya) varsa `kur.bat` dosyanın adını yazıp
+durur. Dosyayı yeniden kopyalayın ve `kur.bat`'ı yeniden çalıştırın.
+
+**Paketi başka bir bilgisayar için hazırlıyorsanız** (örneğin dizüstünde hazırlayıp sunucuya götüreceksiniz) katman bu
+bilgisayara göre değil, kurulacak bilgisayara göre seçilmelidir. Katmanı [§3.2](#32-sunucu-ya-da-tek-bilgisayar)'deki
+tablodan kendiniz verin ve yalnızca paket üretin:
+
+```powershell
+C:\Yonga-Depo\kur.bat --yalniz-paket --model-yolu D:\modeller --katman K1.5
+```
+
+Sonra `dist\teslim\` klasörünü o bilgisayara götürün ve kurulumu orada `kur.cmd` ile başlatın
+([§4.5](#45-teslim-diski-başka-bilgisayarlara-götürme)).
+
+### 4.3 Yol B: Hazır model dosyalarıyla (`modeller-elle` dalı)
+
+1. Model dosyalarını (`.gguf`) kurulacak bilgisayara getirin, örneğin `D:\modeller`. Alt klasörler olabilir. Bütün
+   modellerin olması gerekmez.
+2. Komut istemini açın ve çalıştırın:
+
+   ```powershell
+   C:\Yonga-Depo\kur.bat --model-yolu D:\modeller
+   ```
+
+`kur.bat` teslim diskini [§4.2](#42-yol-a-model-paketiyle-modeller-paketle-dalı)'deki 1–3. adımlarla hazırlar, ama
+model paketi **üretmez**. Model klasörünün yolunu kurulum sihirbazına iletir. Sihirbaz önce `… içinde model paketi
+yok.` yazar; bu dalda bu normaldir. Sonra klasördeki modelleri tanır ve ne yapacağını gösterir. 8 GB ekran kartlı bir
+bilgisayardan örnek:
+
+```
+Hazır model dosyaları:
+  Katman K0 — 8 GB GPU, 16 GB RAM (geliştirici dizüstü); model klasörü C:\Yonga\modeller
+    Qwen3-Embedding-0.6B Q8_0  0.6 GB  → embedding
+    Qwen3-Reranker-0.6B Q8_0  0.6 GB  → rerank
+    Qwen3.5-9B Q4_K_M  6.6 GB  → ana
+    Z-Image Turbo (Q4_K)  6.7 GB  → görsel üretimi
+    Qwen4-35B-A3B UD-Q4_K_M  36.1 GB  bu katmanda kullanılmıyor, alınmayacak (rol vermek için --model <rol>=<dosya>)
+Dosyalar kopyalansın mı, taşınsın mı? (k: kopyala · t: taşı, aynı diskte anında; kaynak klasörden çıkar) [k]:
+```
+
+Listeyi şöyle okuyun:
+
+| Satırda | Anlamı |
+|---------|--------|
+| `→ ana`, `→ embedding`, `→ görsel üretimi`… | Model bu işte kullanılacak ve kurulum klasörüne alınacak. |
+| `bu katmanda kullanılmıyor, alınmayacak` | Model tanındı ama bu bilgisayarın katmanında yeri yok. Dosyaya dokunulmaz. |
+| `Modeli olmayan roller: … — sistem eldekilerle çalışır.` | Bazı işlerin modeli klasörde yok. Yonga o işleri eldeki modellerle yapar. |
+| `tanınmadı, alınmayacak` ya da `boyutu tutmuyor, alınmayacak` | Yonga'nın tanımadığı ya da yarım kopyalanmış bir dosya. Kurulum onsuz sürer. |
+| `EKSİK PARÇA (…): kullanılamaz` | Birkaç parçalı bir modelin bazı parçaları eksik. Eksik parçaları da getirin. |
+
+Son soru dosyaların ne olacağını sorar:
+
+- **k (kopyala, varsayılan):** asıl dosyalar yerinde kalır. Kopyalar doğrulanır. Diskte modeller kadar ek yer gerekir.
+- **t (taşı):** dosyalar kurulumun model klasörüne taşınır ve `D:\modeller`'den çıkar. Aynı diskte anında biter ve
+  ek yer istemez. Başka bir diske taşırken dosya önce kopyalanıp doğrulanır, sonra kaynaktan silinir.
+
+Sihirbazın özetinde `Hazır modeller: … kopyalanacak → C:\Yonga\modeller` gibi bir satır görünür.
+
+`--model-yolu` vermediyseniz sihirbaz klasörü kendisi sorar. Klasörün yolunu yazın ya da modelsiz kurmak için Enter'a
+basın:
+
+```
+Bu bilgisayarda hazır model dosyaları (GGUF) var mı? Klasör ya da dosya yolu (birden çoksa ; ile, yoksa -) [-]:
+```
+
+**Sunucu ayrı bir bilgisayarsa** model dosyalarını sunucuya götürün ve yolu sunucudaki kurulumda verin. Teslim
+diskinden kuruyorsanız komut istemine şunu yazın:
+
+```powershell
+E:\TESLIM\yonga-0.6.2-win32-x64\kur.cmd --model-yolu D:\modeller
+```
+
+Geliştirici bilgisayarlarına model götürmeniz gerekmez.
+
+### 4.4 Modelsiz kurulum
+
+Modeller henüz elinizde değilse iki dalda da modelsiz kurabilirsiniz. `kur.bat`'ı `--model-yolu` olmadan çalıştırın ve
+model klasörü sorulursa Enter'a basın. Sihirbaz model motorlarının başlatılmayacağını söyleyen bir uyarı yazar ve
+kurulum sürer.
+
+Modelsiz kurulumda web arayüzü, Yönetim, erişim listesi ve belge yükleme çalışır. Sohbet ve kodlama ajanı "model
+tanımlı değil" der. Modeller gelince:
+
+- Yol A'da model paketini üretip `modeller-kur` ile kurun ([§10.1](#101-başka-bir-katmana-geçme)).
+- Yol B'de `modeller-ekle` ile ekleyin ([§10.3](#103-hazır-model-dosyalarıyla-çalışma-modeller-elle-dalı)).
+
+### 4.5 Teslim diski: başka bilgisayarlara götürme
+
+`kur.bat`'ın hazırladığı `C:\Yonga-Depo\dist\teslim\` klasörü, depo olmadan kurmaya yeter. USB diske ya da ağ
+paylaşımına kopyalayın. İçinde şunlar bulunur:
 
 ```
 TESLIM\
   yonga-0.6.2-win32-x64\                 uygulama (kurulum buradan başlar: kur.cmd)
-  yonga-motor-…\                         model motoru
-  yonga-modeller-K1.5-…\                 modeller (katman adıyla)
+  yonga-motor-…\                         model motoru (yalnızca sunucu ve tek bilgisayar kullanır)
+  yonga-modeller-K1.5-…\                 modeller, katman adıyla (yalnızca Yol A)
   yonga-araclar-…\                       derleme ve analiz araçları
-  yonga-bagimliliklar-…\                 Visual C++ bileşeni, NVIDIA sürücüsü
+  yonga-bagimliliklar-…\                 Visual C++ bileşeni (eklendiyse NVIDIA sürücüsü)
 ```
 
 Kurulumu başlatmak için `yonga-0.6.2-win32-x64\kur.cmd` dosyasına çift tıklayın. Sihirbaz diğer paketleri aynı
 klasörde kendisi bulur.
+
+- **Geliştirici bilgisayarları** model ve motor paketlerini kullanmaz. USB diskle götürüyorsanız uygulama, araç ve
+  bileşen paketlerini kopyalamanız yeter (toplam yaklaşık 1.3 GB). Ağ paylaşımından kuruluyorsa hepsi yerinde
+  kalabilir.
+- **Yol B'de** model dosyaları teslim diskinde değildir. Sunucuya ayrıca götürülürler
+  ([§4.3](#43-yol-b-hazır-model-dosyalarıyla-modeller-elle-dalı)).
 
 **Paketlerin güvenliği.** Her paket imzalıdır. Kopyalama sırasında bozulan ya da sonradan değiştirilen bir dosya
 kurulumda reddedilir. Paketin `BENIOKU.txt` dosyasında bir **parmak izi** yazar. Paketi hazırlayan kişinin size
@@ -175,10 +335,15 @@ kullanır.
    **Evet** deyin. Kurulum yeni açılan pencerede sürer, ilk pencereyi kapatabilirsiniz.
 3. **Kurulum klasörü** sorulur. Enter'a basarsanız `C:\Yonga` olur.
 4. **Donanım** gösterilir: ekran kartı, bellek, RAM, diskler ve önerilen katman. Bir şey yapmanız gerekmez.
-5. **Model paketi.** Birden fazla katman varsa liste çıkar. Önerilen katman işaretlidir; Enter'a basarsanız o seçilir.
+5. **Modeller.**
+   - Yol A: teslim diskinde birden çok katmanın model paketi varsa liste çıkar. Önerilen katman işaretlidir; Enter'a
+     basarsanız o seçilir.
+   - Yol B: tanınan hazır modeller listelenir ve kopyalama mı taşıma mı sorulur. `--model-yolu` vermediyseniz önce
+     klasör sorulur ([§4.3](#43-yol-b-hazır-model-dosyalarıyla-modeller-elle-dalı)).
 6. **Disk denetimi.** Model diskinde yer yetmezse başka bir klasör sorulur, örneğin `D:\Yonga-modeller`. Aynı
    modeller o klasörde zaten varsa yeniden kopyalanmaz; yalnızca eksikler kopyalanır.
-7. **Sistem bileşenleri.** Visual C++ bileşeni ve NVIDIA sürücüsü denetlenir. Eksik olan teslim diskinden kurulur.
+7. **Sistem bileşenleri.** Visual C++ bileşeni ve NVIDIA sürücüsü denetlenir. Eksik olan, teslim diskinde varsa
+   oradan kurulur.
 8. **Yönetici parolası** iki kez sorulur. Yazarken ekranda görünmez. En az 10 karakter olmalıdır. Bu parola web
    arayüzündeki **Yönetim** bölümüne girmek içindir. **Güvenli bir yere not edin.** Unutursanız
    [§14.3](#143-yönetici-parolasını-unuttum)'e bakın.
@@ -226,6 +391,22 @@ C:\Yonga\yonga-kurulum hizmet-kur
 ## 6. Kurulum B: Sunucu
 
 Sunucu, ekipteki herkesin bağlandığı bilgisayardır. Kurulumdan sonra **monitörsüz ve klavyesiz** çalışabilir.
+
+**Genel akış.** Ayrı sunucu ve geliştirici bilgisayarlarıyla kurulum şu sırayla yapılır:
+
+1. Depoyu sunucuya getirin ([§4.1](#41-depoyu-alma-ve-dal-seçimi)). Model dosyalarını da sunucuya koyun, örneğin
+   `D:\modeller`.
+2. Sunucuda `C:\Yonga-Depo\kur.bat --model-yolu D:\modeller` çalıştırın ve rol sorusunda **2** deyin
+   ([§6.2](#62-adım-adım)). Modeller yalnızca sunucuya kurulur.
+3. Kurulumun sonunda yazılan geliştirici komutunu not edin.
+4. Sunucudaki `C:\Yonga-Depo\dist\teslim\` klasörünü geliştiricilere USB diskle ya da ağ paylaşımıyla ulaştırın
+   ([§4.5](#45-teslim-diski-başka-bilgisayarlara-götürme)).
+5. Her geliştirici bilgisayarını teslim diskinden kurun ([§7](#7-kurulum-c-geliştirici-bilgisayarı)).
+6. Geliştirici bilgisayarlarına sunucudan izin verin ([§8.2](#82-kimler-bağlanabilir-erişim-listesi)).
+
+Depoyu sunucuya getirmek istemezseniz teslim diskini başka bir bilgisayarda hazırlayabilirsiniz. O zaman Yol A'da
+katmanı sunucuya göre verin ([§4.2](#42-yol-a-model-paketiyle-modeller-paketle-dalı)). Yol B'de model dosyalarını
+sunucuya ayrıca götürün ([§4.3](#43-yol-b-hazır-model-dosyalarıyla-modeller-elle-dalı)).
 
 ### 6.1 Kurulumdan önce
 
@@ -463,7 +644,8 @@ bunları kendisi tanımlar. Normalde burada bir şey değiştirmeniz gerekmez.
 
 Örneğin daha güçlü bir ekran kartı geldi ve K0'dan K1.5'e geçeceksiniz.
 
-> Deponun `modeller-elle` dalını kullanıyorsanız model paketi üretilmez; bu bölüm yerine [§10.3](#103-hazır-model-dosyalarıyla-çalışma-modeller-elle-dalı)'ü uygulayın.
+> Bu bölüm Yol A içindir. Deponun `modeller-elle` dalını (Yol B) kullanıyorsanız model paketi üretilmez; bu bölüm
+> yerine [§10.3](#103-hazır-model-dosyalarıyla-çalışma-modeller-elle-dalı)'ü uygulayın.
 
 1. Yeni katmanın model paketini hazırlayın. Depodan hazırlamak için, model dosyaları `D:\modeller` klasöründeyse:
 
@@ -495,7 +677,7 @@ kalır; Yonga'nın geri kalanı etkilenmez.
 
 ### 10.3 Hazır model dosyalarıyla çalışma (`modeller-elle` dalı)
 
-Deponun `modeller-elle` dalında model paketi üretilmez. Model dosyaları (`.gguf`) olduğu gibi kullanılır. Yeni
+Deponun `modeller-elle` dalında (Yol B) model paketi üretilmez. Model dosyaları (`.gguf`) olduğu gibi kullanılır. Yeni
 modeller ya da yeni bir katman, yönetici olarak açılmış komut isteminde tek komutla eklenir. Önce ne yapılacağını
 görün; bu adım dosyalara dokunmaz:
 
@@ -514,16 +696,29 @@ C:\Yonga\yonga-kurulum modeller-ekle D:\yeni-modeller --katman K1.5
 - Kullanılan modeller Yonga'nın model klasörüne kopyalanır, motorlar yeni modellerle yeniden başlar ve sunucudaki
   model tanımları güncellenir.
 - Diskte yer kazanmak için `--tasi` eklerseniz dosyalar kopyalanmak yerine taşınır.
+- Yonga'nın tanımadığı (listesinde olmayan) bir model dosyasını bir işe vermek için `--model` kullanılır. Örneğin ana
+  model yapmak için:
+
+  ```powershell
+  C:\Yonga\yonga-kurulum modeller-ekle --model ana="D:\baska\Benim-Model-Q4_K_M.gguf"
+  ```
+
+  Bağlam uzunluğu gibi bilgiler model dosyasının içinden okunur.
 
 ## 11. Güncelleme ve geri alma
 
 ### 11.1 Sunucuyu güncelleme
 
-1. Yeni sürümün paketlerini hazırlayın. Depodan: depoyu güncelleyin (`git pull` ya da yeni kopya) ve çalıştırın:
+1. Yeni sürümün paketlerini hazırlayın. Depodan: depoyu güncelleyin (`git pull` ya da yeni kopya; dal aynı kalsın) ve
+   çalıştırın:
 
    ```powershell
-   C:\Yonga-Depo\kur.bat --yalniz-paket --model-yolu D:\modeller
+   C:\Yonga-Depo\kur.bat --yalniz-paket
    ```
+
+   Modeller de değiştiyse Yol A'da `--model-yolu D:\modeller` ekleyin ve yeni model paketini
+   [§10.1](#101-başka-bir-katmana-geçme)'deki gibi kurun. Yol B'de [§10.3](#103-hazır-model-dosyalarıyla-çalışma-modeller-elle-dalı)'teki
+   `modeller-ekle` yeterlidir.
 
 2. Yönetici olarak açılmış komut isteminde güncelleyin (klasör adı sürüme göre değişir):
 
@@ -700,7 +895,8 @@ Hepsi `C:\Yonga\yonga-kurulum <komut>` biçimindedir. Yönetici gerekenler işar
 | `hizmet-kur` / `hizmet-kaldir` | Açılışta başlama ve güvenlik duvarı kuralı | ✔ |
 | `guncelle <paket>` | Yeni sürüme geçer | ✔ |
 | `geri-al` | Önceki sürüme döner | ✔ |
-| `modeller-kur <paket> [--katman K1.5]` | Model paketini kurar ya da katman değiştirir | ✔ |
+| `modeller-kur <paket> [--katman K1.5]` | Model paketini kurar ya da katman değiştirir (Yol A) | ✔ |
+| `modeller-ekle <klasör> [--katman K1.5] [--tasi] [--dene]` | Hazır model dosyalarını ekler (Yol B, yalnızca `modeller-elle` dalında) | ✔ |
 | `parola-sifirla` | Unutulan yönetici parolasını değiştirir | ✔ |
 | `dogrula` | Kurulu dosyaların bozulmadığını denetler | |
 | `bagimliliklar` | Windows, Visual C++, NVIDIA sürücüsü, araçlar denetimi | |

@@ -66,6 +66,39 @@ kur.bat --rol istemci --sunucu http://192.168.1.10:8780
 - **Windows programı derleme** için Visual Studio Build Tools gerekir (§2.4). Gömülü ARM derleme, analiz ve QEMU
   simülasyonu depodan gelir.
 - Bağımlılıkları güncellemek (yeni llama.cpp, Node, araçlar): [vendor/BENIOKU.md](../vendor/BENIOKU.md).
+- **Görsel üretimi (isteğe bağlı):** model klasöründe `z-image-turbo-q4k\` altında (ya da doğrudan klasörde)
+  `z_image_turbo-Q4_K.gguf`, `Qwen3-4B-Instruct-2507-Q4_K_M.gguf` ve `ae.safetensors` varsa onlar da kurulur ve sohbette
+  **Görsel** düğmesi açılır. Yoksa görsel üretimi kapalı kalır, gerisi etkilenmez ([MODELLER.md §10](MODELLER.md#10-görsel-üretimi-metinden-görsel)).
+
+### 0.1 Kurulu sistemi depodan güncelleme
+
+Depo güncellenince (`git pull` ya da yeni bir kopya) `kur.bat`'ı yeniden çalıştırmak yeni kurulum dener ve "zaten
+kurulum var" der. Kurulu sistem şöyle yükseltilir. Önce paketleri üretin (yönetici gerekmez):
+
+```powershell
+C:\Yonga-Depo\kur.bat --yalniz-paket --model-yolu D:\modeller
+```
+
+Sonra **yönetici olarak açılmış** komut isteminde `dist\teslim\` altındaki paketlerle (klasör adları sürüme göre değişir):
+
+```powershell
+C:\Yonga\yonga-kurulum guncelle C:\Yonga-Depo\dist\teslim\yonga-0.6.0-win32-x64
+```
+
+```powershell
+C:\Yonga\yonga-kurulum motor-kur C:\Yonga-Depo\dist\teslim\yonga-motor-b13007-cuda12.4-win32-x64
+```
+
+```powershell
+C:\Yonga\yonga-kurulum modeller-kur C:\Yonga-Depo\dist\teslim\yonga-modeller-K0-2026.12.21
+```
+
+- `guncelle`: uygulama (Gateway, web, ajan). Veritabanı önce yedeklenir, şema kendiliğinden yükselir; yeni sürüm
+  açılmazsa eskisine dönülür (§5.1).
+- `motor-kur`: motor paketi değiştiyse. 0.6.0'da motor paketine görsel üretimi (stable-diffusion.cpp) eklendi; motor
+  sürümü `13007.124.1278` olur ve eski motorun yanına kurulur.
+- `modeller-kur`: yeni model kataloğu ve yeni model dosyaları (ör. görsel üretim modeli). Aynı dosyalar yeniden
+  kopyalanmaz. Hazır GGUF dalında (`modeller-elle`) model paketi üretilmez; yeni dosyalar `modeller-ekle` ile eklenir.
 
 ## 1. Teslim diski
 

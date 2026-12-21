@@ -53,6 +53,8 @@ yonga ui
 ```
 
 Tarayıcı `http://127.0.0.1:8781` adresinde **Ajan** sekmesiyle açılır (adres, yerel erişim anahtarını içerir).
+Başlat menüsündeki **Yonga** kısayolu da aynı işi yapar. Ajan dosyalarınızla kendi bilgisayarınızda çalıştığı için bu
+arayüz her geliştiricinin bilgisayarında açılır; sunucudaki web arayüzünün **Ajan** sekmesi buraya yönlendirir.
 
 1. **Çalışma klasörünü seçin:** *Klasör seç…* Windows'un klasör seçme penceresini açar. Açılamazsa (ör. kısıtlı
    PowerShell) uygulama içi gezgin devreye girer; *Gözat* ile de kullanılabilir. Son klasörler listelenir; yol

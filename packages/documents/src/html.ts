@@ -28,6 +28,14 @@ export function decodeHtmlEntities(s: string): string {
 
 /** İçeriği atılan öğeler. */
 const SKIP = new Set(['script', 'style', 'noscript', 'template', 'svg', 'math', 'head', 'iframe', 'object', 'canvas', 'select', 'button', 'datalist']);
+
+/** Sayfada görünmeyen öğe: hidden özniteliği, aria-hidden="true", satır içi display:none / visibility:hidden. */
+function gizliMi(attrs: string): boolean {
+  if (/(^|\s)hidden(\s|=|$)/i.test(attrs.replace(/"[^"]*"|'[^']*'/g, '""'))) return true;
+  if (/aria-hidden\s*=\s*["']?true/i.test(attrs)) return true;
+  const stil = /style\s*=\s*("[^"]*"|'[^']*')/i.exec(attrs)?.[1] ?? '';
+  return /display\s*:\s*none|visibility\s*:\s*hidden/i.test(stil);
+}
 /** Satır sonu getiren öğeler. */
 const BLOCK = new Set([
   'p', 'div', 'section', 'article', 'header', 'footer', 'main', 'nav', 'aside', 'figure', 'figcaption', 'address',
@@ -73,7 +81,8 @@ export function htmlToText(html: string): { text: string; title: string | null }
   const tables: TableState[] = [];
   const lists: ListState[] = [];
   let pre = 0;
-  let skip: string | null = null;
+  /** Atlanan öğe (iç içe aynı adlı öğeler sayılır) */
+  let skip: { ad: string; derinlik: number } | null = null;
   let heading = 0;
   const links: (string | null)[] = [];
 
@@ -113,11 +122,14 @@ export function htmlToText(html: string): { text: string; title: string | null }
     if (!m[3]) continue; // yorum, doctype, işlem talimatı
     const tag: Tag = { name: m[3].toLowerCase(), close: m[2] === '/', attrs: m[4] ?? '', selfClosing: /\/\s*$/.test(m[4] ?? '') };
     if (skip) {
-      if (tag.close && tag.name === skip) skip = null;
+      if (tag.name === skip.ad && !tag.selfClosing && !VOID.has(tag.name)) {
+        if (!tag.close) skip.derinlik++;
+        else if (--skip.derinlik === 0) skip = null;
+      }
       continue;
     }
-    if (!tag.close && SKIP.has(tag.name) && !tag.selfClosing) {
-      skip = tag.name;
+    if (!tag.close && !tag.selfClosing && !VOID.has(tag.name) && (SKIP.has(tag.name) || gizliMi(tag.attrs))) {
+      skip = { ad: tag.name, derinlik: 1 };
       continue;
     }
     handle(tag);

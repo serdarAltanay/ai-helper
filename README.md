@@ -54,6 +54,10 @@ C:\Yonga-Depo\kur.bat --model-yolu D:\modeller
 | Doküman okuma: PDF (sayfa, yer imi, üst/alt bilgi temizliği), DOCX, XLSX, Markdown/metin | ✔ |
 | Doküman koleksiyonları: yükleme, işleme kuyruğu, hibrit arama (BM25 + vektör + yeniden sıralama) | ✔ |
 | Sohbette kaynaklı yanıt ([n] alıntıları), yönetim panelinde Dokümanlar sekmesi ve arama testi | ✔ |
+| Sohbette soru düzenleme, silme, yeniden üretme, kopyalama; yanıtı Word/Excel indirme; kod bloğu indirme ve HTML/SVG önizleme | ✔ (20.12.2026, tarayıcıda gerçek modelle) |
+| Sohbette dosya ve görsel ekleri (PDF, DOCX, XLSX, HTML, CSV, XML, kaynak kod; PNG/JPEG/GIF/BMP, WebP/SVG tarayıcıda çevrilir), görsel destekli modele yönlendirme | ✔ (20.12.2026, Qwen3.5-9B + mmproj ile) |
+| Görsel üretimi: Z-Image Turbo + stable-diffusion.cpp (Vulkan), GPU'yu dil modeliyle paylaşma | ✔ (RTX 4060 8 GB: 1024×1024, 8 adım ~65 sn) |
+| Model dosyası silinince/eklenince motor planının kendiliğinden yenilenmesi (denetleyici dakikada bir bakar) | ✔ |
 | Ajan: `read_document`, `search_docs`, `write_docx` (Markdown → Word) | ✔ |
 | Taranmış PDF için OCR, sayfa görselini görsel modele okutma, PDF/diyagram üretimi | Sonraki faz |
 | Gömülü araçlar: `build` (yapılandırılmış hata listesi + flash/RAM ve fark), `analyze` (cppcheck / clang-tidy / MISRA), `run_tests`, `memory_report` | ✔ |

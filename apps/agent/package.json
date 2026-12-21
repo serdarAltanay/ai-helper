@@ -1,6 +1,6 @@
 {
   "name": "@yonga/agent",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "private": true,
   "type": "module",
   "description": "ajan komutu: terminal oturumu ve `yonga ui` yerel arayüz sunucusu",

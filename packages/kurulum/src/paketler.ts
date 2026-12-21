@@ -537,6 +537,41 @@ export interface FoundPackage {
   boyut: number;
 }
 
+/** Klasörde (birkaç alt klasör derinliğine kadar) hazır model dosyası (.gguf, .safetensors) var mı? */
+export function hazirModelDosyasiVar(dir: string, derinlik = 3): boolean {
+  let girdiler;
+  try {
+    girdiler = readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return false;
+  }
+  for (const g of girdiler) {
+    if (g.isFile() && /\.(gguf|safetensors)$/i.test(g.name)) return true;
+    if (g.isDirectory() && derinlik > 0 && hazirModelDosyasiVar(path.join(dir, g.name), derinlik - 1)) return true;
+  }
+  return false;
+}
+
+/** Paket bekleyen bir komuta hazır model dosyalarının klasörü verildiğinde söylenecek doğru yol (bu dal: model paketi). */
+export function hazirModelIpucu(dir: string): string {
+  return (
+    `Hazır model dosyalarından model paketi depoda üretilir: kur.bat --model-yolu "${dir}" ` +
+    `(kurulu sistem için: kur.bat --yalniz-paket --model-yolu "${dir}", sonra yonga-kurulum modeller-kur <dist\\teslim\\yonga-modeller-…>).`
+  );
+}
+
+/**
+ * Paket bekleyen seçeneğe (--motor, --modeller, motor-kur, modeller-kur) verilen klasörü kurulumdan önce denetler:
+ * imzalı paket değilse (MANIFEST.json yok) yarım kurulum bırakmadan açıklayıcı hatayla durur. Klasörde hazır model
+ * dosyaları varsa onların nasıl kurulacağını söyler. İmza, kurulumda paket okunurken ayrıca doğrulanır.
+ */
+export function paketKlasoruDenetle(dir: string, tur: 'motor' | 'model'): void {
+  if (!existsSync(dir)) throw new PackageError(`${tur === 'model' ? 'Model' : 'Motor'} paketi klasörü yok: ${dir}`);
+  if (existsSync(path.join(dir, MANIFEST))) return;
+  const ek = hazirModelDosyasiVar(dir) ? ` İçinde hazır model dosyaları var. ${hazirModelIpucu(dir)}` : '';
+  throw new PackageError(`${dir} bir ${tur} paketi değil (MANIFEST.json yok).${ek}`);
+}
+
 /**
  * Klasördeki (teslim diskinin kökü) paketleri listeler. İmza burada denetlenmez (yalnızca listeleme);
  * kurulum her paketi kurmadan önce imzasıyla doğrular.

@@ -2,8 +2,10 @@
 
 Depo, internetsiz bir bilgisayara kopyalanıp `kur.bat` ile kurulabilsin diye çalışma anı ve kurulum
 bağımlılıklarının hepsini taşır. Hedef bilgisayarda Node, npm, Visual Studio ya da internet gerekmez.
-Depoda olmayan tek şey model dosyalarıdır (GGUF, dosya başına 5–20+ GB). Onlar `kur.bat --model-yolu <klasör>`
-ile verilir ya da depo kökündeki `modeller\` klasörüne konur (git dışındadır).
+Depoda olmayan tek şey büyük model dosyalarıdır (GGUF, dosya başına 63 GB'a kadar). Onlar internetli bir bilgisayarda
+`modelleri-indir.bat` ile indirilir ve `kur.bat --model-yolu <klasör>` ile verilir ya da deponun `modeller\` klasörüne
+konur (git dışındadır). İki küçük model (embedding, rerank) bu klasördeki gibi parçalara bölünmüş olarak depodadır:
+[modeller/BENIOKU.md](../modeller/BENIOKU.md).
 
 | Klasör | İçerik | Sürüm | Kaynak | Lisans |
 |--------|--------|-------|--------|--------|

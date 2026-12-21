@@ -38,15 +38,24 @@ C:\Yonga-Depo\kur.bat --model-yolu D:\modeller
 
 1. Büyük dosyaları `vendor\parcalar\` altındaki parçalardan birleştirir ve SHA-256 ile doğrular.
 2. npm paketlerini depodaki önbellek arşivinden (`vendor\npm.tar`) kurar; internet kullanılmaz.
-3. İmza anahtarı yoksa oluşturur (`%USERPROFILE%\.yonga-imza\imza-ozel.pem`). Bu bilgisayarda sonradan güncelleme
+3. Depoyla gelen küçük modelleri (Qwen3-Embedding-0.6B, Qwen3-Reranker-0.6B) `modeller\parcalar\` altındaki
+   parçalardan `modeller\<kimlik>\` içine birleştirir ve SHA-256 ile doğrular
+   ([modeller/BENIOKU.md](../modeller/BENIOKU.md)).
+4. İmza anahtarı yoksa oluşturur (`%USERPROFILE%\.yonga-imza\imza-ozel.pem`). Bu bilgisayarda sonradan güncelleme
    paketi üretecekseniz anahtarı yedekleyin (§2.1).
-4. Teslim paketlerini `dist\teslim\` altına üretir: uygulama, motor, araçlar, sistem bileşenleri (ve model paketi,
+5. Teslim paketlerini `dist\teslim\` altına üretir: uygulama, motor, araçlar, sistem bileşenleri (ve model paketi,
    aşağıda). Bu klasör eksiksiz bir teslim diskidir (§1); başka bilgisayarlara taşınıp `kur.cmd` ile de kurulabilir.
-5. Kurulum sihirbazını açar (§3). Sihirbaz seçenekleri olduğu gibi iletilir.
+6. Kurulum sihirbazını açar (§3). Sihirbaz seçenekleri olduğu gibi iletilir.
+
+Büyük modeller depoda yoktur. İnternetli bir Windows bilgisayarında `modelleri-indir.bat` indirir: katalogdaki
+(`packages/kurulum/src/katalog.json`) Hugging Face commit'ine sabitlenmiş `url`'lerden, `Range` ile kaldığı yerden
+sürerek; her dosya katalogdaki boyut ve SHA-256 ile doğrulanıp yerine konur. `--katman`, `--hedef <klasör>`
+(varsayılan deponun `modeller\` klasörü), `--gorsel-yok`, `--dene`, `--dogrula`, `--evet`; vekil sunucu için
+`HTTPS_PROXY`. Ayrıntı: [Kurulum Kılavuzu §4.2](kilavuz/KURULUM-KILAVUZU.md#42-büyük-modelleri-indirme).
 
 | Seçenek | Anlamı |
 |---------|--------|
-| `--model-yolu <klasör>` | GGUF dosyalarının klasörü (tekrarlanabilir). Verilmezse depo kökündeki `modeller\` klasörüne bakılır (git dışında). Bu dalda (`modeller-elle`) sihirbaza iletilir ve dosyalar paketsiz yerleştirilir (§3.1.1); diğer dallarda bu klasörden model paketi üretilir (katman `--katman` ile ya da donanıma göre). Model verilmezse sistem modelsiz kurulur |
+| `--model-yolu <klasör>` | GGUF dosyalarının klasörü (tekrarlanabilir). Deponun `modeller\` klasörü (küçük modeller; `modelleri-indir.bat`'ın varsayılan hedefi) her zaman eklenir. Verilmezse ve depoda küçük modellerden başkası yoksa etkileşimli çalışmada sorulur. Bu dalda (`modeller-elle`) sihirbaza iletilir ve dosyalar paketsiz yerleştirilir (§3.1.1); diğer dallarda bu klasörlerden model paketi üretilir (katman `--katman` ile ya da donanıma göre). Büyük model verilmezse sistem yalnızca küçük modellerle kurulur |
 | `--yalniz-paket` | Yalnızca `dist\teslim\` üretilir, kurulum yapılmaz |
 | `--kontrol` | Paketten önce tip denetimi ve testler de çalışır |
 | `--teslim <klasör>` | Paketler başka bir klasöre |
@@ -62,7 +71,8 @@ kur.bat --rol tek --hizmet-yok --model-yolu D:\modeller
 kur.bat --rol istemci --sunucu http://192.168.1.10:8780
 ```
 
-- **Disk:** depo ~4 GB (git geçmişiyle), `dist\teslim\` ~2.7 GB (+ model paketi), kurulum ~2.7 GB + modeller.
+- **Disk:** depo ~6.5 GB (git geçmişiyle; klonlarken ~2.5 GB iner), `kur.bat` birleştirdiklerinden sonra ~10 GB;
+  `dist\teslim\` ~2.7 GB (+ model paketi), kurulum ~2.7 GB + modeller.
 - **Süre:** RTX 4060 dizüstünde modelsiz ~1.5 dk, hazır GGUF ile ~2 dk (K0 modellerinin kopyası dahil).
 - **Yol:** depoyu kısa bir yola klonlayın (ör. `C:\Yonga-Depo`). En uzun dosya yolu 118 karakterdir; klasör yolu
   140 karakteri aşarsa Windows'un 260 karakter sınırı yüzünden git `core.longpaths` ister.

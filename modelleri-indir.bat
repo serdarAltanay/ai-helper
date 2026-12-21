@@ -9,6 +9,8 @@ rem   modelleri-indir.bat                          katmani sorar, deponun modell
 rem   modelleri-indir.bat --katman K1.5            hedef bilgisayarin katmani (K0, K1, K1.5, K2, K3, K4)
 rem   modelleri-indir.bat --hedef E:\modeller      baska bir klasore (ornegin tasinabilir disk)
 rem   modelleri-indir.bat --gorsel-yok             metinden gorsel uretimi modelini (6.7 GB) alma
+rem   modelleri-indir.bat --atla qwen3.6-35b-a3b-q4km   bu modeli indirme (kimlik: model klasorunun adi;
+rem                                                birden cok ise virgulle ayirin)
 rem   modelleri-indir.bat --dene                   yalnizca listele, indirme
 rem   modelleri-indir.bat --dogrula                yerinde duran dosyalarin SHA-256 ozetini de denetle
 rem   modelleri-indir.bat --evet                   soru sorma

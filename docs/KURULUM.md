@@ -50,7 +50,7 @@ C:\Yonga-Depo\kur.bat --model-yolu D:\modeller
 Büyük modeller depoda yoktur. İnternetli bir Windows bilgisayarında `modelleri-indir.bat` indirir: katalogdaki
 (`packages/kurulum/src/katalog.json`) Hugging Face commit'ine sabitlenmiş `url`'lerden, `Range` ile kaldığı yerden
 sürerek; her dosya katalogdaki boyut ve SHA-256 ile doğrulanıp yerine konur. `--katman`, `--hedef <klasör>`
-(varsayılan deponun `modeller\` klasörü), `--gorsel-yok`, `--dene`, `--dogrula`, `--evet`; vekil sunucu için
+(varsayılan deponun `modeller\` klasörü), `--gorsel-yok`, `--atla <model kimliği,…>`, `--dene`, `--dogrula`, `--evet`; vekil sunucu için
 `HTTPS_PROXY`. Ayrıntı: [Kurulum Kılavuzu §4.2](kilavuz/KURULUM-KILAVUZU.md#42-büyük-modelleri-indirme).
 
 | Seçenek | Anlamı |

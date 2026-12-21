@@ -31,6 +31,8 @@ export interface Secenekler {
   hedef: string | null;
   katalog: string | null;
   gorselYok: boolean;
+  /** Bu kimlikli modeller indirilmez (kimlik = hedefteki model klasörünün adı) */
+  atla: string[];
   dene: boolean;
   dogrula: boolean;
   evet: boolean;
@@ -38,7 +40,7 @@ export interface Secenekler {
 }
 
 export function secenekler(argv: string[]): Secenekler {
-  const s: Secenekler = { katman: null, hedef: null, katalog: null, gorselYok: false, dene: false, dogrula: false, evet: false, yardim: false };
+  const s: Secenekler = { katman: null, hedef: null, katalog: null, gorselYok: false, atla: [], dene: false, dogrula: false, evet: false, yardim: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]!;
     const [ad, deger] = a.startsWith('--') ? (a.slice(2).split('=', 2) as [string, string | undefined]) : ['', undefined];
@@ -51,6 +53,7 @@ export function secenekler(argv: string[]): Secenekler {
     else if (ad === 'hedef') s.hedef = sonraki();
     else if (ad === 'katalog') s.katalog = sonraki();
     else if (ad === 'gorsel-yok') s.gorselYok = true;
+    else if (ad === 'atla') s.atla.push(...sonraki().split(',').map((x) => x.trim().toLowerCase()).filter(Boolean));
     else if (ad === 'dene') s.dene = true;
     else if (ad === 'dogrula') s.dogrula = true;
     else if (ad === 'evet') s.evet = true;
@@ -75,16 +78,22 @@ export interface IndirilecekDosya {
 
 /**
  * Katmanın kurulumda kullanacağı dosyalar: model paketiyle aynı seçim (motor planı; mmproj yalnızca görsel girdisi
- * açık bir rolde, görsel üretimi katmanda varsa).
+ * açık bir rolde, görsel üretimi katmanda varsa). atla: indirilmeyecek model kimlikleri (ör. hedef bilgisayarda ana
+ * model elle başka bir modele verildiyse katmanın kendi ana modeli gerekmez).
  */
-export function indirmeListesi(k: Katalog, katman: string, o: { gorselYok?: boolean } = {}): IndirilecekDosya[] {
-  return motorPlani(k, katman, { modelDir: '' })
-    .dosyalar.map((d) => {
-      const m = findModel(k, d.modelId);
-      const url = m.dosyalar.find((x) => x.ad === d.ad)?.url ?? null;
-      return { modelId: m.id, modelAdi: m.ad, ad: d.ad, boyut: d.boyut, sha256: d.sha256, url, gorsel: m.tur === 'gorsel-uretim' };
-    })
-    .filter((d) => !(o.gorselYok && d.gorsel));
+export function indirmeListesi(k: Katalog, katman: string, o: { gorselYok?: boolean; atla?: string[] } = {}): IndirilecekDosya[] {
+  const tum = motorPlani(k, katman, { modelDir: '' }).dosyalar.map((d) => {
+    const m = findModel(k, d.modelId);
+    const url = m.dosyalar.find((x) => x.ad === d.ad)?.url ?? null;
+    return { modelId: m.id, modelAdi: m.ad, ad: d.ad, boyut: d.boyut, sha256: d.sha256, url, gorsel: m.tur === 'gorsel-uretim' };
+  });
+  const atla = new Set((o.atla ?? []).map((x) => x.trim().toLowerCase()).filter(Boolean));
+  for (const id of atla) {
+    if (!k.modeller.some((m) => m.id === id)) {
+      throw new IndirHata(`--atla: katalogda "${id}" kimlikli model yok. ${katman} modelleri: ${[...new Set(tum.map((d) => d.modelId))].join(', ')}.`);
+    }
+  }
+  return tum.filter((d) => !(o.gorselYok && d.gorsel) && !atla.has(d.modelId));
 }
 
 export type Durum = 'var' | 'depoda' | 'yarim' | 'indirilecek' | 'adres-yok';
@@ -356,7 +365,7 @@ async function main(): Promise<number> {
     const oneri = suggestTier(k, detectHardware()).katman.ad;
     log('\nKatmanlar (indirilecek toplam; görsel üretimi dahil, --gorsel-yok ile hariç):');
     for (const t of k.katmanlar) {
-      const l = indirmeListesi(k, t.ad);
+      const l = indirmeListesi(k, t.ad, { atla: s.atla });
       log(`  ${t.ad.padEnd(5)} ${t.baslik}: ${gb(toplamBoyut(l))} (görselsiz ${gb(toplamBoyut(l.filter((d) => !d.gorsel)))})`);
     }
     if (!etkilesimli) throw new IndirHata(`--katman verin (örneğin --katman ${oneri}).`);
@@ -365,12 +374,13 @@ async function main(): Promise<number> {
   const t = findTier(k, katmanAdi);
   const hedef = path.resolve(s.hedef ?? DEPO_MODELLERI);
   const depo = listeOku(DEPO_MODELLERI);
-  const liste = durumlar(indirmeListesi(k, t.ad, { gorselYok: s.gorselYok }), hedef, depo);
+  const liste = durumlar(indirmeListesi(k, t.ad, { gorselYok: s.gorselYok, atla: s.atla }), hedef, depo);
 
   log(`\nKatman ${t.ad}: ${t.baslik}`);
   log(`Klasör: ${hedef}`);
   const adGenisligi = Math.max(...liste.map((d) => d.ad.length));
   for (const d of liste) log(`  ${d.ad.padEnd(adGenisligi)}  ${gb(d.boyut).padStart(8)}  ${d.modelAdi} · ${DURUM_METNI[d.durum](d)}`);
+  if (s.atla.length) log(`Atlanan (--atla): ${s.atla.map((id) => k.modeller.find((m) => m.id === id)!.ad).join(', ')}`);
   const indirilecek = liste.filter((d) => d.durum === 'yarim' || d.durum === 'indirilecek');
   const kalan = indirilecek.reduce((n, d) => n + d.boyut - d.inen, 0);
   log(`Toplam ${gb(toplamBoyut(liste))}; indirilecek ${gb(kalan)} (${indirilecek.length} dosya).`);

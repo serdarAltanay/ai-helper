@@ -56,6 +56,12 @@ test('indirmeListesi: K1.5 dosyaları ve --gorsel-yok', () => {
   const gorselsiz = indirmeListesi(k, 'K1.5', { gorselYok: true });
   assert.ok(gorselsiz.every((d) => !d.gorsel && d.modelId !== 'z-image-turbo-q4k'));
   assert.equal(l.length - gorselsiz.length, 3);
+  // --atla: ana model elle başka modele verildiyse katmanın kendi ana modeli ve eldeki model indirilmez
+  const atlanan = indirmeListesi(k, 'K1.5', { atla: ['qwen3.6-35b-a3b-q4km', 'QWEN4-35B-A3B-Q4KM'] });
+  assert.ok(atlanan.every((d) => !d.modelId.startsWith('qwen3.6-35b') && !d.modelId.startsWith('qwen4')));
+  assert.equal(l.length - atlanan.length, 2 + 3, '35B-A3B (model + mmproj) ve Qwen4 (iki parça + mmproj)');
+  assert.ok(atlanan.some((d) => d.modelId === 'qwen3.6-27b-q4km') && atlanan.some((d) => d.modelId === 'gpt-oss-20b'));
+  assert.throws(() => indirmeListesi(k, 'K1.5', { atla: ['qwen-yok'] }), (e: Error) => /katalogda "qwen-yok" kimlikli model yok/.test(e.message) && e.message.includes('qwen3.6-27b-q4km'));
 });
 
 test('depodaki küçük modeller: parçalar katalogla aynı dosyayı oluşturur (boyut, özet, parça sayısı)', () => {
@@ -83,8 +89,10 @@ test('depodaki küçük modeller: parçalar katalogla aynı dosyayı oluşturur 
 });
 
 test('modelleri-indir seçenekleri', () => {
-  const s = secenekler(['--katman', 'K1.5', '--hedef=E:\\m', '--gorsel-yok', '--dene', '--dogrula', '--evet']);
+  const s = secenekler(['--katman', 'K1.5', '--hedef=E:\\m', '--gorsel-yok', '--dene', '--dogrula', '--evet', '--atla', 'Qwen4-35B-A3B-Q4KM, gpt-oss-20b', '--atla=z-image-turbo-q4k']);
   assert.deepEqual([s.katman, s.hedef, s.gorselYok, s.dene, s.dogrula, s.evet], ['K1.5', 'E:\\m', true, true, true, true]);
+  assert.deepEqual(s.atla, ['qwen4-35b-a3b-q4km', 'gpt-oss-20b', 'z-image-turbo-q4k']);
+  assert.throws(() => secenekler(['--atla']), /değer ister/);
   assert.throws(() => secenekler(['--katmn', 'K1']), /Bilinmeyen seçenek/);
   assert.throws(() => secenekler(['--katman']), /değer ister/);
   assert.equal(secenekler(['/?']).yardim, true);

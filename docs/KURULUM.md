@@ -93,12 +93,26 @@ C:\Yonga\yonga-kurulum motor-kur C:\Yonga-Depo\dist\teslim\yonga-motor-b13007-cu
 C:\Yonga\yonga-kurulum modeller-kur C:\Yonga-Depo\dist\teslim\yonga-modeller-K0-2026.12.21
 ```
 
+Son olarak denetleyiciyi yeniden başlatın (aynı yönetici komut isteminde):
+
+```powershell
+C:\Yonga\yonga-kurulum hizmet-durdur
+```
+
+```powershell
+C:\Yonga\yonga-kurulum hizmet-baslat
+```
+
 - `guncelle`: uygulama (Gateway, web, ajan). Veritabanı önce yedeklenir, şema kendiliğinden yükselir; yeni sürüm
   açılmazsa eskisine dönülür (§5.1).
 - `motor-kur`: motor paketi değiştiyse. 0.6.0'da motor paketine görsel üretimi (stable-diffusion.cpp) eklendi; motor
   sürümü `13007.124.1278` olur ve eski motorun yanına kurulur.
 - `modeller-kur`: yeni model kataloğu ve yeni model dosyaları (ör. görsel üretim modeli). Aynı dosyalar yeniden
   kopyalanmaz. Hazır GGUF dalında (`modeller-elle`) model paketi üretilmez; yeni dosyalar `modeller-ekle` ile eklenir.
+- `hizmet-durdur` + `hizmet-baslat`: denetleyici (zamanlanmış görev) güncellemede yeniden başlamaz, eski sürümüyle
+  sürer. Model dosyası silinince ya da eklenince planın kendiliğinden yenilenmesi gibi yeni denetleyici özellikleri
+  ancak böyle (ya da bilgisayar yeniden açılınca) devreye girer. Görev kurulu değilse (`--hizmet-yok`) `yonga-sunucu`
+  penceresini kapatıp yeniden açın.
 
 ## 1. Teslim diski
 
@@ -569,6 +583,10 @@ Adımlar:
 4. Veritabanının yedeği alınır: `veri\yedekler\guncelleme-oncesi-0.5.0-<tarih>.db`.
 5. `aktif` dosyası 0.5.1 olur, Gateway başlatılır. Yeni sürüm açılışta veritabanı şemasını gerekirse yükseltir.
 6. Gateway "hazır" bildirirse güncelleme tamamdır. Eski sürümlerden yalnızca son üçü tutulur.
+
+Denetleyicinin kendisi (zamanlanmış görev) bu sırada yeniden başlamaz, eski sürümüyle çalışmayı sürdürür. Yeni
+denetleyicinin değişiklikleri `yonga-kurulum hizmet-durdur` + `hizmet-baslat` ile ya da bilgisayar yeniden açılınca
+devreye girer.
 
 **Başarısızlıkta:** yeni sürüm iki kez üst üste çökerse ya da 90 sn içinde hazır olmazsa:
 

@@ -26,6 +26,7 @@ import {
 } from './manifest.ts';
 import {
   dbSchemaVersion,
+  DURUM_ETIKETI,
   engineStatusLines,
   gatewaySettings,
   lastLogLines,
@@ -356,6 +357,13 @@ export async function install(o: InstallOptions): Promise<Install> {
   for (const u of uyarilar) log(`UYARI: ${u}`);
   if (uyarilar.length) log('');
   const port = hasServer(o.role) ? gatewaySettings(inst).port : null;
+  // Sunucu rolünde: diğer bilgisayarların kullanacağı adres ve istemci kurulum komutu
+  const istemciBilgisi = () => {
+    log('Geliştirici bilgisayarlarında (aynı teslim diskinden):');
+    log(`  KUR.cmd --rol istemci --sunucu http://${hostname()}:${port}`);
+    const ips = localNetworks().map((n) => n.adres);
+    if (ips.length) log(`  (ad çözülmüyorsa IP ile: http://${ips[0]}:${port})`);
+  };
   if (o.role === 'istemci') {
     log('Kurulum tamam. Yeni bir komut istemi açıp proje klasöründe "yonga" ya da "yonga ui" yazın.');
   } else if (!o.service) {
@@ -363,15 +371,18 @@ export async function install(o: InstallOptions): Promise<Install> {
     log(`  ön planda:              "${path.join(root, 'yonga-sunucu.cmd')}"`);
     log(`  açılışta (yönetici):    "${path.join(root, 'yonga-kurulum.cmd')}" hizmet-kur`);
     log(`Gateway açılınca model sunucuları kendiliğinden tanımlanır. Web arayüzü: http://localhost:${port}${o.adminPassword ? '' : ' (yönetici parolası ilk girişte bu bilgisayardan belirlenir)'}`);
+    if (o.role === 'sunucu') {
+      log(`Diğer bilgisayarlar: http://${hostname()}:${port}  — Gateway yalnızca yonga-sunucu.cmd açıkken çalışır.`);
+      log(`  Hizmet kurulmadığı için güvenlik duvarı kuralı da eklenmedi: başka bilgisayarlar bağlanacaksa "hizmet-kur" çalıştırın`);
+      log(`  (kuralı o ekler) ya da Windows Güvenlik Duvarı'nda ${port} TCP portuna gelen bağlantıya izin verin.`);
+      istemciBilgisi();
+    }
   } else if (o.role === 'tek') {
     log(`Kurulum tamam. Web arayüzü: http://localhost:${port}   Kodlama ajanı: yeni bir komut isteminde "yonga" ya da "yonga ui".`);
   } else {
     log(`Kurulum tamam. Web arayüzü ve Yönetim: http://${hostname()}:${port}  (bu bilgisayardan: http://localhost:${port})`);
     log('Sunucu bundan sonra ekransız çalışabilir: oturum açmadan açılışta başlar, uzaktan Yönetim → Sunucu sekmesinden izlenir.');
-    log('Geliştirici bilgisayarlarında (aynı teslim diskinden):');
-    log(`  KUR.cmd --rol istemci --sunucu http://${hostname()}:${port}`);
-    const ips = localNetworks().map((n) => n.adres);
-    if (ips.length) log(`  (ad çözülmüyorsa IP ile: http://${ips[0]}:${port})`);
+    istemciBilgisi();
   }
   return inst;
 }
@@ -555,7 +566,7 @@ export function statusText(inst: Install): string {
     const st = readState(inst);
     const alive = supervisorAlive(st);
     lines.push('');
-    lines.push(`Gateway:     ${alive ? `${st.durum}${st.hazir ? ', hazır' : ''} — sürüm ${st.surum}, port ${st.port ?? gs.port}, ${st.gorev ? 'zamanlanmış görev' : 'ön planda'}` : 'çalışmıyor'}`);
+    lines.push(`Gateway:     ${alive ? `${DURUM_ETIKETI[st.durum] ?? st.durum}${st.hazir ? ', hazır' : ''} — sürüm ${st.surum}, port ${st.port ?? gs.port}, ${st.gorev ? 'zamanlanmış görev' : 'ön planda'}` : 'çalışmıyor'}`);
     if (alive && st.yenidenBaslatma) lines.push(`             ${st.yenidenBaslatma} kez yeniden başlatıldı; son hata: ${st.sonHata ?? '-'}`);
     if (alive && (st.motorlar.length || st.motorHatasi)) {
       lines.push('Motorlar:');

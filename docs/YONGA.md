@@ -1,5 +1,8 @@
 # Yonga — Kodlama Ajanı Kullanım Kılavuzu
 
+> Bütün özelliklerin (sohbet, belge kütüphanesi, görsel üretimi, ajan) teknik olmayan anlatımı:
+> [Kullanım Kılavuzu](kilavuz/KULLANIM-KILAVUZU.md). Bu belge ajanın ayrıntılı başvuru kaynağıdır.
+
 Ajan, seçtiğiniz **proje klasöründe** dosya okuyan, değiştiren ve komut çalıştıran bir yazılım asistanıdır.
 Geliştiricinin kendi bilgisayarında çalışır; model sunucusuna Gateway üzerinden (`http://<sunucu>:8780/v1`) ulaşır.
 Kaynak kod bilgisayardan yalnızca modele gönderilen istekler içinde çıkar; dosyalar sunucuda saklanmaz.

@@ -79,6 +79,28 @@ export function saglananPlanYaz(inst: Install, imza: string): void {
   withDb(gatewaySettings(inst).db, (d) => setSetting(d, PLAN_ANAHTARI, imza));
 }
 
+/**
+ * Unutulan yönetici parolası: Gateway veritabanına yeni parolanın özetini yazar, bütün yönetici oturumlarını kapatır ve
+ * denetim kaydına işler. Yalnızca sunucunun kendisinde, veritabanına yazabilen biri yapabilir; o kişi Gateway'in bütün
+ * verisine zaten erişebildiği için yeni bir yetki açmaz (yukarıdaki yerel oturumla aynı gerekçe). Gateway açıkken de
+ * çalışır: parola her girişte veritabanından okunur. Veritabanı yoksa ya da yazılamazsa false.
+ */
+export function parolaSifirla(inst: Install, password: string): boolean {
+  return (
+    withDb(gatewaySettings(inst).db, (d) => {
+      setSetting(d, PAROLA_ANAHTARI, parolaOzeti(password));
+      d.prepare('DELETE FROM admin_sessions').run();
+      d.prepare('INSERT INTO audit_log (ts, ip, action, detail) VALUES (?, ?, ?, ?)').run(
+        new Date().toISOString(),
+        '127.0.0.1',
+        'yonetici.parola-sifirlandi',
+        'yonga-kurulum parola-sifirla (sunucudan); tüm yönetici oturumları kapatıldı',
+      );
+      return true;
+    }) ?? false
+  );
+}
+
 /** Gateway'in parola özeti biçimi (apps/gateway/src/security.ts hashPassword ile aynı). */
 export function parolaOzeti(password: string): string {
   const salt = randomBytes(16);

@@ -8,7 +8,7 @@ import { installTools, repair, rollback, statusText, uninstall, update, userConf
 import { bundledKatalog, suggestTier } from './katalog.ts';
 import { buildEnginePackage, buildModelPackage, findPackages, installEngine, readSavedPlan } from './paketler.ts';
 import { provisionGateway } from './saglama.ts';
-import { bekleyenSaglamaYaz, planImzasi, saglananPlanYaz, yerelYoneticiOturumu } from './yerel-saglama.ts';
+import { bekleyenSaglamaYaz, parolaSifirla, planImzasi, saglananPlanYaz, yerelYoneticiOturumu } from './yerel-saglama.ts';
 import { installWizard, parseNetworks, readPassword, WIZARD_VALUE_FLAGS } from './sihirbaz.ts';
 import { printHardware, regeneratePlan, setupServer } from './sunucu-kur.ts';
 import { modelleriYerlestir, parseAtamalar } from './model-yerlestir.ts';
@@ -68,6 +68,9 @@ Sunucu (Gateway + model motorları):
   motor-kur <paket>                  llama.cpp motorunu günceller (eski sürüm diskte kalır)
   modelleri-tanimla [--parola-dosyasi <dosya>] [--ag 192.168.1.0/24]
                                       Model sunucularını, zincirleri ve efor ayarlarını Gateway'e yeniden yazar
+  parola-sifirla [--parola-dosyasi <dosya>]
+                                      Unutulan yönetici parolasının yerine yenisini koyar (yalnızca sunucuda;
+                                      açık yönetici oturumları kapanır, denetim kaydına yazılır)
 
 Teslim diskinden ilk kurulum (KUR.cmd ya da paket klasöründeki kur.cmd; çift tıklayınca sihirbaz açılır):
   kur [--rol tek|sunucu|istemci] [--hedef <klasör>] [--sunucu <adres>] [--port <n>] [--motor-portu <n>]
@@ -309,6 +312,15 @@ async function main(): Promise<number> {
         log(`Motorlar ${r.surum} ile yeniden başlatılıyor. Durum: yonga-kurulum motor durum`);
       }
       if (r.onceki && r.onceki !== r.surum) log(`Geri dönmek için: ${path.join(inst.engineRoot, 'aktif')} dosyasına ${r.onceki} yazıp "yonga-kurulum motor yeniden-baslat".`);
+      return 0;
+    }
+    case 'parola-sifirla': {
+      const inst = serverInstall();
+      const password = await readPassword(a, !!process.stdin.isTTY && !a.has('evet'), true);
+      if (!password) throw new PackageError('Yeni parola gerekli: yonga-kurulum parola-sifirla --parola-dosyasi <dosya> (ilk satır)');
+      if (!parolaSifirla(inst, password)) throw new PackageError('Gateway veritabanına yazılamadı. Komut istemini yönetici olarak açıp yeniden deneyin.');
+      log('Yönetici parolası değiştirildi. Açık yönetici oturumları kapatıldı; web arayüzünde yeni parolayla giriş yapın.');
+      if (a.str('parola-dosyasi')) log(`Parola dosyasını silin: ${a.str('parola-dosyasi')}`);
       return 0;
     }
     case 'modelleri-tanimla': {

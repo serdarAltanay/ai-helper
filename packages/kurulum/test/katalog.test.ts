@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import { bundledKatalog, findTier, motorPlani, parseKatalog, parseYerelAyar, profileChains, suggestTier, type Katalog } from '../src/katalog.ts';
+import { bundledKatalog, findTier, istemOnbellegiMiB, motorPlani, parseKatalog, parseYerelAyar, profileChains, suggestTier, type Katalog } from '../src/katalog.ts';
 import { cudaAtLeast, parseCudaVersion, parseNvidiaSmi, type Donanim, type Gpu } from '../src/donanim.ts';
 import { parseMotorDosyasi } from '../src/motor.ts';
 
@@ -41,13 +41,14 @@ test('uygulamayla gelen katalog geçerli ve her katman plan üretiyor', () => {
 
 test('K0 planı: tek sohbet modeli, derin = ana, CPU\'da embedding/rerank', () => {
   const k = bundledKatalog();
-  const p = motorPlani(k, 'k0', { modelDir: MD, cekirdek: 20 });
+  const p = motorPlani(k, 'k0', { modelDir: MD, cekirdek: 20, ramMiB: 16077 });
   const ini = iniOf(p.ini);
   assert.ok(p.ini.startsWith('version = 1\n'));
   assert.deepEqual(Object.keys(ini), ['', '*', 'ana']);
   assert.deepEqual(ini[''], { version: '1' });
   // fit-target: 8 GB kartta llama.cpp'nin 1024 MiB varsayılan payı modelin bir kısmını işlemciye itiyor (denendi)
-  assert.deepEqual(ini['*'], { jinja: 'true', 'flash-attn': 'on', fit: 'on', 'fit-target': '256', offline: 'true' });
+  // cache-ram: 16 GB RAM'de llama.cpp'nin 8192 MiB varsayılanı RAM'i dolduruyor (denendi); RAM'in sekizde biri
+  assert.deepEqual(ini['*'], { jinja: 'true', 'flash-attn': 'on', fit: 'on', 'fit-target': '256', 'cache-ram': '2048', offline: 'true' });
   assert.deepEqual(ini.ana, {
     model: 'C:/Yonga/modeller/qwen3.5-9b-q4km/Qwen3.5-9B-Q4_K_M.gguf',
     mmproj: 'C:/Yonga/modeller/qwen3.5-9b-q4km/mmproj-F16.gguf',
@@ -438,4 +439,13 @@ test('yerel ayar motorPortu: üç ardışık port, plan ve motor tanımları onu
   for (const bad of [80, 65534, 1.5, '8800']) {
     assert.throws(() => parseYerelAyar(JSON.stringify({ bicim: 1, motorPortu: bad })), /motorPortu/);
   }
+});
+
+test('İstem önbelleği (cache-ram) RAM\'e göre: sekizde bir, 512–16384 MiB; yerel-ayar.json genel ile değişir', () => {
+  assert.deepEqual([4096, 8192, 16077, 32768, 65536, 131072, 262144].map(istemOnbellegiMiB), [512, 1024, 2048, 4096, 8192, 16384, 16384]);
+  const k = bundledKatalog();
+  const ini = (o: Parameters<typeof motorPlani>[2]) => iniOf(motorPlani(k, 'K0', o).ini)['*']!['cache-ram'];
+  assert.equal(ini({ modelDir: MD, ramMiB: 32768 }), '4096');
+  assert.equal(ini({ modelDir: MD, ramMiB: 32768, yerel: parseYerelAyar(JSON.stringify({ bicim: 1, genel: { 'cache-ram': 0 } })) }), '0');
+  assert.match(ini({ modelDir: MD }) ?? '', /^\d+$/, 'verilmezse bu bilgisayarın RAM\'inden');
 });

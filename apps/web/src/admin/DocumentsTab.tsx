@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import type { Collection, DocumentInfo, RagSearchResult } from '@yonga/protocol';
+import { BELGE_UZANTILARI } from '@yonga/documents/uzantilar';
 import { api, uploadDocument, type ChunkPreview, type RagStatus } from '../api.ts';
 import { fmtBytes, fmtDateTime } from '../util.ts';
 import { IconRefresh, IconTrash, IconX } from '../icons.tsx';
@@ -315,7 +316,7 @@ function DocumentsSection({ collection, onChanged, notify }: { collection: Colle
           type="file"
           multiple
           hidden
-          accept=".pdf,.docx,.docm,.xlsx,.xlsm,.md,.markdown,.txt,.csv,.json,.c,.h,.cpp,.hpp,.s,.ld,.svd,.rst"
+          accept={BELGE_UZANTILARI.join(',')}
           onChange={(e) => {
             void upload([...(e.target.files ?? [])]);
             e.target.value = '';

@@ -291,6 +291,15 @@ test('model paketi: üretim (sabit bağlantı), katalog özeti denetimi, kurulum
   assert.deepEqual([md!.durum, md!.surum], ['tamam', 'K0 (katalog 2026.12.9)']);
   const silinen = path.join(modelDir, 'qwen3-reranker-0.6b-q8', 'qwen3-reranker-0.6b-q8_0.gguf');
   assert.deepEqual(planFarki(inst), [], 'plan diskle tutarlı');
+  // Eski sürümün ürettiği (cache-ram'siz) ya da elle düzenlenmiş ayar: denetleyici planı bu sürümün ürettiğine çevirir
+  const iniYolu = path.join(engines, 'modeller.ini');
+  const iniAsil = readFileSync(iniYolu, 'utf8');
+  assert.match(iniAsil, /^cache-ram = \d+$/m);
+  write(iniYolu, iniAsil.replace(/^cache-ram = .*\n/m, ''));
+  assert.deepEqual(planFarki(inst), ['motor ayarları değişti']);
+  regeneratePlan(inst, 'K0', quiet);
+  assert.equal(readFileSync(iniYolu, 'utf8'), iniAsil);
+  assert.deepEqual(planFarki(inst), []);
   const silinenVeri = readFileSync(silinen);
   rmSync(silinen);
   // Denetleyici farkı görür; plan yenilenince rerank plandan çıkar, sistem eldekilerle sürer

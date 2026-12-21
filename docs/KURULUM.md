@@ -82,7 +82,7 @@ C:\Yonga-Depo\kur.bat --yalniz-paket --model-yolu D:\modeller
 Sonra **yönetici olarak açılmış** komut isteminde `dist\teslim\` altındaki paketlerle (klasör adları sürüme göre değişir):
 
 ```powershell
-C:\Yonga\yonga-kurulum guncelle C:\Yonga-Depo\dist\teslim\yonga-0.6.0-win32-x64
+C:\Yonga\yonga-kurulum guncelle C:\Yonga-Depo\dist\teslim\yonga-0.6.1-win32-x64
 ```
 
 ```powershell
@@ -112,7 +112,9 @@ C:\Yonga\yonga-kurulum hizmet-baslat
 - `hizmet-durdur` + `hizmet-baslat`: denetleyici (zamanlanmış görev) güncellemede yeniden başlamaz, eski sürümüyle
   sürer. Model dosyası silinince ya da eklenince planın kendiliğinden yenilenmesi gibi yeni denetleyici özellikleri
   ancak böyle (ya da bilgisayar yeniden açılınca) devreye girer. Görev kurulu değilse (`--hizmet-yok`) `yonga-sunucu`
-  penceresini kapatıp yeniden açın.
+  penceresini kapatıp yeniden açın. 0.6.1'den başlayarak yeni denetleyici, motor ayarları (`modeller.ini`,
+  `motor.json`) yeni sürümün ürettiğinden farklıysa (ör. 0.6.1'deki `cache-ram`) planı kendisi yeniler ve motorları
+  yeniden başlatır; ayrıca `modeller-kur` gerekmez.
 
 ## 1. Teslim diski
 

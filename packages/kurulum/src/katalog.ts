@@ -413,6 +413,8 @@ export interface PlanSecenekleri {
   portlar?: MotorPortlari;
   /** Mantıksal çekirdek sayısı (CPU'daki embedding/rerank iş parçacığı sayısı için). */
   cekirdek?: number;
+  /** Bilgisayarın RAM'i, MiB (istem önbelleğinin üst sınırı için; verilmezse bu bilgisayarınki). */
+  ramMiB?: number;
   /** false: ana model açılışta yüklenmez (deneme için). */
   anaAcilistaYuklensin?: boolean;
   /** Bu bilgisayara özel ayarlar (yerel-ayar.json) */
@@ -492,6 +494,15 @@ function yereliUygula(k: Katalog, t0: Katman, y: YerelAyar | undefined): Katman 
   };
 }
 
+/**
+ * llama-server'ın istem önbelleği (cache-ram, MiB): RAM'in sekizde biri, 256'nın katı, 512–16384 arası.
+ * Önbellek, aynı uzun girişin (ajan, sohbete dönüş) yeniden işlenmesini önler. llama.cpp'nin varsayılanı 8192 MiB'dir:
+ * 16 GB RAM'li bilgisayarda birkaç sohbetten sonra RAM'i doldurdu (model süreci 9 GB, RAM %98; denendi).
+ */
+export function istemOnbellegiMiB(ramMiB: number): number {
+  return Math.min(16384, Math.max(512, Math.round(ramMiB / 8 / 256) * 256));
+}
+
 export function motorPlani(k: Katalog, katmanAdi: string, o: PlanSecenekleri): MotorPlani {
   const t = yereliUygula(k, findTier(k, katmanAdi), o.yerel);
   const yerelRol = (r: RolAdi) => o.yerel?.roller?.[r];
@@ -513,6 +524,7 @@ export function motorPlani(k: Katalog, katmanAdi: string, o: PlanSecenekleri): M
     ['flash-attn', 'on'],
     ['fit', 'on'],
     ['fit-target', String(t.fitPayiMiB ?? VARSAYILAN_FIT_PAYI_MIB)],
+    ['cache-ram', String(istemOnbellegiMiB(o.ramMiB ?? Math.round(os.totalmem() / 1048576)))],
     ['offline', 'true'],
   ]);
   for (const [key, v] of Object.entries(o.yerel?.genel ?? {})) genel.set(key, iniDeger(v));

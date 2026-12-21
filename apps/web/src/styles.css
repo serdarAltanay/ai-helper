@@ -1299,6 +1299,13 @@ a:hover {
   max-height: 260px;
   font-size: 12px;
 }
+.sources-diger {
+  margin: 4px 0 2px;
+}
+.source.diger .source-n,
+.source.diger .source-doc {
+  color: var(--text-3);
+}
 
 /* ------------------------------------------------------------- ajan: derleme / analiz / test / bellek */
 

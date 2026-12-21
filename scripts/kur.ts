@@ -15,6 +15,7 @@ import { eksikleriBirlestir, listeOku, NPM_ARSIVI, npmTar, parcalariDogrula, typ
 import { detectHardware } from '../packages/kurulum/src/donanim.ts';
 import { bundledKatalog, suggestTier } from '../packages/kurulum/src/katalog.ts';
 import { defaultKeyFile } from '../packages/kurulum/src/paket.ts';
+import { hazirModelDosyasiVar } from '../packages/kurulum/src/paketler.ts';
 import type { Surumler } from './vendor-hazirla.ts';
 
 const kok = path.resolve(import.meta.dirname, '..');
@@ -29,7 +30,7 @@ class KurHata extends Error {}
 /** Bu dal hazır GGUF yolunu sihirbazda destekliyor mu (modeller-elle); değilse model klasöründen model paketi üretilir. */
 const hazirModelDestegi = existsSync(path.join(kok, 'packages', 'kurulum', 'src', 'model-yerlestir.ts'));
 
-interface Secenekler {
+export interface Secenekler {
   modelYollari: string[];
   yalnizPaket: boolean;
   kontrol: boolean;
@@ -136,12 +137,39 @@ function depoModelleriniHazirla(): ParcaListesi {
   return liste;
 }
 
+/**
+ * Sihirbazın `--modeller` seçeneği imzalı model PAKETİ ister. Hazır model dosyalarının klasörü verildiyse (MANIFEST.json
+ * yok) kastedilen `--model-yolu`dur: sihirbaza iletilmez, model klasörlerine eklenir (dal adları "modeller-…" olduğundan
+ * sık karışır). Taşınan klasörleri döner.
+ */
+export function modellerSecenegiDuzelt(s: Secenekler): string[] {
+  const tasinan: string[] = [];
+  const ilet: string[] = [];
+  for (let i = 0; i < s.ilet.length; i++) {
+    const a = s.ilet[i]!;
+    const esit = a.toLowerCase().startsWith('--modeller=') ? a.slice('--modeller='.length) : null;
+    const deger = esit ?? (a.toLowerCase() === '--modeller' ? s.ilet[i + 1] : undefined);
+    if (deger !== undefined && existsSync(deger) && !existsSync(path.join(deger, 'MANIFEST.json')) && hazirModelDosyasiVar(deger)) {
+      s.modelYollari.push(deger);
+      tasinan.push(deger);
+      if (esit === null) i++;
+      continue;
+    }
+    ilet.push(a);
+  }
+  s.ilet = ilet;
+  return tasinan;
+}
+
 function cmdArg(s: string): string {
   return /[\s&()^|<>"]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
 async function main(): Promise<number> {
   const s = secenekler(process.argv.slice(2));
+  for (const m of modellerSecenegiDuzelt(s)) {
+    log(`NOT: ${m} bir model paketi değil (MANIFEST.json yok); içindeki hazır model dosyaları --model-yolu ile verilmiş gibi kullanılıyor.`);
+  }
   if (s.yardim) {
     log(readFileSync(path.join(kok, 'kur.bat'), 'utf8').split(/\r?\n/).filter((l) => l.startsWith('rem ')).map((l) => l.slice(4)).join('\n'));
     return 0;

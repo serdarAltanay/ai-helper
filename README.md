@@ -44,6 +44,9 @@ C:\Yonga-Depo\kur.bat --model-yolu D:\modeller
 
 - Modeller (GGUF) depoda yoktur: `--model-yolu <klasör>` ile verin ya da depo kökündeki `modeller\` klasörüne koyun.
   Vermezseniz sistem modelsiz kurulur; model sonradan eklenir.
+- Modeller iki yoldan verilir, her yol ayrı bir daldadır: `modeller-paketle` (`main` ile aynı; `kur.bat` modellerden
+  imzalı model paketi üretir) ve `modeller-elle` (hazır GGUF klasörü paketsiz kopyalanır ya da taşınır;
+  `git clone -b modeller-elle …`). Seçim ve adımlar: [Kurulum Kılavuzu §2.2](docs/kilavuz/KURULUM-KILAVUZU.md#22-modeller-nasıl-gelecek).
 - `kur.bat` önce depodaki dosyalardan teslim paketlerini üretir (`dist\teslim\`; başka bilgisayarlara da taşınabilir),
   sonra kurulum sihirbazını açar. Seçenekler ve roller: [docs/KURULUM.md §0](docs/KURULUM.md#0-depodan-kurulum-kurbat).
 

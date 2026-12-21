@@ -1,0 +1,18 @@
+{
+  "bicim": 1,
+  "parcaBoyutu": 47185920,
+  "dosyalar": [
+    {
+      "yol": "qwen3-embedding-0.6b-q8/Qwen3-Embedding-0.6B-Q8_0.gguf",
+      "boyut": 639150592,
+      "sha256": "06507c7b42688469c4e7298b0a1e16deff06caf291cf0a5b278c308249c3e439",
+      "parca": 14
+    },
+    {
+      "yol": "qwen3-reranker-0.6b-q8/qwen3-reranker-0.6b-q8_0.gguf",
+      "boyut": 639153184,
+      "sha256": "22c9979ce4fbcdc5acdc310c6641c32797eff1aa980b8f7a2db8a8ea23429a48",
+      "parca": 14
+    }
+  ]
+}

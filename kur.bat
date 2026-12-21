@@ -1,11 +1,12 @@
 @echo off
 rem Yonga kurulumu: depodan, internetsiz. Butun bagimliliklar vendor\ klasorunde (Node, npm paketleri,
 rem llama.cpp motoru + CUDA, VC++, clang/cmake/ninja/cppcheck/python/qemu). Bilgisayarda Node, npm,
-rem Visual Studio ya da internet gerekmez. Yalnizca model dosyalari (GGUF) depoda yoktur.
+rem Visual Studio ya da internet gerekmez. Kucuk modeller (embedding, rerank) depoyla gelir; buyuk model
+rem dosyalari (GGUF) depoda yoktur: internetli bir bilgisayarda modelleri-indir.bat ile indirilir.
 rem
 rem Kullanim (cift tiklayin ya da komut isteminde):
 rem   kur.bat                                     sihirbaz sorar (rol, modeller, parola ...)
-rem   kur.bat --model-yolu D:\modeller            GGUF dosyalarinin klasoru (ya da depo\modeller\ icine koyun)
+rem   kur.bat --model-yolu D:\modeller            GGUF dosyalarinin klasoru (depo\modeller\ her zaman eklenir)
 rem   kur.bat --rol tek --hizmet-yok              yonetici izni olmadan, hizmetsiz
 rem   kur.bat --yalniz-paket                      yalnizca teslim paketlerini uret (dist\teslim\), kurma
 rem   kur.bat --kontrol                           paketten once tip denetimi ve testleri de calistir
@@ -14,7 +15,7 @@ setlocal
 chcp 65001 >nul
 set "V=%~dp0vendor"
 set "CIFT_TIK="
-echo %cmdcmdline% | find /i "%~f0" >nul && set "CIFT_TIK=1"
+echo %cmdcmdline% | "%SystemRoot%\System32\find.exe" /i "%~f0" >nul && set "CIFT_TIK=1"
 
 if not exist "%V%\parcalar\birlestir.cmd" (
   echo HATA: vendor klasoru eksik. Depoyu yeniden klonlayin.

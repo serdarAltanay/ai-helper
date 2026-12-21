@@ -9,6 +9,7 @@ import type { ChatMessage, Conversation, EkBilgisi, GorselUretimDurumu, Secilebi
 import { extractDocument, formatExtracted } from '@yonga/documents';
 import { startMockLlm, type MockLlm } from '../dev/mock-llm.ts';
 import { pngYaz, sseOlaylari, startGateway, waitFor, type TestGateway } from './yardimci.ts';
+import { GorselUretici } from '../src/gorsel-uretim.ts';
 
 const BURASI = path.dirname(fileURLToPath(import.meta.url));
 
@@ -402,6 +403,42 @@ describe('görsel üretimi', () => {
     const c2 = await sohbetiAl(sohbet);
     assert.equal(c2.messages.length, 2);
     assert.equal((await fetch(`${gw.url}/api/ekler/${g.ek.id}`)).status, 404, 'eski görsel silinmeli');
+  });
+
+  test('motor klasörü: denetleyici vermezse kurulum düzeninden (motor\\aktif) bulunur', () => {
+    const kok = path.join(gw.dir, 'kurulum-kok');
+    const sunucu = path.join(kok, 'sunucu');
+    const plan = path.join(sunucu, 'motor', 'plan.json');
+    const md = path.join(kok, 'modeller', 'z');
+    mkdirSync(md, { recursive: true });
+    for (const f of ['z.gguf', 'te.gguf', 'ae.safetensors']) writeFileSync(path.join(md, f), 'x');
+    mkdirSync(path.dirname(plan), { recursive: true });
+    writeFileSync(
+      plan,
+      JSON.stringify({
+        bicim: 1,
+        gorsel: {
+          modelId: 'z',
+          modelAdi: 'Z',
+          program: '${motor}\\gorsel\\sd-cli.exe',
+          dosyalar: { model: path.join(md, 'z.gguf'), metinKodlayici: path.join(md, 'te.gguf'), vae: path.join(md, 'ae.safetensors') },
+          varsayilan: { adim: 8, cfg: 1 },
+          gerekenVramMiB: 6500,
+        },
+      }),
+    );
+    const yeni = () => new GorselUretici({ ...gw.gw.deps.cfg, motorDir: '', supervisorDir: sunucu, gorselPlan: plan }, gw.gw.deps.registry);
+    // Motor kurulu değil: sd-cli bulunamaz
+    assert.match(yeni().durum().neden ?? '', /bulunamadı: sd-cli\.exe/);
+    // motor\aktif → motor\<sürüm>\gorsel\sd-cli.exe
+    mkdirSync(path.join(kok, 'motor', '13007.124.1278', 'gorsel'), { recursive: true });
+    writeFileSync(path.join(kok, 'motor', '13007.124.1278', 'gorsel', 'sd-cli.exe'), 'x');
+    writeFileSync(path.join(kok, 'motor', 'aktif'), '13007.124.1278\r\n');
+    const d = yeni().durum();
+    assert.equal(d.kullanilabilir, true, d.neden ?? '');
+    // Denetleyicinin verdiği klasör önce gelir
+    const verilen = new GorselUretici({ ...gw.gw.deps.cfg, motorDir: path.join(kok, 'baska'), supervisorDir: sunucu, gorselPlan: plan }, gw.gw.deps.registry);
+    assert.match(verilen.durum().neden ?? '', /bulunamadı: sd-cli\.exe/);
   });
 
   test('GPU belleği yetmezse anlaşılır hata', async () => {

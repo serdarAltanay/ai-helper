@@ -15,7 +15,7 @@ import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { AgentSession, EFFORT_LABEL, isEffort, listSessionIds, selectableModels, sessionInfoFromDisk } from '@yonga/core';
+import { AgentSession, EFFORT_LABEL, gatewayTanisi, isEffort, listSessionIds, selectableModels, sessionInfoFromDisk } from '@yonga/core';
 import type { AgentMode } from '@yonga/protocol';
 import { runJobsCli } from './isler.ts';
 import { runReview } from './incele.ts';
@@ -26,7 +26,7 @@ import { startUiServer } from './server.ts';
 import { formatInspection, initYongaMd, InitError, inspectFolder } from './inspect.ts';
 import { Install, PackageError, update } from '@yonga/kurulum';
 
-const HELP = `ajan ${VERSION} — çevrimdışı gömülü C/C++ yazılım ajanı
+const HELP = `yonga ${VERSION} — çevrimdışı gömülü C/C++ yazılım ajanı
 
 Kullanım:
   yonga [görev]                 Bu klasörde oturum açar (görev verilirse tek seferlik çalışır)
@@ -271,7 +271,7 @@ main().then(
 async function listModels(server: string, current: string | null, json: boolean): Promise<number> {
   const list = await selectableModels(server).catch(() => null);
   if (!list) {
-    console.error(`Model listesi alınamadı (${server}/api/modeller). Gateway'e ulaşılamıyor ya da sürümü eski.`);
+    console.error(`Model listesi alınamadı. ${await gatewayTanisi(server)}`);
     return 1;
   }
   if (json) {

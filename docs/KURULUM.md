@@ -11,6 +11,9 @@ Bu belge sahaya kurulumu anlatır:
 
 En kısa yol depodaki `kur.bat`'tır (§0). Geliştirme ortamı için [README](../README.md). Modelin hız/bellek ayarı için [MODEL-AYARI.md](MODEL-AYARI.md).
 
+> Teknik olmayan, adım adım anlatım: [Kurulum Kılavuzu](kilavuz/KURULUM-KILAVUZU.md). Sunucu–istemci denemesi ve iki
+> bilgisayarla kabul testi: [SUNUCU-ISTEMCI-TESTI.md](kilavuz/SUNUCU-ISTEMCI-TESTI.md).
+
 Kurulum hedefleri kalıcı olarak çevrimdışıdır. Bu yüzden:
 
 - **Her şey teslim diskindedir.** Node.js, model motoru (llama.cpp + CUDA kitaplıkları), modeller, VC++ çalışma zamanı,
@@ -431,6 +434,7 @@ Zamanlanmış görev ("Yonga Gateway") **denetleyiciyi** (`yonga-sunucu.cmd`) ç
 | `motor-kur <paket>` | Motoru günceller |
 | `modelleri-tanimla [--ag …] [--parola-dosyasi …]` | Model sunucularını, zincirleri ve efor ayarlarını Gateway'e şimdi yeniden yazar (elle yapılan zincir değişikliklerini sıfırlar). Parola gerekmez; Gateway veritabanına yazılamıyorsa sorulur |
 | `bagimliliklar [--kur --teslim <klasör>]` | Sistem bileşenlerini denetler / kurar (§3.2) |
+| `parola-sifirla [--parola-dosyasi …]` | Unutulan yönetici parolasının yerine yenisini yazar. Eski parola gerekmez; Gateway veritabanına yazabilmek gerekir (yönetici komut istemi). Bütün yönetici oturumları kapanır, işlem denetim kaydına düşer. Gateway açıkken de çalışır |
 
 Görevsiz denemek için `C:\Yonga\yonga-sunucu.cmd` ön planda çalıştırılır (Ctrl+C ile kapanır).
 
@@ -800,9 +804,10 @@ Diğer komutlar aynı biçimde çalışır, ör.
 | `modeller-kur` "yerel-ayar.json: …" hatası veriyor | Dosyada hata; mesajdaki alanı düzeltin. Eski plan çalışmaya devam eder |
 | `modeller-kur` "model dosyaları eksik" diyor | Katmanın model paketi kurulu değil. `modeller-kur <paket>` ya da `bagimliliklar --kur --teslim <disk>` |
 | Efor değişince yanıt geç geliyor | Ana ↔ derin model geçişi (tek model sığan katmanlarda beklenir); MODEL-AYARI.md §3 |
-| `yonga` komutu bulunamıyor | Kurulumdan önce açılmış pencere; yeni pencere açın. PATH'e eklenmediyse tam yol: `%LOCALAPPDATA%\Programs\Yonga\ajan` |
+| `yonga` komutu bulunamıyor | Kurulumdan önce açılmış pencere; yeni pencere açın. PATH'e eklenmediyse tam yol: `%LOCALAPPDATA%\Programs\Yonga\yonga` |
+| Yönetici parolası unutuldu | Sunucuda, yönetici komut isteminde `yonga-kurulum parola-sifirla` |
 | Gateway başlamıyor | `yonga-kurulum durum`, sonra `sunucu\gunluk\gateway-<tarih>.log`. Port başka bir programdaysa `gateway.config.json` → `port`, sonra `hizmet-kur` (güvenlik duvarı kuralı yeni portla yenilenir) |
-| Diğer bilgisayarlar Gateway'e ulaşamıyor | Güvenlik duvarı kuralı (`hizmet-kur`), Yönetim → Erişim'deki IP listesi |
+| Diğer bilgisayarlar Gateway'e ulaşamıyor | Güvenlik duvarı kuralı (`hizmet-kur`; hizmetsiz kurulumda kural eklenmez), Yönetim → Erişim'deki IP listesi. `yonga modeller` nedeni ayırt eder: "erişimi reddetti" (IP listesi), "ulaşılamıyor (… ECONNREFUSED)" (sunucu kapalı / yanlış port), "ulaşılamıyor (… zaman aşımı)" (güvenlik duvarı / ağ) |
 | Sunucu bir süre sonra yanıt vermiyor | Uyku açık kalmış olabilir: `powercfg /q`; §3.3 |
 | "Kullanımda olduğu için silinemedi" | Eski sürümü kullanan açık bir `yonga ui` var; bir sonraki güncellemede silinir |
 | `yonga guncelle` "kaynak klasöründen çalışıyor" diyor | Geliştirme deposundaki ajan güncellenmez; yalnızca paketle kurulmuş kopya güncellenir |

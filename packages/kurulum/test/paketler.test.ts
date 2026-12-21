@@ -13,11 +13,11 @@ import path from 'node:path';
 import { buildManifest, compareVersions, fingerprint, generateKeys, manifestBytes, MANIFEST, PACKAGE_KEY, signBytes, SIGNATURE } from '../src/manifest.ts';
 import { Install } from '../src/layout.ts';
 import { bundledKatalog, motorPlani, type Katalog } from '../src/katalog.ts';
-import { buildEnginePackage, buildModelPackage, engineVersion, findPackages, parseLlamaBuild, installEngine, installModels, readSavedPlan, writeEnginePlan, type FoundPackage } from '../src/paketler.ts';
+import { buildEnginePackage, buildModelPackage, engineVersion, findPackages, kopyalanacakModelBoyutu, parseLlamaBuild, installEngine, installModels, readSavedPlan, writeEnginePlan, type FoundPackage } from '../src/paketler.ts';
 import { localNetworks, networkAddress, PROFIL_AYARLARI, provisionGateway } from '../src/saglama.ts';
 import { installWizard, parseNetworks, pickModelPack } from '../src/sihirbaz.ts';
 import { planFarki, regeneratePlan } from '../src/sunucu-kur.ts';
-import { bekleyenSaglamaYaz, otomatikSagla, parolaOzeti, planImzasi, saglananPlan } from '../src/yerel-saglama.ts';
+import { bekleyenSaglamaYaz, otomatikSagla, parolaOzeti, parolaSifirla, planImzasi, saglananPlan } from '../src/yerel-saglama.ts';
 import { denetle, eksikleriKur } from '../src/bagimlilik.ts';
 import { rmSync } from 'node:fs';
 
@@ -263,9 +263,20 @@ test('model paketi: üretim (sabit bağlantı), katalog özeti denetimi, kurulum
   // Kurulum: model klasörü kökten ayrı olabilir
   const inst = emptyInstall(path.join(base, 'kok'), keys.publicPem);
   const modelDir = path.join(base, 'D-modeller');
+  // Disk yeri denetimi yalnızca kopyalanacak dosyaları sayar (boş klasör: hepsi; okunamayan paket: null)
+  const toplam = Object.values(files).reduce((s, d) => s + d.length, 0);
+  assert.equal(kopyalanacakModelBoyutu(r.dir, modelDir), toplam);
+  assert.equal(kopyalanacakModelBoyutu(path.join(base, 'yok'), modelDir), null);
   const i1 = await installModels({ inst, packageDir: r.dir, modelDir, log: quiet });
   assert.deepEqual([i1.katman, i1.kopyalanan, i1.atlanan], ['K0', 4, 0]);
   for (const [rel, data] of Object.entries(files)) assert.ok(readFileSync(path.join(modelDir, ...rel.split('/'))).equals(data), rel);
+  // Modeller klasörde: yeniden kurulum yer istemez; boyutu tutmayan dosya yeniden sayılır
+  assert.equal(kopyalanacakModelBoyutu(r.dir, modelDir), 0);
+  const [ilkRel, ilkVeri] = Object.entries(files)[0]!;
+  const ilkYol = path.join(modelDir, ...ilkRel.split('/'));
+  writeFileSync(ilkYol, Buffer.concat([ilkVeri, Buffer.from('x')]));
+  assert.equal(kopyalanacakModelBoyutu(r.dir, modelDir), ilkVeri.length);
+  writeFileSync(ilkYol, ilkVeri);
   const kurulu = JSON.parse(readFileSync(path.join(inst.modelsDir, 'kurulu.json'), 'utf8'));
   assert.deepEqual([kurulu.katman, kurulu.katalog, kurulu.modelDir], ['K0', '2026.12.9', modelDir]);
   assert.equal(JSON.parse(readFileSync(path.join(inst.modelsDir, 'katalog.json'), 'utf8')).surum, '2026.12.9');
@@ -559,6 +570,18 @@ test('kendiliğinden tanımlama: bekleyen parola ve ağ, plan değişince yenide
     const [b2] = (await adminGet(gw.url, password, ['/api/admin/backends'])) as [{ name: string; baseUrl: string }[]];
     assert.equal(b2.find((b) => b.name === 'yerel-ana')!.baseUrl, `http://127.0.0.1:${p4}/v1`);
     assert.equal(b2.length, backends.length, 'kopya kayıt yok');
+
+    // Unutulan parola: sunucuda sıfırlanır; eski parola ve açık oturumlar geçersiz olur, denetim kaydına düşer
+    const login = async (p: string) =>
+      fetch(`${gw.url}/api/admin/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ password: p }) });
+    const eskiOturum = (await login(password)).headers.get('set-cookie')!.split(';')[0]!;
+    const yeni = `y-${randomBytes(9).toString('hex')}`;
+    assert.equal(parolaSifirla(inst, yeni), true);
+    assert.equal((await login(password)).status, 401);
+    assert.equal((await fetch(`${gw.url}/api/admin/backends`, { headers: { cookie: eskiOturum } })).status, 401);
+    const [denetim] = (await adminGet(gw.url, yeni, ['/api/admin/audit'])) as [{ action: string }[]];
+    assert.ok(denetim.some((r) => r.action === 'yonetici.parola-sifirlandi'), JSON.stringify(denetim).slice(0, 300));
+    assert.equal(parolaSifirla(emptyInstall(path.join(base, 'bos'), keys.publicPem), yeni), false, 'veritabanı yoksa false');
   } finally {
     gw.child.kill();
   }

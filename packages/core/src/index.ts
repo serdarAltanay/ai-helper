@@ -6,7 +6,7 @@ export { PathGuard, isSubpath } from './paths.ts';
 export { listSessionIds, sessionInfoFromDisk, deleteSessionFiles, isSessionId, readSessionEvents, newSessionId, ajanDir, migrateStateDir } from './store.ts';
 export { runShell, runProcess, type DocsHooks } from './tools.ts';
 export { TOOLS, toolsFor, findTool } from './registry.ts';
-export { ModelError, profileMeta, selectableModels, usableContext, streamChat, completeChat, DEFAULT_LOOP_GUARD, type LoopGuard, type ModelEndpoint, type RetryPolicy, type StreamPart, type SelectableModel } from './model.ts';
+export { ModelError, gatewayTanisi, profileMeta, selectableModels, usableContext, streamChat, completeChat, DEFAULT_LOOP_GUARD, type LoopGuard, type ModelEndpoint, type RetryPolicy, type StreamPart, type SelectableModel } from './model.ts';
 export { RepeatDetector, DEFAULT_REPEAT, type RepeatHit, type RepeatOptions } from './repeat.ts';
 export { EFFORTS, EFFORT_DEFAULTS, EFFORT_LABEL, effortRoute, isEffort, type EffortProfiles, type EffortDefaults } from './effort.ts';
 export { normalizeFinding, SEVERITIES, FINDING_KINDS, type Finding, type Severity, type FindingKind } from './review-tool.ts';

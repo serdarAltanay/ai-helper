@@ -11,6 +11,14 @@ Sunucu–istemci mimarisi:
 
 > Ürünün adı **Yonga**, komutu `yonga`. Web arayüzünde görünen ad `gateway.config.json` içindeki `appName` ile değiştirilebilir.
 
+**Kılavuzlar** (teknik olmayan, adım adım; ekran görüntüleriyle):
+
+- [Kurulum Kılavuzu](docs/kilavuz/KURULUM-KILAVUZU.md): tek bilgisayar, sunucu, geliştirici bilgisayarı; güncelleme, yedek, sorun giderme
+- [Kullanım Kılavuzu](docs/kilavuz/KULLANIM-KILAVUZU.md): sohbet, dosya ekleme, belge kütüphanesi, kodlama ajanı, görsel üretimi
+- [Sunucu–İstemci Denemesi](docs/kilavuz/SUNUCU-ISTEMCI-TESTI.md): tek bilgisayarda benzetim, sonuçlar, iki bilgisayarla kabul testi
+
+**Teknik belgeler:**
+
 - Mimari: [docs/MIMARI.md](docs/MIMARI.md)
 - Kurulum, güncelleme, bağımlılıklar, ekransız sunucu: [docs/KURULUM.md](docs/KURULUM.md)
 - Model katmanları, seçim ve yedeklilik: [docs/MODELLER.md](docs/MODELLER.md)

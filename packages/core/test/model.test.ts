@@ -6,7 +6,7 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { AgentEvent } from '@yonga/protocol';
-import { DEFAULT_LOOP_GUARD, ModelError, streamChat, usableContext, type StreamPart } from '../src/model.ts';
+import { DEFAULT_LOOP_GUARD, gatewayTanisi, ModelError, streamChat, usableContext, type StreamPart } from '../src/model.ts';
 import { EFFORT_DEFAULTS, effortRoute } from '../src/effort.ts';
 import { AgentSession, DEFAULT_AGENT_CONFIG, type AgentConfig } from '../src/session.ts';
 
@@ -169,6 +169,47 @@ test('yeniden deneme penceresi dolunca son hata fırlar', async () => {
     assert.ok(srv.reqs.length >= 3);
   } finally {
     await srv.close();
+  }
+});
+
+test('403: Gateway iletisi korunur, öneri ve nokta ikilenmez; yeniden denenmez', async () => {
+  const srv = await fakeServer((_r, res) => {
+    res.writeHead(403, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ error: 'Bu bilgisayarın (10.0.0.7) erişim izni yok. IP adresini yöneticiye iletin.', ip: '10.0.0.7' }));
+  });
+  try {
+    await assert.rejects(
+      collect(streamChat({ server: srv.url, profile: 'ajan' }, { messages: [] }, new AbortController().signal, fast)),
+      (e: unknown) =>
+        e instanceof ModelError &&
+        e.status === 403 &&
+        !e.retryable &&
+        e.message === 'Gateway erişimi reddetti: Bu bilgisayarın (10.0.0.7) erişim izni yok. IP adresini yöneticiye iletin.',
+    );
+    assert.equal(srv.reqs.length, 1, 'tek istek');
+  } finally {
+    await srv.close();
+  }
+});
+
+test('gatewayTanisi: izin yok, ulaşılamıyor, eski sürüm, geçersiz adres ayrı ayrı söylenir', async () => {
+  const srv = await fakeServer((r, res) => {
+    if (r.url === '/api/me' && r.headers['x-durum'] !== undefined) return void res.end();
+    res.writeHead(403, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ error: 'Bu bilgisayarın (10.0.0.7) erişim izni yok. IP adresini yöneticiye iletin.' }));
+  });
+  const ok = await fakeServer((_r, res) => {
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end('{"ip":"127.0.0.1","role":"user"}');
+  });
+  try {
+    assert.equal(await gatewayTanisi(srv.url + '/'), 'Gateway erişimi reddetti: Bu bilgisayarın (10.0.0.7) erişim izni yok. IP adresini yöneticiye iletin.');
+    assert.match(await gatewayTanisi(ok.url), /yanıt veriyor ama istenen bilgiyi vermedi; sürümü eski olabilir/);
+    assert.match(await gatewayTanisi('http://127.0.0.1:9'), /^Gateway'e ulaşılamıyor \(http:\/\/127\.0\.0\.1:9: ECONNREFUSED\)\. Adresi ve portu denetleyin/);
+    assert.equal(await gatewayTanisi('sunucu:8780'), 'Geçersiz Gateway adresi: sunucu:8780 (http://sunucu:8780 biçiminde olmalı)');
+  } finally {
+    await srv.close();
+    await ok.close();
   }
 });
 

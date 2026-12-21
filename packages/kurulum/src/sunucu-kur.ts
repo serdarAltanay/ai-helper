@@ -1,7 +1,7 @@
 // Sunucu tarafının kurulumu (sunucu ve tek bilgisayar rolleri): motor paketi, model paketi, motor planı,
 // hizmet (zamanlanmış görev), ekransız çalışma ayarları ve Gateway'in yönetim API'siyle ayarlanması.
 // İlk kurulum, sonradan model seti değiştirme (modeller-kur) ve motor güncelleme (motor-kur) bunu kullanır.
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { detectHardware, hardwareLines } from './donanim.ts';
 import { dosyaDiskte, findTier, motorPlani, parseYerelAyar, readYerelAyar, ROLLER, yerelAyarYolu } from './katalog.ts';
@@ -18,6 +18,7 @@ import {
   prepareServerDir,
   readState,
   sendCommand,
+  serverPaths,
   SIDS,
   supervisorAlive,
   waitState,
@@ -128,6 +129,13 @@ export function planFarki(inst: Install): string[] | null {
   if ((saved.gorsel?.modelId ?? null) !== (taze.gorsel?.modelId ?? null)) {
     const ad = taze.gorsel?.modelAdi ?? saved.gorsel?.modelAdi ?? 'model';
     fark.push(taze.gorsel ? `görsel üretimi: ${ad} kullanılabilir` : `görsel üretimi: ${ad} ${taze.gorselEksik.length ? 'dosyası yok' : 'kapatıldı'}`);
+  }
+  // Modeller aynı ama motor ayarları bu sürümün ürettiğinden farklı (güncellemeyle yeni varsayılan geldi, RAM değişti,
+  // yerel-ayar.json düzenlendi): plan yenilenir. Elle düzenlenmiş modeller.ini de böylece üretilen hâline döner.
+  if (!fark.length) {
+    const dir = serverPaths(inst).engines;
+    const oku = (f: string) => (existsSync(path.join(dir, f)) ? readFileSync(path.join(dir, f), 'utf8') : null);
+    if (oku('modeller.ini') !== taze.ini || oku('motor.json') !== JSON.stringify(taze.motorDosyasi, null, 2) + '\n') fark.push('motor ayarları değişti');
   }
   return fark;
 }

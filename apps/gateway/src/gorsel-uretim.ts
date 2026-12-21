@@ -136,18 +136,34 @@ export class GorselUretici {
     this.log = log;
   }
 
-  private coz(s: string): string {
-    const motor = this.cfg.motorDir || path.join(path.dirname(this.cfg.supervisorDir), 'motor', '(motor klasörü bilinmiyor)');
+  /**
+   * Kurulu motor klasörü: denetleyicinin verdiği YONGA_MOTOR_DIR; yoksa (eski denetleyici, elle başlatma) kurulum
+   * düzeninden <kök>\motor\aktif okunur. Motor güncellenince yeni klasör de böyle bulunur.
+   */
+  private motorKlasoru(): string {
+    if (this.cfg.motorDir) return this.cfg.motorDir;
+    const kok = path.join(path.dirname(this.cfg.supervisorDir), 'motor');
+    try {
+      const v = readFileSync(path.join(kok, 'aktif'), 'utf8').trim();
+      if (v && !/[\\/]|\.\./.test(v)) return path.join(kok, v);
+    } catch {
+      /* motor kurulu değil */
+    }
+    return path.join(kok, '(motor klasörü bilinmiyor)');
+  }
+
+  private coz(s: string, motor: string): string {
     return s.replace(/\$\{motor\}/g, motor);
   }
 
   /** Planı okur (dosya değişince ya da 30 sn'de bir yeniden: model dosyaları sonradan eklenebilir/silinebilir), dosyaları denetler. */
   plan(): { plan: GorselPlani | null; neden: string | null } {
     const f = this.cfg.gorselPlan;
+    const motor = this.motorKlasoru();
     let anahtar = 'yok';
     try {
       const st = statSync(f);
-      anahtar = `${st.mtimeMs}:${st.size}:${this.cfg.motorDir}`;
+      anahtar = `${st.mtimeMs}:${st.size}:${motor}`;
     } catch {
       /* plan yok */
     }
@@ -165,11 +181,11 @@ export class GorselUretici {
         } else {
           const plan: GorselPlani = {
             ...g,
-            program: this.coz(g.program),
+            program: this.coz(g.program, motor),
             dosyalar: {
-              model: this.coz(g.dosyalar.model),
-              metinKodlayici: g.dosyalar.metinKodlayici ? this.coz(g.dosyalar.metinKodlayici) : null,
-              vae: g.dosyalar.vae ? this.coz(g.dosyalar.vae) : null,
+              model: this.coz(g.dosyalar.model, motor),
+              metinKodlayici: g.dosyalar.metinKodlayici ? this.coz(g.dosyalar.metinKodlayici, motor) : null,
+              vae: g.dosyalar.vae ? this.coz(g.dosyalar.vae, motor) : null,
             },
           };
           const yok = [plan.program, plan.dosyalar.model, plan.dosyalar.metinKodlayici, plan.dosyalar.vae].filter((x): x is string => !!x && !existsSync(x));

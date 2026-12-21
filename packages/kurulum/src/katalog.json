@@ -1,7 +1,7 @@
 {
   "bicim": 1,
   "surum": "2026.12.21",
-  "aciklama": "Model kataloğu: dosyalar, lisans, önerilen ayarlar ve donanım katmanları. dogrulandi=false olan model ve katmanlar hedef PC'de yonga-olcum ile ölçülüp kesinleşene kadar öneridir; boyutYaklasik=true olanlarda boyut ve dosya adı indirme sırasında doğrulanmalıdır. Yalnızca Apache-2.0 / MIT ağırlıklar (docs/MODELLER.md §3).",
+  "aciklama": "Model kataloğu: dosyalar, lisans, önerilen ayarlar ve donanım katmanları. dogrulandi=false olan model ve katmanlar hedef PC'de yonga-olcum ile ölçülüp kesinleşene kadar öneridir; boyutYaklasik=true olanlarda boyut ve dosya adı indirme sırasında doğrulanmalıdır. url: dosyanın Hugging Face'te sabitlenmiş sürümü (commit); modelleri-indir.bat buradan indirir, boyut ve SHA-256 ile doğrular. Yalnızca Apache-2.0 / MIT ağırlıklar (docs/MODELLER.md §3).",
   "modeller": [
     {
       "id": "qwen3.5-9b-q4km",
@@ -16,8 +16,8 @@
       "gorsel": true,
       "dogrulandi": true,
       "dosyalar": [
-        { "ad": "Qwen3.5-9B-Q4_K_M.gguf", "rol": "model", "boyut": 5680522464, "sha256": "03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8" },
-        { "ad": "mmproj-F16.gguf", "rol": "mmproj", "boyut": 918166080, "sha256": "f70dc3509053962b0d0d3ee8a7eacebf5d60aa560cad78254ae8698516ae029f" }
+        { "ad": "Qwen3.5-9B-Q4_K_M.gguf", "rol": "model", "boyut": 5680522464, "sha256": "03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8", "url": "https://huggingface.co/unsloth/Qwen3.5-9B-GGUF/resolve/3885219b6810b007914f3a7950a8d1b469d598a5/Qwen3.5-9B-Q4_K_M.gguf" },
+        { "ad": "mmproj-F16.gguf", "rol": "mmproj", "boyut": 918166080, "sha256": "f70dc3509053962b0d0d3ee8a7eacebf5d60aa560cad78254ae8698516ae029f", "url": "https://huggingface.co/unsloth/Qwen3.5-9B-GGUF/resolve/3885219b6810b007914f3a7950a8d1b469d598a5/mmproj-F16.gguf" }
       ],
       "ornekleme": { "temp": 0.6, "top-p": 0.95, "top-k": 20, "min-p": 0 }
     },
@@ -33,10 +33,9 @@
       "dusunme": true,
       "gorsel": true,
       "dogrulandi": false,
-      "boyutYaklasik": true,
       "dosyalar": [
-        { "ad": "Qwen3.6-27B-IQ4_XS.gguf", "rol": "model", "boyut": 15000000000, "sha256": null },
-        { "ad": "mmproj-F16.gguf", "rol": "mmproj", "boyut": 930000000, "sha256": null }
+        { "ad": "Qwen3.6-27B-IQ4_XS.gguf", "rol": "model", "boyut": 15440005344, "sha256": "8a3365759dc1b33b52c4e7d91d5a67d5ee1418e8408aa54196f04a98da53e5dc", "url": "https://huggingface.co/unsloth/Qwen3.6-27B-GGUF/resolve/82d411acf4a06cfb8d9b073a5211bf410bfc29bf/Qwen3.6-27B-IQ4_XS.gguf" },
+        { "ad": "mmproj-F16.gguf", "rol": "mmproj", "boyut": 927607360, "sha256": "eacf610d1ee4bd5ed0197a0777dd8f4fceb8eefa27009067c7d496cb68fbde45", "url": "https://huggingface.co/unsloth/Qwen3.6-27B-GGUF/resolve/82d411acf4a06cfb8d9b073a5211bf410bfc29bf/mmproj-F16.gguf" }
       ],
       "ornekleme": { "temp": 0.6, "top-p": 0.95, "top-k": 20, "min-p": 0 }
     },
@@ -52,10 +51,9 @@
       "dusunme": true,
       "gorsel": true,
       "dogrulandi": false,
-      "boyutYaklasik": true,
       "dosyalar": [
-        { "ad": "Qwen3.6-27B-Q4_K_M.gguf", "rol": "model", "boyut": 16800000000, "sha256": null },
-        { "ad": "mmproj-F16.gguf", "rol": "mmproj", "boyut": 930000000, "sha256": null }
+        { "ad": "Qwen3.6-27B-Q4_K_M.gguf", "rol": "model", "boyut": 16817244384, "sha256": "5ed60d0af4650a854b1755bd392f9aef4872643dc25a254bc68043fa638392a0", "url": "https://huggingface.co/unsloth/Qwen3.6-27B-GGUF/resolve/82d411acf4a06cfb8d9b073a5211bf410bfc29bf/Qwen3.6-27B-Q4_K_M.gguf" },
+        { "ad": "mmproj-F16.gguf", "rol": "mmproj", "boyut": 927607360, "sha256": "eacf610d1ee4bd5ed0197a0777dd8f4fceb8eefa27009067c7d496cb68fbde45", "url": "https://huggingface.co/unsloth/Qwen3.6-27B-GGUF/resolve/82d411acf4a06cfb8d9b073a5211bf410bfc29bf/mmproj-F16.gguf" }
       ],
       "ornekleme": { "temp": 0.6, "top-p": 0.95, "top-k": 20, "min-p": 0 }
     },
@@ -71,10 +69,9 @@
       "dusunme": true,
       "gorsel": true,
       "dogrulandi": false,
-      "boyutYaklasik": true,
       "dosyalar": [
-        { "ad": "Qwen3.6-27B-Q6_K.gguf", "rol": "model", "boyut": 22500000000, "sha256": null },
-        { "ad": "mmproj-F16.gguf", "rol": "mmproj", "boyut": 930000000, "sha256": null }
+        { "ad": "Qwen3.6-27B-Q6_K.gguf", "rol": "model", "boyut": 22523238624, "sha256": "ec1805fe87e6519c461c1ed2d179865464a875ed241032ead65a354f979cfe14", "url": "https://huggingface.co/unsloth/Qwen3.6-27B-GGUF/resolve/82d411acf4a06cfb8d9b073a5211bf410bfc29bf/Qwen3.6-27B-Q6_K.gguf" },
+        { "ad": "mmproj-F16.gguf", "rol": "mmproj", "boyut": 927607360, "sha256": "eacf610d1ee4bd5ed0197a0777dd8f4fceb8eefa27009067c7d496cb68fbde45", "url": "https://huggingface.co/unsloth/Qwen3.6-27B-GGUF/resolve/82d411acf4a06cfb8d9b073a5211bf410bfc29bf/mmproj-F16.gguf" }
       ],
       "ornekleme": { "temp": 0.6, "top-p": 0.95, "top-k": 20, "min-p": 0 }
     },
@@ -90,10 +87,9 @@
       "dusunme": true,
       "gorsel": true,
       "dogrulandi": false,
-      "boyutYaklasik": true,
       "dosyalar": [
-        { "ad": "Qwen3.6-27B-Q8_0.gguf", "rol": "model", "boyut": 28600000000, "sha256": null },
-        { "ad": "mmproj-F16.gguf", "rol": "mmproj", "boyut": 930000000, "sha256": null }
+        { "ad": "Qwen3.6-27B-Q8_0.gguf", "rol": "model", "boyut": 28595763424, "sha256": "f93f517f38e696d35a1a7df2c0e3155a64f4c4dcd662107a146ae263f7fb14ce", "url": "https://huggingface.co/unsloth/Qwen3.6-27B-GGUF/resolve/82d411acf4a06cfb8d9b073a5211bf410bfc29bf/Qwen3.6-27B-Q8_0.gguf" },
+        { "ad": "mmproj-F16.gguf", "rol": "mmproj", "boyut": 927607360, "sha256": "eacf610d1ee4bd5ed0197a0777dd8f4fceb8eefa27009067c7d496cb68fbde45", "url": "https://huggingface.co/unsloth/Qwen3.6-27B-GGUF/resolve/82d411acf4a06cfb8d9b073a5211bf410bfc29bf/mmproj-F16.gguf" }
       ],
       "ornekleme": { "temp": 0.6, "top-p": 0.95, "top-k": 20, "min-p": 0 }
     },
@@ -109,10 +105,9 @@
       "dusunme": true,
       "gorsel": true,
       "dogrulandi": false,
-      "boyutYaklasik": true,
       "dosyalar": [
-        { "ad": "Qwen3.6-35B-A3B-UD-Q4_K_M.gguf", "rol": "model", "boyut": 22100000000, "sha256": null },
-        { "ad": "mmproj-F16.gguf", "rol": "mmproj", "boyut": 900000000, "sha256": null }
+        { "ad": "Qwen3.6-35B-A3B-UD-Q4_K_M.gguf", "rol": "model", "boyut": 22134528992, "sha256": "ac0e2c1189e055faa36eff361580e79c5bd6f8e76bffb4ce547f167d53e31a61", "url": "https://huggingface.co/unsloth/Qwen3.6-35B-A3B-GGUF/resolve/a483e9e6cbd595906af30beda3187c2663a1118c/Qwen3.6-35B-A3B-UD-Q4_K_M.gguf" },
+        { "ad": "mmproj-F16.gguf", "rol": "mmproj", "boyut": 899283680, "sha256": "8971ee4f331ff0a4c609374f32984b3d4e6dc086c0aa35f1d637fad1829e887f", "url": "https://huggingface.co/unsloth/Qwen3.6-35B-A3B-GGUF/resolve/a483e9e6cbd595906af30beda3187c2663a1118c/mmproj-F16.gguf" }
       ],
       "ornekleme": { "temp": 0.6, "top-p": 0.95, "top-k": 20, "min-p": 0 },
       "not": "Hedef PC'de (RTX 4000 Ada, 20 GB) akıcı çalıştığı görüldü (Aralık 2026, kullanıcı denemesi; yonga-olcum ölçümü yok). Her token için yalnızca 3B parametre çalışır: 20 GB'a sığmayan uzmanlar RAM'e taşar (--fit), hız yine yüksek kalır. Uzun yonga oturumlarında araç çağrısı döngüsü bildirimleri var; bu yüzden derin işler yoğun 27B modelle yapılır. Düşünme için bağlam ≥128K önerilir (Unsloth)."
@@ -131,9 +126,9 @@
       "dogrulandi": false,
       "boyutYaklasik": false,
       "dosyalar": [
-        { "ad": "Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf", "rol": "model", "boyut": 23664328800, "sha256": "d37d19099ff3c2eebc58c0bea9e0919fb4a1a4697d61e6081660762489b5f433" },
-        { "ad": "Qwen4-35B-A3B-UD-Q4_K_M-00002-of-00002.gguf", "rol": "parca", "boyut": 11520258240, "sha256": "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4" },
-        { "ad": "mmproj-F16.gguf", "rol": "mmproj", "boyut": 899283200, "sha256": "3805de49141d2695d7d399ec67766b9f9d9b5f7b00050c1f3e78b3793be77ac6" }
+        { "ad": "Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf", "rol": "model", "boyut": 23664328800, "sha256": "d37d19099ff3c2eebc58c0bea9e0919fb4a1a4697d61e6081660762489b5f433", "url": "https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/resolve/3260a77d6f04ad2a5b227b1915b6a1d148140fad/UD-Q4_K_M/Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf" },
+        { "ad": "Qwen4-35B-A3B-UD-Q4_K_M-00002-of-00002.gguf", "rol": "parca", "boyut": 11520258240, "sha256": "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4", "url": "https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/resolve/3260a77d6f04ad2a5b227b1915b6a1d148140fad/UD-Q4_K_M/Qwen4-35B-A3B-UD-Q4_K_M-00002-of-00002.gguf" },
+        { "ad": "mmproj-F16.gguf", "rol": "mmproj", "boyut": 899283200, "sha256": "3805de49141d2695d7d399ec67766b9f9d9b5f7b00050c1f3e78b3793be77ac6", "url": "https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/resolve/3260a77d6f04ad2a5b227b1915b6a1d148140fad/mmproj-F16.gguf" }
       ],
       "ornekleme": { "temp": 1.0, "top-p": 0.95, "top-k": 20, "min-p": 0, "presence-penalty": 0 },
       "not": "Aralık 2026'da çıkan ilk Qwen4 açık ağırlığı (Qwen/Qwen4-35B-A3B, Apache-2.0). Yerel bağlam 1M token; düşünme düzeyleri istekte reasoning_effort (off/low/high/xhigh). llama.cpp b13007 bu dosyayı yükleyip doğru yanıt verdi (geliştirici dizüstü, yalnızca CPU, 11.12.2026; ~6 token/sn); GPU ve uzun bağlam hedef PC'de denenmedi. Qwen4 desteği 3 Aralık'ta eklendi (PR #33626); b13111'de qwen4exp düzeltmesi var. Engram/ ve MTP/ klasörlerindeki dosyalar isteğe bağlı (gerekmez). Örnekleme: üreticinin düşünme kipi önerisi. Hedef PC'de ölçülmedi."
@@ -150,8 +145,7 @@
       "dusunme": false,
       "gorsel": false,
       "dogrulandi": false,
-      "boyutYaklasik": true,
-      "dosyalar": [{ "ad": "Qwen3-Coder-Next-Q4_K_M.gguf", "rol": "model", "boyut": 48500000000, "sha256": null }],
+      "dosyalar": [{ "ad": "Qwen3-Coder-Next-Q4_K_M.gguf", "rol": "model", "boyut": 48528320544, "sha256": "9e6032d2f3b50a60f17ce8bf5a1d85c71af9b53b89c7978020ae7c660f29b090", "url": "https://huggingface.co/unsloth/Qwen3-Coder-Next-GGUF/resolve/ce09c67b53bc8739eef83fe67b2f5d293c270632/Qwen3-Coder-Next-Q4_K_M.gguf" }],
       "ornekleme": { "temp": 1.0, "top-p": 0.95, "top-k": 40, "min-p": 0.01 },
       "not": "Düşünmesiz koda özel model; uzmanlar RAM'de kalabildiği için 24 GB GPU + 64 GB RAM'de 256K bağlamla çalışır. Hız RAM bant genişliğine bağlıdır."
     },
@@ -167,10 +161,10 @@
       "dusunme": false,
       "gorsel": false,
       "dogrulandi": false,
-      "boyutYaklasik": true,
       "dosyalar": [
-        { "ad": "Qwen3-Coder-Next-Q8_0-00001-of-00002.gguf", "rol": "model", "boyut": 42400000000, "sha256": null },
-        { "ad": "Qwen3-Coder-Next-Q8_0-00002-of-00002.gguf", "rol": "parca", "boyut": 42400000000, "sha256": null }
+        { "ad": "Qwen3-Coder-Next-Q8_0-00001-of-00003.gguf", "rol": "model", "boyut": 5936288, "sha256": "8fceb6409e609f9d4d92658fc926c7fb1dc045d229cf509ef5bbae352867ba41", "url": "https://huggingface.co/unsloth/Qwen3-Coder-Next-GGUF/resolve/ce09c67b53bc8739eef83fe67b2f5d293c270632/Q8_0/Qwen3-Coder-Next-Q8_0-00001-of-00003.gguf" },
+        { "ad": "Qwen3-Coder-Next-Q8_0-00002-of-00003.gguf", "rol": "parca", "boyut": 49772613984, "sha256": "491753e1ed8f20a5b898ae2f47ca58bed2707b56c00a3ec7c0b681b46d953ff8", "url": "https://huggingface.co/unsloth/Qwen3-Coder-Next-GGUF/resolve/ce09c67b53bc8739eef83fe67b2f5d293c270632/Q8_0/Qwen3-Coder-Next-Q8_0-00002-of-00003.gguf" },
+        { "ad": "Qwen3-Coder-Next-Q8_0-00003-of-00003.gguf", "rol": "parca", "boyut": 35033705312, "sha256": "4dced2b07a817f1e0c085fcc332b76c6e32bbab5e0c43311e0224f6249e03366", "url": "https://huggingface.co/unsloth/Qwen3-Coder-Next-GGUF/resolve/ce09c67b53bc8739eef83fe67b2f5d293c270632/Q8_0/Qwen3-Coder-Next-Q8_0-00003-of-00003.gguf" }
       ],
       "ornekleme": { "temp": 1.0, "top-p": 0.95, "top-k": 40, "min-p": 0.01 }
     },
@@ -186,8 +180,7 @@
       "dusunme": true,
       "gorsel": false,
       "dogrulandi": false,
-      "boyutYaklasik": true,
-      "dosyalar": [{ "ad": "gpt-oss-20b-mxfp4.gguf", "rol": "model", "boyut": 12100000000, "sha256": null }],
+      "dosyalar": [{ "ad": "gpt-oss-20b-MXFP4.gguf", "rol": "model", "boyut": 12109566624, "sha256": "27cd6c432c7672cb812a92f611cf3ba7bbc35928262bb1e1253ff4ee6ae35901", "url": "https://huggingface.co/ggml-org/gpt-oss-20b-GGUF/resolve/41e8a94d15d62070b36cf4553a0250717ecf46b8/gpt-oss-20b-MXFP4.gguf" }],
       "ornekleme": { "temp": 1.0, "top-p": 1.0, "top-k": 0, "min-p": 0 },
       "not": "Farklı aile (OpenAI): Qwen şablonu ya da araç çağrısı ayrıştırıcısında sorun çıkarsa yedek."
     },
@@ -203,11 +196,8 @@
       "dusunme": true,
       "gorsel": false,
       "dogrulandi": false,
-      "boyutYaklasik": true,
       "dosyalar": [
-        { "ad": "gpt-oss-120b-mxfp4-00001-of-00003.gguf", "rol": "model", "boyut": 21200000000, "sha256": null },
-        { "ad": "gpt-oss-120b-mxfp4-00002-of-00003.gguf", "rol": "parca", "boyut": 21200000000, "sha256": null },
-        { "ad": "gpt-oss-120b-mxfp4-00003-of-00003.gguf", "rol": "parca", "boyut": 21000000000, "sha256": null }
+        { "ad": "gpt-oss-120b-MXFP4.gguf", "rol": "model", "boyut": 63387346208, "sha256": "582bd40f6886200101f4c4ed9f25f3fe80cc14c86e9e2b37746cd8904a0c622d", "url": "https://huggingface.co/ggml-org/gpt-oss-120b-GGUF/resolve/f59990363fbbb67f01bce03e5e7bf0929e3e320b/gpt-oss-120b-MXFP4.gguf" }
       ],
       "ornekleme": { "temp": 1.0, "top-p": 1.0, "top-k": 0, "min-p": 0 }
     },
@@ -223,7 +213,7 @@
       "dusunme": false,
       "gorsel": false,
       "dogrulandi": true,
-      "dosyalar": [{ "ad": "Qwen3-Embedding-0.6B-Q8_0.gguf", "rol": "model", "boyut": 639150592, "sha256": "06507c7b42688469c4e7298b0a1e16deff06caf291cf0a5b278c308249c3e439" }],
+      "dosyalar": [{ "ad": "Qwen3-Embedding-0.6B-Q8_0.gguf", "rol": "model", "boyut": 639150592, "sha256": "06507c7b42688469c4e7298b0a1e16deff06caf291cf0a5b278c308249c3e439", "url": "https://huggingface.co/Qwen/Qwen3-Embedding-0.6B-GGUF/resolve/370f27d7550e0def9b39c1f16d3fbaa13aa67728/Qwen3-Embedding-0.6B-Q8_0.gguf" }],
       "ornekleme": {}
     },
     {
@@ -238,8 +228,7 @@
       "dusunme": false,
       "gorsel": false,
       "dogrulandi": false,
-      "boyutYaklasik": true,
-      "dosyalar": [{ "ad": "Qwen3-Embedding-4B-Q8_0.gguf", "rol": "model", "boyut": 4280000000, "sha256": null }],
+      "dosyalar": [{ "ad": "Qwen3-Embedding-4B-Q8_0.gguf", "rol": "model", "boyut": 4279660224, "sha256": "b60ae5ce2dd6a0b77f82cadf21def1f310a3e10cde380ad0081b07a9d416949d", "url": "https://huggingface.co/Qwen/Qwen3-Embedding-4B-GGUF/resolve/f4602530db1d980e16da9d7d3a70294cf5c190be/Qwen3-Embedding-4B-Q8_0.gguf" }],
       "ornekleme": {},
       "not": "Boyut 2560: 0.6B'den geçişte belgeler yeniden dizinlenmelidir."
     },
@@ -255,7 +244,7 @@
       "dusunme": false,
       "gorsel": false,
       "dogrulandi": true,
-      "dosyalar": [{ "ad": "qwen3-reranker-0.6b-q8_0.gguf", "rol": "model", "boyut": 639153184, "sha256": "22c9979ce4fbcdc5acdc310c6641c32797eff1aa980b8f7a2db8a8ea23429a48" }],
+      "dosyalar": [{ "ad": "qwen3-reranker-0.6b-q8_0.gguf", "rol": "model", "boyut": 639153184, "sha256": "22c9979ce4fbcdc5acdc310c6641c32797eff1aa980b8f7a2db8a8ea23429a48", "url": "https://huggingface.co/ggml-org/Qwen3-Reranker-0.6B-Q8_0-GGUF/resolve/a02f48bb4f057028298c21fa033da2b30d7742d5/qwen3-reranker-0.6b-q8_0.gguf" }],
       "ornekleme": {}
     },
     {
@@ -280,16 +269,16 @@
       "aile": "z-image",
       "tur": "gorsel-uretim",
       "lisans": "Apache-2.0",
-      "kaynak": "huggingface.co/leejet/Z-Image-Turbo-GGUF (z_image_turbo-Q4_K.gguf) · huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF (Qwen3-4B-Instruct-2507-Q4_K_M.gguf) · huggingface.co/Comfy-Org/z_image_turbo (split_files/vae/ae.safetensors)",
+      "kaynak": "huggingface.co/leejet/Z-Image-Turbo-GGUF (z_image_turbo-Q4_K.gguf) · huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF (Qwen3-4B-Instruct-2507-Q4_K_M.gguf) · huggingface.co/Comfy-Org/Z-Image-Turbo (split_files/vae/ae.safetensors)",
       "parametre": "6B + 4B metin kodlayıcı",
       "yerelBaglam": 0,
       "dusunme": false,
       "gorsel": false,
       "dogrulandi": true,
       "dosyalar": [
-        { "ad": "z_image_turbo-Q4_K.gguf", "rol": "model", "boyut": 3864250304, "sha256": "14b375ab4f226bc5378f68f37e899ef3c2242b8541e61e2bc1aff40976086fbd" },
-        { "ad": "Qwen3-4B-Instruct-2507-Q4_K_M.gguf", "rol": "metin-kodlayici", "boyut": 2497281120, "sha256": "3605803b982cb64aead44f6c1b2ae36e3acdb41d8e46c8a94c6533bc4c67e597" },
-        { "ad": "ae.safetensors", "rol": "vae", "boyut": 335304388, "sha256": "afc8e28272cd15db3919bacdb6918ce9c1ed22e96cb12c4d5ed0fba823529e38" }
+        { "ad": "z_image_turbo-Q4_K.gguf", "rol": "model", "boyut": 3864250304, "sha256": "14b375ab4f226bc5378f68f37e899ef3c2242b8541e61e2bc1aff40976086fbd", "url": "https://huggingface.co/leejet/Z-Image-Turbo-GGUF/resolve/c61c0e422dc8b541b7548cf33a4ef8302b0f8085/z_image_turbo-Q4_K.gguf" },
+        { "ad": "Qwen3-4B-Instruct-2507-Q4_K_M.gguf", "rol": "metin-kodlayici", "boyut": 2497281120, "sha256": "3605803b982cb64aead44f6c1b2ae36e3acdb41d8e46c8a94c6533bc4c67e597", "url": "https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/a06e946bb6b655725eafa393f4a9745d460374c9/Qwen3-4B-Instruct-2507-Q4_K_M.gguf" },
+        { "ad": "ae.safetensors", "rol": "vae", "boyut": 335304388, "sha256": "afc8e28272cd15db3919bacdb6918ce9c1ed22e96cb12c4d5ed0fba823529e38", "url": "https://huggingface.co/Comfy-Org/Z-Image-Turbo/resolve/6fc90a3b1b653e935a0d175e260736de25b84df5/split_files/vae/ae.safetensors" }
       ],
       "ornekleme": {},
       "uretim": { "adim": 8, "cfg": 1, "genislik": 1024, "yukseklik": 1024, "gerekenVramMiB": 6500 },

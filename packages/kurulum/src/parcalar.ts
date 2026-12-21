@@ -3,7 +3,7 @@
 // kur.bat önce birlestir.cmd ile Node'suz birleştirir (node.exe de parçalı olabilir), sonra kur.ts SHA-256 ile doğrular.
 // Bağımlılık yok (yalnızca Node).
 import { createHash } from 'node:crypto';
-import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, statSync, writeFileSync, writeSync } from 'node:fs';
+import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, renameSync, rmSync, statSync, writeFileSync, writeSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 
@@ -74,9 +74,11 @@ export function buyukDosyalar(kok: string, sinir = PARCA_BOYUTU, atla: string[] 
   return out.sort();
 }
 
-/** kok/yol dosyasını kok/parcalar/yol.NNN parçalarına böler; parça listesi kaydını döndürür. */
-export function bol(kok: string, yol: string, parcaBoyutu = PARCA_BOYUTU): BuyukDosya {
-  const src = path.join(kok, ...yol.split('/'));
+/**
+ * kok/yol dosyasını kok/parcalar/yol.NNN parçalarına böler; parça listesi kaydını döndürür. src: dosya başka bir
+ * yerdeyse (ör. depoya konan modeller: kaynak klasörden doğrudan bölünür, depoya bütün hâli kopyalanmaz).
+ */
+export function bol(kok: string, yol: string, parcaBoyutu = PARCA_BOYUTU, src = path.join(kok, ...yol.split('/'))): BuyukDosya {
   const boyut = statSync(src).size;
   const parca = Math.ceil(boyut / parcaBoyutu);
   const hedefDir = path.dirname(path.join(kok, PARCA_KLASORU, ...yol.split('/')));
@@ -94,16 +96,39 @@ export function bol(kok: string, yol: string, parcaBoyutu = PARCA_BOYUTU): Buyuk
   return { yol, boyut, sha256: dosyaOzeti(src), parca };
 }
 
-/** Node ile birleştirme (birlestir.cmd'nin yaptığının aynısı; testler ve onarım için). */
-export function birlestir(kok: string, d: BuyukDosya): void {
-  const hedef = path.join(kok, ...d.yol.split('/'));
+/**
+ * Node ile birleştirme (birlestir.cmd'nin yaptığının aynısı; depodaki modeller, testler ve onarım için). Önce geçici
+ * dosyaya yazılır, sonra yerine konur: yarıda kesilen birleştirme bütün görünmez, eski dosyanın başka bir yerdeki sabit
+ * bağlantısı (ör. dist\teslim'deki model paketi) da değişmez. hedef: varsayılan kok/yol.
+ */
+export function birlestir(kok: string, d: BuyukDosya, hedef = path.join(kok, ...d.yol.split('/'))): void {
   mkdirSync(path.dirname(hedef), { recursive: true });
-  const fd = openSync(hedef, 'w');
+  const gecici = `${hedef}.birlesiyor`;
+  const fd = openSync(gecici, 'w');
   try {
     for (let i = 0; i < d.parca; i++) writeSync(fd, readFileSync(path.join(kok, PARCA_KLASORU, ...parcaYolu(d.yol, i).split('/'))));
-  } finally {
+  } catch (e) {
     closeSync(fd);
+    rmSync(gecici, { force: true });
+    throw e;
   }
+  closeSync(fd);
+  renameSync(gecici, hedef);
+}
+
+/**
+ * Eksik ya da boyutu tutmayan dosyaları parçalardan birleştirir (boyutu doğru olana dokunmaz; birlestir.cmd gibi).
+ * hedefKok: birleştirilen dosyaların kökü (varsayılan kok). Birleştirilenlerin yolları döner.
+ */
+export function eksikleriBirlestir(kok: string, liste = listeOku(kok), hedefKok = kok): string[] {
+  const out: string[] = [];
+  for (const d of liste.dosyalar) {
+    const f = path.join(hedefKok, ...d.yol.split('/'));
+    if (existsSync(f) && statSync(f).size === d.boyut) continue;
+    birlestir(kok, d, f);
+    out.push(d.yol);
+  }
+  return out;
 }
 
 /**
@@ -136,11 +161,11 @@ export function listeOku(kok: string): ParcaListesi {
   return JSON.parse(readFileSync(f, 'utf8')) as ParcaListesi;
 }
 
-/** Birleştirilmiş dosyaları denetler (boyut + SHA-256); sorunların listesi (boşsa sağlam). */
-export function parcalariDogrula(kok: string, liste = listeOku(kok)): string[] {
+/** Birleştirilmiş dosyaları denetler (boyut + SHA-256); sorunların listesi (boşsa sağlam). hedefKok: eksikleriBirlestir'deki gibi. */
+export function parcalariDogrula(kok: string, liste = listeOku(kok), hedefKok = kok): string[] {
   const sorunlar: string[] = [];
   for (const d of liste.dosyalar) {
-    const f = path.join(kok, ...d.yol.split('/'));
+    const f = path.join(hedefKok, ...d.yol.split('/'));
     if (!existsSync(f)) sorunlar.push(`${d.yol}: yok`);
     else if (statSync(f).size !== d.boyut) sorunlar.push(`${d.yol}: boyut ${statSync(f).size}, beklenen ${d.boyut}`);
     else if (dosyaOzeti(f) !== d.sha256) sorunlar.push(`${d.yol}: SHA-256 tutmuyor`);

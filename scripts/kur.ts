@@ -11,7 +11,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createInterface } from 'node:readline/promises';
-import { NPM_ARSIVI, npmTar, parcalariDogrula } from '../packages/kurulum/src/parcalar.ts';
+import { eksikleriBirlestir, listeOku, NPM_ARSIVI, npmTar, parcalariDogrula, type ParcaListesi } from '../packages/kurulum/src/parcalar.ts';
 import { detectHardware } from '../packages/kurulum/src/donanim.ts';
 import { bundledKatalog, suggestTier } from '../packages/kurulum/src/katalog.ts';
 import { defaultKeyFile } from '../packages/kurulum/src/paket.ts';
@@ -19,6 +19,8 @@ import type { Surumler } from './vendor-hazirla.ts';
 
 const kok = path.resolve(import.meta.dirname, '..');
 const vendor = path.join(kok, 'vendor');
+/** Deponun modeller\ klasörü: depoyla gelen küçük modeller (parcalar\) ve modelleri-indir.bat'ın indirdikleri. */
+const depoModelKlasoru = path.join(kok, 'modeller');
 const cli = path.join(kok, 'packages', 'kurulum', 'src', 'cli.ts');
 const log = (s = '') => console.log(s);
 
@@ -99,12 +101,39 @@ async function sor(soru: string): Promise<string> {
   }
 }
 
-/** Depo kökündeki modeller\ klasörü (git dışında; GGUF dosyalarını buraya da koyabilirsiniz). */
+/**
+ * Deponun modeller\ klasörü, içinde model dosyası varsa: depoyla gelen küçük modeller (birleştirildikten sonra),
+ * modelleri-indir.bat'ın indirdikleri ya da elle konanlar (parçalar ve bu dosyalar dışındakiler git dışındadır).
+ */
 function depoModelleri(): string | null {
-  const d = path.join(kok, 'modeller');
+  const d = depoModelKlasoru;
   if (!existsSync(d)) return null;
   const var_ = readdirSync(d, { recursive: true }).some((f) => String(f).toLowerCase().endsWith('.gguf'));
   return var_ ? d : null;
+}
+
+/** Klasörde, depoyla gelen küçük modeller dışında model dosyası var mı (indirilmiş ya da elle konmuş). */
+export function digerModelVar(dir: string, liste: ParcaListesi): boolean {
+  if (!existsSync(dir)) return false;
+  const depodaki = new Set(liste.dosyalar.map((d) => d.yol.toLowerCase()));
+  return readdirSync(dir, { recursive: true })
+    .map((f) => String(f).replace(/\\/g, '/').toLowerCase())
+    .some((f) => !f.startsWith('parcalar/') && /\.(gguf|safetensors)$/.test(f) && !depodaki.has(f));
+}
+
+/** Depodaki küçük modelleri (embedding, rerank; modeller\parcalar\) birleştirir ve SHA-256 ile doğrular. */
+function depoModelleriniHazirla(): ParcaListesi {
+  const liste = listeOku(depoModelKlasoru);
+  if (!liste.dosyalar.length) return liste;
+  log('\n» Depodaki küçük modeller (embedding, rerank) birleştiriliyor ve doğrulanıyor');
+  const birlesen = eksikleriBirlestir(depoModelKlasoru, liste);
+  const sorunlar = parcalariDogrula(depoModelKlasoru, liste);
+  if (sorunlar.length) {
+    for (const x of sorunlar) log(`  ${x}`);
+    throw new KurHata('modeller\\parcalar\\ içindeki model parçaları eksik ya da bozuk. kur.bat\'ı yeniden çalıştırın; sürerse depoyu yeniden klonlayın.');
+  }
+  log(`  tamam${birlesen.length ? ` (${birlesen.length} dosya birleştirildi)` : ''}`);
+  return liste;
 }
 
 function cmdArg(s: string): string {
@@ -133,18 +162,19 @@ async function main(): Promise<number> {
 
   bagimliliklar();
 
-  // Modeller: --model-yolu, depodaki modeller\ klasörü ya da (model paketiyle çalışan dallarda) soru
-  if (!s.modelYollari.length) {
-    const d = depoModelleri();
-    if (d) {
-      s.modelYollari.push(d);
-      log(`\nModel dosyaları: ${d}`);
-    } else if (etkilesimli && !hazirModelDestegi && !s.yalnizPaket) {
-      const c = await sor('\nModel dosyaları (GGUF) hangi klasörde? Yoksa boş bırakın; sonradan da eklenebilir: ');
-      if (c) s.modelYollari.push(c);
-    }
+  // Modeller: --model-yolu klasörleri + deponun modeller\ klasörü (küçük modeller depoyla gelir, modelleri-indir.bat da
+  // buraya indirir). Klasör verilmediyse ve depoda küçük modellerden başkası yoksa diğerlerinin yeri sorulur.
+  const depoListesi = depoModelleriniHazirla();
+  if (!s.modelYollari.length && etkilesimli && !s.yalnizPaket && !digerModelVar(depoModelKlasoru, depoListesi)) {
+    log(`\nDeponun modeller\\ klasöründe ${depoListesi.dosyalar.length ? 'yalnızca küçük modeller (embedding, rerank) var' : 'model yok'}.`);
+    log('Sohbet modelleri internetli bir bilgisayarda modelleri-indir.bat ile indirilebilir.');
+    const c = await sor(`Diğer model dosyaları (GGUF) hangi klasörde? ${hazirModelDestegi ? 'Klasör ya da dosya yolu' : 'Klasör yolu'} (birden çoksa ; ile); yoksa boş bırakın, sonradan da eklenebilir: `);
+    s.modelYollari.push(...c.split(';').map((x) => x.trim().replace(/^"|"$/g, '')).filter(Boolean));
   }
   for (const m of s.modelYollari) if (!existsSync(m)) throw new KurHata(`Model klasörü yok: ${m}`);
+  const depo = depoModelleri();
+  if (depo && !s.modelYollari.some((m) => path.resolve(m).toLowerCase() === depo.toLowerCase())) s.modelYollari.push(depo);
+  if (s.modelYollari.length) log(`\nModel dosyaları: ${s.modelYollari.map((m) => path.resolve(m)).join(', ')}`);
 
   // İmza anahtarı: paketler bu bilgisayarda imzalanır; güncellemeler de aynı anahtarla imzalanmalı
   if (!existsSync(defaultKeyFile())) {

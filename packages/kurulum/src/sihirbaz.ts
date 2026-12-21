@@ -13,8 +13,8 @@ import { diskInfo } from './donanim.ts';
 import { bundledKatalog, suggestTier } from './katalog.ts';
 import { defaultRoot, install } from './install.ts';
 import { hasServer, type Role } from './layout.ts';
-import { PackageError, PLATFORM } from './manifest.ts';
-import { findPackages, kopyalanacakModelBoyutu, type FoundPackage } from './paketler.ts';
+import { MANIFEST, PackageError, PLATFORM } from './manifest.ts';
+import { findPackages, hazirModelDosyasiVar, kopyalanacakModelBoyutu, paketKlasoruDenetle, type FoundPackage } from './paketler.ts';
 import { localNetworks, passwordProblem } from './saglama.ts';
 import { printHardware } from './sunucu-kur.ts';
 import { alinacakMi, gerekenAlan, modelleriYerlestir, parseAtamalar } from './model-yerlestir.ts';
@@ -222,6 +222,13 @@ export async function installWizard(a: Args, packageDir: string, log: Log): Prom
   const found = findPackages(diskRoot);
   const engines = found.filter((p) => p.urun === 'yonga-motor' && p.platform === PLATFORM).sort((x, y) => (x.surum < y.surum ? 1 : -1));
   const modelPacks = found.filter((p) => p.urun === 'yonga-modeller');
+  // Paket bekleyen seçeneğe paket olmayan klasör verildiyse hiçbir şey kurulmadan dur (yarım kurulum kalmasın).
+  // Bu dal hazır model dosyalarını paketsiz yerleştirir: --modeller ile onların klasörü verildiyse --model-yolu sayılır.
+  if (a.str('motor')) paketKlasoruDenetle(path.resolve(a.str('motor')!), 'motor');
+  const modellerKlasoru = a.str('modeller') ? path.resolve(a.str('modeller')!) : null;
+  const modellerHazir = modellerKlasoru && !existsSync(path.join(modellerKlasoru, MANIFEST)) && hazirModelDosyasiVar(modellerKlasoru) ? modellerKlasoru : null;
+  if (modellerHazir) log(`\nNOT: ${modellerHazir} bir model paketi değil (MANIFEST.json yok); içindeki hazır model dosyaları --model-yolu ile verilmiş gibi kullanılıyor.`);
+  else if (modellerKlasoru) paketKlasoruDenetle(modellerKlasoru, 'model');
 
   log('\nDonanım:');
   const hw = printHardware((l) => log(`  ${l}`), path.parse(root).root);
@@ -234,7 +241,7 @@ export async function installWizard(a: Args, packageDir: string, log: Log): Prom
   if (!enginePackage) log(`\nUYARI: ${diskRoot} içinde bu platform (${PLATFORM}) için motor paketi yok; motorlar başlatılmayacak.`);
   else log(`\nMotor paketi: ${path.basename(enginePackage)}`);
 
-  let modelsPackage = a.str('modeller');
+  let modelsPackage = modellerHazir ? null : a.str('modeller');
   let packSize = modelsPackage ? (found.find((p) => path.resolve(p.dir) === path.resolve(modelsPackage!))?.boyut ?? 0) : 0;
   if (!modelsPackage) {
     const def = pickModelPack(modelPacks, sug.katman.ad);
@@ -259,7 +266,7 @@ export async function installWizard(a: Args, packageDir: string, log: Log): Prom
   }
 
   // Bu bilgisayarda hazır model dosyaları (paketsiz): klasör ya da dosya yolu elle verilir
-  let modelYollari = a.all('model-yolu');
+  let modelYollari = [...a.all('model-yolu'), ...(modellerHazir ? [modellerHazir] : [])];
   let modelAtamalari = parseAtamalar(a.all('model'));
   if (interactive && !modelYollari.length && !modelAtamalari.length) {
     const s = await ask('\nBu bilgisayarda hazır model dosyaları (GGUF) var mı? Klasör ya da dosya yolu (birden çoksa ; ile, yoksa -)', '-');

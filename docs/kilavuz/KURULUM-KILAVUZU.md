@@ -990,6 +990,7 @@ C:\Yonga\yonga-kurulum motor
 | `… içinde zaten kurulum var (sürüm X). Güncellemek için: …` | Yonga zaten kurulu. Yeniden kurmak yerine güncelleyin ([§11](#11-güncelleme-ve-geri-alma)). |
 | `Yönetici izni alınamadı` | Windows onay penceresinde "Hayır" denmiş ya da pencere kapanmış. Komut istemini sağ tıklayıp **Yönetici olarak çalıştır** ile açın ve kurulumu oradan başlatın. Ya da `--hizmet-yok` ile kurun ([§5.3](#53-yönetici-hakkı-olmadan-kurulum)). |
 | `modeller\parcalar\ içindeki model parçaları eksik ya da bozuk…` | Depo eksik ya da bozuk inmiş. Depoyu yeniden indirin ([§4.1](#41-depoyu-alma-ve-dal-seçimi)). |
+| `… bir model paketi değil (MANIFEST.json yok)` ya da `… bir kurulum paketi değil (MANIFEST.json / MANIFEST.sig yok)` | İmzalı model paketi bekleyen bir komuta (`modeller-kur`, `--modeller`) hazır model dosyalarının (GGUF) klasörü verilmiş. `modeller-elle` dalında hazır dosyalar kurulumda `--model-yolu <klasör>`, kurulumdan sonra `yonga-kurulum modeller-ekle <klasör>` ile verilir ([§10.3](#103-hazır-model-dosyalarıyla-çalışma-modeller-elle-dalı)). Model paketi dalında önce paket üretilir ([§10.1](#101-başka-bir-katmana-geçme)). |
 
 `modelleri-indir.bat`'ın iletileri ([§4.2](#42-büyük-modelleri-indirme)):
 

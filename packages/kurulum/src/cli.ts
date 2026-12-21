@@ -6,7 +6,7 @@ import { PackageError } from './manifest.ts';
 import { buildPackage, buildToolsPackage, createSigningKey, defaultKeyFile } from './paket.ts';
 import { installTools, repair, rollback, statusText, uninstall, update, userConfigDir, verifyInstall } from './install.ts';
 import { bundledKatalog, suggestTier } from './katalog.ts';
-import { buildEnginePackage, buildModelPackage, findPackages, installEngine, readSavedPlan } from './paketler.ts';
+import { buildEnginePackage, buildModelPackage, findPackages, installEngine, paketKlasoruDenetle, readSavedPlan } from './paketler.ts';
 import { provisionGateway } from './saglama.ts';
 import { bekleyenSaglamaYaz, parolaSifirla, planImzasi, saglananPlanYaz, yerelYoneticiOturumu } from './yerel-saglama.ts';
 import { installWizard, parseNetworks, readPassword, WIZARD_VALUE_FLAGS } from './sihirbaz.ts';
@@ -273,6 +273,7 @@ async function main(): Promise<number> {
       return 0;
     }
     case 'modeller-kur': {
+      if (a.pos[1]) paketKlasoruDenetle(path.resolve(a.pos[1]), 'model');
       const inst = serverInstall();
       const role = inst.info().rol === 'tek' ? 'tek' : 'sunucu';
       if (a.pos[1]) {
@@ -304,6 +305,7 @@ async function main(): Promise<number> {
     case 'motor-kur': {
       const inst = serverInstall();
       if (!a.pos[1]) throw new PackageError('Motor paketi klasörünü verin: yonga-kurulum motor-kur <paket>');
+      paketKlasoruDenetle(path.resolve(a.pos[1]), 'motor');
       const hw = detectHardware();
       const r = await installEngine({ inst, packageDir: a.pos[1], cuda: hw.gpular.length ? hw.cuda : null, log });
       inst.addHistory({ islem: 'motor', surum: r.surum, ...(r.onceki ? { onceki: r.onceki } : {}) });

@@ -13,7 +13,7 @@ import path from 'node:path';
 import { buildManifest, compareVersions, fingerprint, generateKeys, manifestBytes, MANIFEST, PACKAGE_KEY, signBytes, SIGNATURE } from '../src/manifest.ts';
 import { Install } from '../src/layout.ts';
 import { bundledKatalog, motorPlani, type Katalog } from '../src/katalog.ts';
-import { buildEnginePackage, buildModelPackage, engineVersion, findPackages, kopyalanacakModelBoyutu, parseLlamaBuild, installEngine, installModels, readSavedPlan, writeEnginePlan, type FoundPackage } from '../src/paketler.ts';
+import { buildEnginePackage, buildModelPackage, engineVersion, findPackages, hazirModelDosyasiVar, kopyalanacakModelBoyutu, paketKlasoruDenetle, parseLlamaBuild, installEngine, installModels, readSavedPlan, writeEnginePlan, type FoundPackage } from '../src/paketler.ts';
 import { localNetworks, networkAddress, PROFIL_AYARLARI, provisionGateway } from '../src/saglama.ts';
 import { installWizard, parseNetworks, pickModelPack } from '../src/sihirbaz.ts';
 import { planFarki, regeneratePlan } from '../src/sunucu-kur.ts';
@@ -690,6 +690,59 @@ test('sihirbaz, model paketi olmadan: hazır GGUF --model ile bir role verilir v
     assert.deepEqual([plan.katman, plan.roller.ana!.modelId, plan.roller.ana!.baglam], ['K0', 'yerel-kucuk-model', 8192]);
     assert.deepEqual(plan.zincirler.embedding, []);
     assert.deepEqual(JSON.parse(readFileSync(path.join(root, 'sunucu', 'motor', 'motor.json'), 'utf8')).motorlar.map((m: { ad: string }) => m.ad), ['router']);
+  } finally {
+    if (prevHome === undefined) delete process.env.YONGA_HOME;
+    else process.env.YONGA_HOME = prevHome;
+  }
+});
+
+test('paket bekleyen seçenek: hazır model klasörü kurulumdan önce açıklayıcı hatayla durur; sihirbazda --model-yolu sayılır', async () => {
+  const base = tmp();
+  const { keys, keyFile } = setup(base);
+  const disk = path.join(base, 'teslim');
+  const app = await appPackage(path.join(disk, `yonga-1.0.0-${process.platform}-${process.arch}`), keys);
+  await buildEnginePackage({ source: fakeLlama(path.join(base, 'llama'), false), llamaCpp: 'b13007', outDir: disk, keyFile, overwrite: false, log: quiet });
+  const gguf = path.join(base, 'D', 'qwen4');
+  mkdirSync(path.join(gguf, 'alt'), { recursive: true });
+  writeFileSync(path.join(gguf, 'alt', 'Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf'), 'x');
+  const bos = path.join(base, 'bos');
+  mkdirSync(bos);
+  assert.equal(hazirModelDosyasiVar(gguf), true);
+  assert.equal(hazirModelDosyasiVar(bos), false);
+  assert.throws(
+    () => paketKlasoruDenetle(gguf, 'model'),
+    (e: Error) =>
+      /bir model paketi değil \(MANIFEST\.json yok\)/.test(e.message) &&
+      /hazır model dosyaları var/.test(e.message) &&
+      e.message.includes(`--model-yolu "${gguf}"`) &&
+      e.message.includes(`modeller-ekle "${gguf}"`),
+  );
+  assert.throws(() => paketKlasoruDenetle(bos, 'motor'), (e: Error) => /bir motor paketi değil/.test(e.message) && !/hazır model/.test(e.message));
+  assert.throws(() => paketKlasoruDenetle(path.join(base, 'yok'), 'model'), /Model paketi klasörü yok/);
+  paketKlasoruDenetle(app, 'model'); // MANIFEST.json olan klasör geçer; ürün ve imza kurulumda denetlenir
+
+  const prevHome = process.env.YONGA_HOME;
+  process.env.YONGA_HOME = path.join(base, 'home');
+  try {
+    const root = path.join(base, 'Yonga');
+    const args = (ek: Record<string, string>) => {
+      const flags: Record<string, string | true> = { rol: 'tek', hedef: root, katman: 'K0', 'hizmet-yok': true, evet: true, 'path-yok': true, 'kisayol-yok': true, ...ek };
+      return {
+        str: (k: string) => (typeof flags[k] === 'string' ? (flags[k] as string) : null),
+        has: (k: string) => k in flags,
+        all: (k: string) => (k !== 'modeller' && typeof flags[k] === 'string' ? [flags[k] as string] : []),
+      };
+    };
+    // Ne paket ne hazır model klasörü: hiçbir şey kurulmadan durur
+    await assert.rejects(installWizard(args({ modeller: bos }), app, () => {}), /bir model paketi değil/);
+    assert.equal(existsSync(root), false, 'yarım kurulum kalmamalı');
+    // Hazır model dosyalarının klasörü: --model-yolu sayılır (bu dal paketsiz yerleştirir), kurulum sürer
+    const logs: string[] = [];
+    assert.equal(await installWizard(args({ modeller: gguf }), app, (s) => logs.push(s)), 0);
+    assert.ok(logs.some((l) => l.includes(`NOT: ${gguf} bir model paketi değil`)), logs.join('\n'));
+    assert.ok(logs.some((l) => l.includes('Hazır model dosyaları:')), logs.join('\n'));
+    assert.ok(logs.some((l) => l.includes('Kullanılabilecek model bulunamadı')), logs.join('\n'));
+    assert.equal(new Install(root).info().rol, 'tek');
   } finally {
     if (prevHome === undefined) delete process.env.YONGA_HOME;
     else process.env.YONGA_HOME = prevHome;

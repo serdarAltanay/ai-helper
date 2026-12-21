@@ -102,9 +102,9 @@ const GORSEL_KAPALI = 'görsel girdi kapalı';
 export function planFarki(inst: Install): string[] | null {
   const installed = readInstalledModels(inst);
   const saved = readSavedPlan(inst);
-  const katFile = path.join(inst.modelsDir, 'katalog.json');
-  if (!installed || !saved || !existsSync(katFile)) return null;
-  const katalog = readKatalog(katFile);
+  // Elle eklenen (katalogda olmayan) modeller de: regeneratePlan ile aynı katalog
+  const katalog = installed && saved ? kuruluKatalog(inst) : null;
+  if (!installed || !saved || !katalog) return null;
   const yerel = readYerelAyar(inst);
   const taze = motorPlani(katalog, findTier(katalog, saved.katman ?? installed.katman).ad, {
     modelDir: saved.modelDir ?? installed.modelDir,

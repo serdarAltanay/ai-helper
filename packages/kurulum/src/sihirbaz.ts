@@ -17,7 +17,7 @@ import { PackageError, PLATFORM } from './manifest.ts';
 import { findPackages, type FoundPackage } from './paketler.ts';
 import { localNetworks, passwordProblem } from './saglama.ts';
 import { printHardware } from './sunucu-kur.ts';
-import { gerekenAlan, modelleriYerlestir, parseAtamalar } from './model-yerlestir.ts';
+import { alinacakMi, gerekenAlan, modelleriYerlestir, parseAtamalar } from './model-yerlestir.ts';
 import type { ServiceAccount } from './sunucu.ts';
 import { isAdmin, isWindows, relaunchElevated } from './win.ts';
 
@@ -285,7 +285,7 @@ export async function installWizard(a: Args, packageDir: string, log: Log): Prom
     log('\nHazır model dosyaları:');
     const katman = a.str('katman') ?? (modelsPackage ? found.find((p) => path.resolve(p.dir) === path.resolve(modelsPackage!))?.katman : null) ?? sug.katman.ad;
     const on = await modelleriYerlestir({ inst: null, kaynaklar: modelYollari, atamalar: modelAtamalari, modelDir, katman, deneme: true, log: (l) => log(`  ${l}`) });
-    const alinacak = on.modeller.filter((m) => m.roller.length && !m.eksik.length);
+    const alinacak = on.modeller.filter(alinacakMi);
     if (!alinacak.length) {
       log('  Kullanılabilecek model bulunamadı; bu yollar atlanıyor.');
       modelYollari = [];

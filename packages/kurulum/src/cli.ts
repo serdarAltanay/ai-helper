@@ -80,7 +80,7 @@ Geliştirme bilgisayarında (depo kökünde):
   (motor-paketi VC++ çalışma zamanını Visual Studio'dan yerel kopya olarak ekler; --crt <klasör>|yok.
    --sd: görsel üretimi için stable-diffusion.cpp yayın klasörü, motor\gorsel\ altına girer)`;
 
-const VALUE_FLAGS = new Set([...WIZARD_VALUE_FLAGS, 'cikti', 'anahtar', 'surum', 'paket', 'cuda', 'llama', 'katalog', 'teslim', 'vc-redist', 'nvidia', 'nvidia-arg', 'crt']);
+const VALUE_FLAGS = new Set([...WIZARD_VALUE_FLAGS, 'cikti', 'anahtar', 'surum', 'paket', 'cuda', 'llama', 'katalog', 'teslim', 'vc-redist', 'nvidia', 'nvidia-arg', 'crt', 'sd', 'sd-surum']);
 
 function parse(argv: string[]) {
   const flags = new Map<string, string | true>();
@@ -319,6 +319,9 @@ async function main(): Promise<number> {
     case 'motor-paketi': {
       const repo = repoRoot();
       if (!a.pos[1]) throw new PackageError('Kullanım: npm run paket -- motor-paketi <llama.cpp klasörü> [--cuda 12.4] [--llama b13007]');
+      // Değer alan bir bayrak listede yoksa değeri konumsal argümana kayar: sessizce yutmak yerine dur
+      if (a.pos.length > 2) throw new PackageError(`motor-paketi: beklenmeyen argüman: ${a.pos.slice(2).join(' ')} (değer alan bir bayrağın değeri mi?)`);
+      if (a.has('sd') && !a.str('sd')) throw new PackageError('--sd: stable-diffusion.cpp klasörünü verin.');
       await buildEnginePackage({
         source: path.resolve(a.pos[1]),
         llamaCpp: a.str('llama') ?? undefined,

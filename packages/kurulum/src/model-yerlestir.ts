@@ -3,7 +3,8 @@
 //   yonga-kurulum modeller-ekle E:\modeller [--model yuksek=E:\x\Qwen4-…-00001-of-00002.gguf] [--tasi] [--dene]
 //   kur … --model-yolu E:\modeller [--model ana=<dosya>] [--tasi]
 //
-// 1. Verilen klasörlerde (3 kat derine kadar) ve dosyalarda *.gguf aranır.
+// 1. Verilen klasörlerde (3 kat derine kadar) ve dosyalarda *.gguf (görsel üretim modelinin VAE'si için *.safetensors)
+//    aranır.
 // 2. Katalogdaki modeller dosya adı + boyutla tanınır. Aynı adlı dosyaları (ör. iki modelin mmproj-F16.gguf'u) model
 //    kimliği adlı klasör ya da boyut ayırt eder. Bölünmüş modelin bütün parçaları olmalı; mmproj isteğe bağlıdır.
 // 3. Katalogda olmayan dosya yalnızca bir role elle verilirse alınır (--model <rol>=<dosya>). Mimari, bağlam, düşünme
@@ -96,14 +97,17 @@ function guncelKatalog(modelsDir: string | null): Katalog {
 
 // ------------------------------------------------------------------ tarama ve tanıma
 
-/** Klasörlerde (3 kat derine kadar) ve verilen dosyalarda *.gguf. Var olmayan yol hata. */
+/** Model dosyası: GGUF; görsel üretim modelinin VAE'si safetensors (katalogda olmayan safetensors alınmaz). */
+const MODEL_DOSYASI = /\.(gguf|safetensors)$/i;
+
+/** Klasörlerde (3 kat derine kadar) ve verilen dosyalarda model dosyaları. Var olmayan yol hata. */
 export function ggufBul(kaynaklar: string[]): string[] {
   const out = new Map<string, string>();
   const ekle = (p: string) => out.set(p.toLowerCase(), p);
   const gez = (dir: string, kat: number) => {
     for (const e of readdirSync(dir, { withFileTypes: true })) {
       const p = path.join(dir, e.name);
-      if (e.isFile() && /\.gguf$/i.test(e.name)) ekle(p);
+      if (e.isFile() && MODEL_DOSYASI.test(e.name)) ekle(p);
       else if (e.isDirectory() && kat < 3) gez(p, kat + 1);
     }
   };
@@ -111,8 +115,8 @@ export function ggufBul(kaynaklar: string[]): string[] {
     const p = path.resolve(k);
     if (!existsSync(p)) throw new PackageError(`Model yolu yok: ${p}`);
     if (statSync(p).isDirectory()) gez(p, 0);
-    else if (/\.gguf$/i.test(p)) ekle(p);
-    else throw new PackageError(`GGUF dosyası değil: ${p}`);
+    else if (MODEL_DOSYASI.test(p)) ekle(p);
+    else throw new PackageError(`Model dosyası değil (GGUF ya da safetensors): ${p}`);
   }
   return [...out.values()].sort();
 }
@@ -149,7 +153,8 @@ export function katalogdaTani(k: Katalog, dosyalar: string[]): Tarama {
       adaylar.find((x) => !x.m.boyutYaklasik && x.d.boyut === size) ??
       (adaylar.length === 1 ? adaylar[0] : undefined);
     if (!c) {
-      taninmayan.push(f);
+      // Katalogda olmayan safetensors (ör. başka bir görsel modeli) sessizce atlanır: bir role verilemez
+      if (/\.gguf$/i.test(f)) taninmayan.push(f);
       continue;
     }
     if (c.m.boyutYaklasik ? size === 0 : c.d.boyut !== size) {
@@ -285,12 +290,17 @@ export interface YerlesenModel {
   id: string;
   ad: string;
   yerel: boolean;
-  /** Bu modeli kullanacak roller (katman + elle atama); boşsa kopyalanmaz */
+  /** Bu modeli kullanacak roller (katman + elle atama); boşsa (ve görsel üretimi değilse) kopyalanmaz */
   roller: RolAdi[];
+  /** Katmanın görsel üretim modeli (yerel ayarla kapatılmadıysa): rolü olmasa da alınır */
+  gorselUretim: boolean;
   bayt: number;
   /** Eksik parçalar: model kullanılamaz */
   eksik: string[];
 }
+
+/** Kopyalanacak model: bir rolde ya da görsel üretiminde kullanılıyor ve eksik dosyası yok. */
+export const alinacakMi = (m: YerlesenModel): boolean => (m.roller.length > 0 || m.gorselUretim) && !m.eksik.length;
 
 export interface YerlestirmeSecenekleri {
   /** null: kurulum yok (sihirbaz önizlemesi); deneme kipinde çalışır, modelDir verilmeli. */
@@ -449,14 +459,17 @@ export async function modelleriYerlestir(o: YerlestirmeSecenekleri): Promise<Yer
     const id = rolModeli(r);
     if (id) kullanim.set(id, [...(kullanim.get(id) ?? []), r]);
   }
+  // Görsel üretimi bir rol değil (ayrı süreç, sd-cli): katmanın modeli, yerel ayarla kapatılmadıysa
+  const gorselId = yerelAyar?.gorselUretim === false ? null : (t.gorselUretim?.model ?? null);
 
   const modeller: YerlesenModel[] = [];
   const dosyalar: YerlesenDosya[] = [];
   for (const e of tarama.eslesen) {
     const roller = kullanim.get(e.model.id) ?? [];
     const bayt = [...e.dosyalar.values()].reduce((s, f) => s + statSync(f).size, 0);
-    modeller.push({ id: e.model.id, ad: e.model.ad, yerel: e.yerel, roller, bayt, eksik: e.eksik });
-    if (!roller.length || e.eksik.length) continue;
+    const m: YerlesenModel = { id: e.model.id, ad: e.model.ad, yerel: e.yerel, roller, gorselUretim: e.model.id === gorselId, bayt, eksik: e.eksik };
+    modeller.push(m);
+    if (!alinacakMi(m)) continue;
     for (const [ad, kaynak] of e.dosyalar) {
       const hedef = path.join(modelDir, e.model.id, ad);
       const boyut = statSync(kaynak).size;
@@ -464,7 +477,7 @@ export async function modelleriYerlestir(o: YerlestirmeSecenekleri): Promise<Yer
       dosyalar.push({ kaynak, hedef, boyut, durum });
     }
   }
-  const kullanilabilir = new Set(modeller.filter((m) => m.roller.length && !m.eksik.length).map((m) => m.id));
+  const kullanilabilir = new Set(modeller.filter(alinacakMi).map((m) => m.id));
   // Yerleştirmeden sonraki plan (aynı hesap: regeneratePlan); bağlam/tür hatası varsa dosyalara dokunmadan durur
   const diskte = dosyaDiskte();
   const sonraki = motorPlani(katalog, katman, {
@@ -476,11 +489,12 @@ export async function modelleriYerlestir(o: YerlestirmeSecenekleri): Promise<Yer
 
   // --- özet
   log(`Katman ${katman} — ${t.baslik}; model klasörü ${modelDir}`);
-  for (const m of [...modeller].sort((a, b) => b.roller.length - a.roller.length)) {
+  const kullanimi = (m: YerlesenModel) => [...m.roller, ...(m.gorselUretim ? ['görsel üretimi'] : [])];
+  for (const m of [...modeller].sort((a, b) => kullanimi(b).length - kullanimi(a).length)) {
     const ne = m.eksik.length
       ? `EKSİK PARÇA (${m.eksik.join(', ')}): kullanılamaz`
-      : m.roller.length
-        ? `→ ${m.roller.join(', ')}`
+      : kullanimi(m).length
+        ? `→ ${kullanimi(m).join(', ')}`
         : 'bu katmanda kullanılmıyor, alınmayacak (rol vermek için --model <rol>=<dosya>)';
     log(`  ${m.ad}${m.yerel ? ' [katalogda yok, elle]' : ''}  ${gb(m.bayt)}  ${ne}`);
   }

@@ -256,3 +256,56 @@ test('elle rol: katalogda olmayan GGUF (bölünmüş + mmproj) taşınır, yerel
   // Rolün türüyle uyuşmayan katalog modeli reddedilir; olmayan dosya reddedilir
   await assert.rejects(modelleriYerlestir({ inst, kaynaklar: [], atamalar: parseAtamalar([`ana=${path.join(base, 'yok.gguf')}`]), log: quiet }), /dosya yok/);
 });
+
+test('görsel üretim modeli: GGUF + safetensors VAE tanınır, rolü olmadan alınır, plan görsel bölümünü yazar; eksikse ya da kapatıldıysa alınmaz', async () => {
+  const base = tmp();
+  const inst = emptyInstall(path.join(base, 'kok'));
+  const kaynak = path.join(base, 'E-modeller');
+  const k = structuredClone(bundledKatalog());
+  k.surum = '2099.1.1';
+  const z = k.modeller.find((m) => m.id === 'z-image-turbo-q4k')!;
+  assert.deepEqual(z.dosyalar.map((d) => d.rol), ['model', 'metin-kodlayici', 'vae']);
+  for (const d of z.dosyalar) {
+    const data = Buffer.concat([Buffer.from(`${z.id}/${d.ad}\n`), randomBytes(500)]);
+    d.boyut = data.length;
+    d.sha256 = sha(data);
+    write(path.join(kaynak, z.id, d.ad), data);
+  }
+  write(path.join(inst.modelsDir, 'katalog.json'), JSON.stringify(k));
+  // Katalogda olmayan safetensors (başka bir görsel modeli) sessizce atlanır
+  write(path.join(kaynak, 'baska', 'sdxl.safetensors'), 'x');
+
+  const logs: string[] = [];
+  const d = await modelleriYerlestir({ inst, kaynaklar: [kaynak], katman: 'K0', deneme: true, log: (l) => logs.push(l) });
+  assert.deepEqual(d.modeller.map((m) => [m.id, m.roller.length, m.gorselUretim, m.eksik.length]), [['z-image-turbo-q4k', 0, true, 0]]);
+  assert.deepEqual(d.dosyalar.map((x) => path.basename(x.hedef)).sort(), ['Qwen3-4B-Instruct-2507-Q4_K_M.gguf', 'ae.safetensors', 'z_image_turbo-Q4_K.gguf']);
+  assert.deepEqual(d.taninmayan, []);
+  assert.ok(logs.some((l) => l.includes('Z-Image Turbo') && l.includes('→ görsel üretimi')), logs.join('\n'));
+
+  const r = await modelleriYerlestir({ inst, kaynaklar: [kaynak], katman: 'K0', log: quiet });
+  assert.equal(r.sayac.kopyalandi, 3);
+  assert.ok(existsSync(path.join(inst.modelsDir, z.id, 'ae.safetensors')));
+  assert.deepEqual(JSON.parse(readFileSync(path.join(inst.modelsDir, 'kurulu.json'), 'utf8')).modeller, ['z-image-turbo-q4k']);
+  regeneratePlan(inst, null, quiet);
+  const g = readSavedPlan(inst)!.gorsel!;
+  assert.equal(g.modelId, 'z-image-turbo-q4k');
+  assert.equal(g.dosyalar.vae, path.join(inst.modelsDir, z.id, 'ae.safetensors'));
+  assert.match(g.program, /^\$\{motor\}\\gorsel\\sd-cli\.exe$/);
+
+  // VAE yoksa model eksik: hiçbir dosyası alınmaz
+  const inst2 = emptyInstall(path.join(base, 'kok2'));
+  write(path.join(inst2.modelsDir, 'katalog.json'), JSON.stringify(k));
+  const eksikKaynak = path.join(base, 'eksik');
+  for (const dd of z.dosyalar.filter((x) => x.rol !== 'vae')) write(path.join(eksikKaynak, z.id, dd.ad), readFileSync(path.join(kaynak, z.id, dd.ad)));
+  const logs2: string[] = [];
+  const d2 = await modelleriYerlestir({ inst: inst2, kaynaklar: [eksikKaynak], katman: 'K0', deneme: true, log: (l) => logs2.push(l) });
+  assert.deepEqual(d2.modeller.map((m) => m.eksik), [['ae.safetensors']]);
+  assert.equal(d2.dosyalar.length, 0);
+  assert.ok(logs2.some((l) => l.includes('EKSİK PARÇA (ae.safetensors)')), logs2.join('\n'));
+
+  // Yerel ayarla kapatıldıysa alınmaz
+  write(path.join(inst2.serverDir, 'motor', 'yerel-ayar.json'), JSON.stringify({ bicim: 1, gorselUretim: false }));
+  const d3 = await modelleriYerlestir({ inst: inst2, kaynaklar: [kaynak], katman: 'K0', deneme: true, log: quiet });
+  assert.deepEqual(d3.modeller.map((m) => [m.gorselUretim, m.eksik.length]), [[false, 0]]);
+  assert.equal(d3.dosyalar.length, 0);
+});

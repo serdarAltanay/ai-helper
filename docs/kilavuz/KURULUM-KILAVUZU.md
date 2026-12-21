@@ -463,6 +463,8 @@ bunları kendisi tanımlar. Normalde burada bir şey değiştirmeniz gerekmez.
 
 Örneğin daha güçlü bir ekran kartı geldi ve K0'dan K1.5'e geçeceksiniz.
 
+> Deponun `modeller-elle` dalını kullanıyorsanız model paketi üretilmez; bu bölüm yerine [§10.3](#103-hazır-model-dosyalarıyla-çalışma-modeller-elle-dalı)'ü uygulayın.
+
 1. Yeni katmanın model paketini hazırlayın. Depodan hazırlamak için, model dosyaları `D:\modeller` klasöründeyse:
 
    ```powershell
@@ -493,12 +495,25 @@ kalır; Yonga'nın geri kalanı etkilenmez.
 
 ### 10.3 Hazır model dosyalarıyla çalışma (`modeller-elle` dalı)
 
-Deponun `modeller-elle` dalında model paketi üretilmez. Model dosyaları olduğu gibi kullanılır. Yeni bir model
-dosyası şöyle eklenir:
+Deponun `modeller-elle` dalında model paketi üretilmez. Model dosyaları (`.gguf`) olduğu gibi kullanılır. Yeni
+modeller ya da yeni bir katman, yönetici olarak açılmış komut isteminde tek komutla eklenir. Önce ne yapılacağını
+görün; bu adım dosyalara dokunmaz:
 
 ```powershell
-C:\Yonga\yonga-kurulum modeller-ekle D:\yeni-modeller
+C:\Yonga\yonga-kurulum modeller-ekle D:\yeni-modeller --katman K1.5 --dene
 ```
+
+Liste doğruysa aynı komutu `--dene` olmadan çalıştırın:
+
+```powershell
+C:\Yonga\yonga-kurulum modeller-ekle D:\yeni-modeller --katman K1.5
+```
+
+- Klasördeki modeller adlarından ve boyutlarından tanınır. Katmanda kullanılmayan, yarım kopyalanmış ya da
+  tanınmayan dosyalar alınmaz; listede yazılır.
+- Kullanılan modeller Yonga'nın model klasörüne kopyalanır, motorlar yeni modellerle yeniden başlar ve sunucudaki
+  model tanımları güncellenir.
+- Diskte yer kazanmak için `--tasi` eklerseniz dosyalar kopyalanmak yerine taşınır.
 
 ## 11. Güncelleme ve geri alma
 

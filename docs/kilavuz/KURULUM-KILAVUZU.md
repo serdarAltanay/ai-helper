@@ -151,6 +151,10 @@ modelleri indirmek için gerekir; bu iş internetli başka bir bilgisayarda yap�
 
 ### 4.1 Depoyu alma ve dal seçimi
 
+> **Sunucu ve geliştirici bilgisayarları ayrıysa** her birinin kendi dalı vardır: `server` yalnızca sunucuyu,
+> `client` yalnızca geliştirici bilgisayarını kurar ve yalnızca onun bağımlılıklarını taşır. İndirme, kurulum ve
+> güncelleme adımları: [Ayrı Sunucu ve Geliştirici Bilgisayarı](SUNUCU-ISTEMCI-DALLARI.md).
+
 Depo, kurulum için gereken her şeyi içerir: Node.js, model motoru, Visual C++ bileşeni, derleme ve analiz araçları ve
 belge araması için iki küçük model. Tek eksiği büyük modellerdir ([§4.2](#42-büyük-modelleri-indirme)).
 

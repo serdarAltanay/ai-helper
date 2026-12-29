@@ -7,6 +7,8 @@ Depoda olmayan tek şey büyük model dosyalarıdır (GGUF, dosya başına 63 GB
 konur (git dışındadır). İki küçük model (embedding, rerank) bu klasördeki gibi parçalara bölünmüş olarak depodadır:
 [modeller/BENIOKU.md](../modeller/BENIOKU.md).
 
+Bu dal (`server`) yalnızca sunucuyu kurar: derleme ve analiz araçları burada yoktur, `client` dalındadır.
+
 | Klasör | İçerik | Sürüm | Kaynak | Lisans |
 |--------|--------|-------|--------|--------|
 | `node/` | Node.js (node.exe, npm, npx) | 24.11.1 win-x64 | nodejs.org | MIT (+ `node/LICENSE`) |
@@ -15,11 +17,6 @@ konur (git dışındadır). İki küçük model (embedding, rerank) bu klasörde
 | `motor/sd.cpp-master-1278-f5917dd/` | Görsel üretimi: sd-cli ve ggml/Vulkan kitaplıkları (motor paketinde `motor\gorsel\`) | master-1278-f5917dd, Vulkan | github.com/leejet/stable-diffusion.cpp sürümleri | MIT (+ yanındaki `*.txt` lisansları) |
 | `motor/vc-crt/` | VC++ çalışma zamanı DLL'leri (motorun yanına yerel kopya) | 14.50 | Visual Studio `VC\Redist` | Microsoft, uygulamayla dağıtılabilir |
 | `bagimliliklar/` | `vc_redist.x64.exe` | 14.50 | Visual Studio `VC\Redist` | Microsoft, uygulamayla dağıtılabilir |
-| `araclar/llvm/` | clang, clang++, lld, clang-tidy, clangd | 20.1.8 (Visual Studio 2026) | llvm.org | Apache-2.0 (LLVM istisnasıyla) |
-| `araclar/cmake/`, `araclar/ninja/` | CMake, Ninja | 4.1.1, 1.12.1 | Visual Studio | BSD-3, Apache-2.0 |
-| `araclar/cppcheck/` | cppcheck (+ MISRA eklentisi) | 2.22.0 | cppcheck.sourceforge.io | GPL-3.0 (kaynak: github.com/danmar/cppcheck, etiket 2.22.0) |
-| `araclar/python/` | Python (yalnızca standart kitaplık; cppcheck MISRA eklentisi için) | 3.14.0 | python.org | PSF |
-| `araclar/qemu/` | qemu-system-arm/aarch64/riscv32/riscv64, qemu-img | 11.1.0 | qemu.weilnetz.de (Windows derlemesi) | GPL-2.0 (kaynak: gitlab.com/qemu-project/qemu, etiket v11.1.0) |
 
 Sürümler `surumler.json`'da. QEMU'dan yalnızca Arm ve RISC-V sistemleri alınır (ajanın simülasyonu
 `qemu-system-arm` kullanır); diğer mimariler, PC/UEFI firmware'i ve belgeler atılmıştır.
@@ -37,6 +34,22 @@ cublasLt64_12.dll, clang.exe …) `parcalar/<yol>.001`, `.002` … olarak bölü
 npm önbelleği klasör olarak değil `npm.tar` arşivi olarak durur: önbellek dosya adları 124 karakterlik özetlerdir ve
 klasör hâlinde depo uzun bir yola klonlanınca Windows'un 260 karakter yol sınırını aşar. `kur.ts` arşivi geçici bir
 klasöre açar (Node ile gelen npm'in tar modülüyle; ek araç gerekmez), `npm ci --offline` oradan kurar.
+
+## Tek rollü dallar: `client` ve `server`
+
+`client` dalında motor ve modeller, `server` dalında derleme/analiz araçları yoktur. Dalın rolü `surumler.json`
+içindeki `rol` alanındadır; `kur.bat`, paket ve sihirbaz onu okur. Bütün rolleri taşıyan daldaki bir değişiklik (yeni
+uygulama sürümü ya da yeni bağımlılık) bu dallara şöyle taşınır:
+
+```powershell
+git checkout client
+git merge --no-commit main
+node scripts/dal-hazirla.ts --rol istemci
+```
+
+`server` için `git merge --no-commit modeller-elle` ve `--rol sunucu`. Betik kullanılmayan bağımlılıkları yeniden
+çıkarır, `liste.json`, `birlestir.cmd`, `surumler.json` ve `.gitignore` bloğunu yazar. Çakışma çıkarsa önce onu çözün,
+sonra betiği çalıştırın. `tek-rol.test.ts` dalın tutarlılığını denetler.
 
 ## Güncelleme (geliştirme bilgisayarında, internet gerekir)
 

@@ -3,48 +3,6 @@
   "parcaBoyutu": 47185920,
   "dosyalar": [
     {
-      "yol": "araclar/llvm/bin/clang++.exe",
-      "boyut": 101889600,
-      "sha256": "5bf118f86bd5e8489f48496f9b18e4c30fc612b2b381545aa17a6473f02bc776",
-      "parca": 3
-    },
-    {
-      "yol": "araclar/llvm/bin/clang-tidy.exe",
-      "boyut": 55645240,
-      "sha256": "d029f967cefb5fc21fc5192a441e1f92ec43c5986fd974577531c8ce6b0d9ef7",
-      "parca": 2
-    },
-    {
-      "yol": "araclar/llvm/bin/clang.exe",
-      "boyut": 101889600,
-      "sha256": "d798f9e9ce39b01d6f6b74faa248a77a00a009dff38da422d903f37ef36d88c2",
-      "parca": 3
-    },
-    {
-      "yol": "araclar/llvm/bin/clangd.exe",
-      "boyut": 92876384,
-      "sha256": "8ec0bc47ef2c79a2cd9379888e102e67f9eb48b2d5152ed2ce01aead33ea3451",
-      "parca": 2
-    },
-    {
-      "yol": "araclar/llvm/bin/ld.lld.exe",
-      "boyut": 67520056,
-      "sha256": "c5c4060ec86874ace113b85b14e8b725841bebe704288af97115f5e9d77876c4",
-      "parca": 2
-    },
-    {
-      "yol": "araclar/llvm/bin/lld-link.exe",
-      "boyut": 67520056,
-      "sha256": "7f65a92d8737da4b110e81bb1017cc66be659352d7827c29b3798b05536a7eae",
-      "parca": 2
-    },
-    {
-      "yol": "araclar/llvm/bin/lld.exe",
-      "boyut": 67520056,
-      "sha256": "f6f885589c0ce0053dca35f34fdac2233fb96941e04cd83cd823473b554b6569",
-      "parca": 2
-    },
-    {
       "yol": "motor/llama.cpp-b13007/cublas64_12.dll",
       "boyut": 100033536,
       "sha256": "e40202fe4223c1cd2d2dce7beec59e1ed61c7801bd827309183be9b50e358f4c",

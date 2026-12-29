@@ -6,6 +6,7 @@ import type { RagService } from './rag.ts';
 import type { BackupService } from './backup.ts';
 import type { EkDeposu } from './ekler.ts';
 import type { GorselUretici } from './gorsel-uretim.ts';
+import type { IstemciDeposu } from './istemci.ts';
 
 /** Rotalara geçirilen ortak bağımlılıklar. */
 export interface Deps {
@@ -17,5 +18,6 @@ export interface Deps {
   backups: BackupService;
   ekler: EkDeposu;
   gorsel: GorselUretici;
+  istemciler: IstemciDeposu;
   version: string;
 }

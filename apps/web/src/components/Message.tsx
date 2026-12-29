@@ -1,9 +1,10 @@
-import { memo, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
+import { memo, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from 'react';
 import type { ChatSource, EkBilgisi, GorselAsamasi, GorselIstegi } from '@yonga/protocol';
 import { kodDosyaAdi, renderMarkdown } from '../markdown.ts';
 import { copyText, fmtBytes } from '../util.ts';
-import { donusturIndir, dosyaIndir } from '../api.ts';
-import { IconCopy, IconDownload, IconEdit, IconFile, IconRefresh, IconTrash, IconX } from '../icons.tsx';
+import { donusturIndir, dosyaIndir, ekIcerigi } from '../api.ts';
+import { useGorselAdresi } from './Ekler.tsx';
+import { IconCopy, IconDownload, IconEdit, IconFile, IconRefresh, IconTrash, IconX, Ucus } from '../icons.tsx';
 
 export interface UiMessage {
   key: string;
@@ -192,30 +193,69 @@ function ekAciklamasi(e: EkBilgisi): string {
   return p.join(' · ');
 }
 
+/** Eki indirir; olmazsa nedenini döndürür. */
+function useIndir(e: EkBilgisi): { hata: string | null; indir: () => void } {
+  const [hata, setHata] = useState<string | null>(null);
+  return {
+    hata,
+    indir: () => {
+      setHata(null);
+      ekIcerigi(e.id).then(
+        (b) => dosyaIndir(b, e.ad),
+        (err: Error) => setHata(err.message),
+      );
+    },
+  };
+}
+
+function EkGorseli({ ek }: { ek: EkBilgisi }) {
+  const { url, hata } = useGorselAdresi(ek.id, () => ekIcerigi(ek.id));
+  if (hata) return <EkBelgesi ek={{ ...ek, uyarilar: [hata, ...ek.uyarilar] }} />;
+  return (
+    <a className="ek-gorsel" href={url ?? undefined} target="_blank" rel="noreferrer" title={`${ek.ad} · ${ekAciklamasi(ek)}`}>
+      {url && <img src={url} alt={ek.ad} />}
+    </a>
+  );
+}
+
+function EkBelgesi({ ek }: { ek: EkBilgisi }) {
+  const { hata, indir } = useIndir(ek);
+  const uyarilar = hata ? [hata, ...ek.uyarilar] : ek.uyarilar;
+  return (
+    <button type="button" className="ek-belge" onClick={indir} title={[`${ek.ad} — indir`, ...uyarilar].join('\n')}>
+      <IconFile />
+      <span className="ek-ad">{ek.ad}</span>
+      <span className="ek-bilgi">{ekAciklamasi(ek)}</span>
+      {uyarilar.length > 0 && <span className="ek-uyari">!</span>}
+    </button>
+  );
+}
+
 export function EkListesi({ ekler }: { ekler: EkBilgisi[] }) {
   if (!ekler.length) return null;
+  return <div className="ek-listesi">{ekler.map((e) => (e.tur === 'gorsel' ? <EkGorseli key={e.id} ek={e} /> : <EkBelgesi key={e.id} ek={e} />))}</div>;
+}
+
+function UretilenGorsel({ ek }: { ek: EkBilgisi }) {
+  const { url, hata } = useGorselAdresi(ek.id, () => ekIcerigi(ek.id));
+  const { hata: indirmeHatasi, indir } = useIndir(ek);
   return (
-    <div className="ek-listesi">
-      {ekler.map((e) =>
-        e.tur === 'gorsel' ? (
-          <a key={e.id} className="ek-gorsel" href={`/api/ekler/${e.id}`} target="_blank" rel="noreferrer" title={`${e.ad} · ${ekAciklamasi(e)}`}>
-            <img src={`/api/ekler/${e.id}`} alt={e.ad} loading="lazy" />
-          </a>
-        ) : (
-          <a
-            key={e.id}
-            className="ek-belge"
-            href={`/api/ekler/${e.id}?indir`}
-            title={[`${e.ad} — indir`, ...e.uyarilar].join('\n')}
-          >
-            <IconFile />
-            <span className="ek-ad">{e.ad}</span>
-            <span className="ek-bilgi">{ekAciklamasi(e)}</span>
-            {e.uyarilar.length > 0 && <span className="ek-uyari">!</span>}
-          </a>
-        ),
+    <figure className="uretilen">
+      {url && (
+        <a href={url} target="_blank" rel="noreferrer" title="Tam boyutta aç">
+          <img src={url} alt="Üretilen görsel" />
+        </a>
       )}
-    </div>
+      {(hata ?? indirmeHatasi) && <div className="faint">Görsel alınamadı: {hata ?? indirmeHatasi}</div>}
+      <figcaption>
+        <span className="mono faint">
+          {ek.genislik}×{ek.yukseklik} · {fmtBytes(ek.boyut)}
+        </span>
+        <button type="button" className="btn ghost sm" onClick={indir}>
+          <IconDownload /> İndir
+        </button>
+      </figcaption>
+    </figure>
   );
 }
 
@@ -223,19 +263,7 @@ function UretilenGorseller({ ekler }: { ekler: EkBilgisi[] }) {
   return (
     <>
       {ekler.map((e) => (
-        <figure key={e.id} className="uretilen">
-          <a href={`/api/ekler/${e.id}`} target="_blank" rel="noreferrer" title="Tam boyutta aç">
-            <img src={`/api/ekler/${e.id}`} alt="Üretilen görsel" />
-          </a>
-          <figcaption>
-            <span className="mono faint">
-              {e.genislik}×{e.yukseklik} · {fmtBytes(e.boyut)}
-            </span>
-            <a className="btn ghost sm" href={`/api/ekler/${e.id}?indir`} download={e.ad}>
-              <IconDownload /> İndir
-            </a>
-          </figcaption>
-        </figure>
+        <UretilenGorsel key={e.id} ek={e} />
       ))}
     </>
   );
@@ -253,9 +281,13 @@ function Ilerleme({ i }: { i: NonNullable<UiMessage['ilerleme']> }) {
           </span>
         )}
       </div>
-      <div className={`cubuk${oran === null ? ' belirsiz' : ''}`}>
-        <span style={oran !== null ? { width: `${Math.round(oran * 100)}%` } : undefined} />
-      </div>
+      {oran === null ? (
+        <Ucus />
+      ) : (
+        <div className="cubuk" style={{ '--oran': Math.min(1, oran) } as CSSProperties}>
+          <span className="ucak" />
+        </div>
+      )}
     </div>
   );
 }
@@ -386,7 +418,7 @@ export const Message = memo(function Message({ m, islemler, mesgul, son }: Props
   return (
     <div className="turn">
       <div className="asst-head">
-        <span className={`sq${m.streaming ? ' busy' : ''}`} />
+        {m.streaming && !m.ilerleme ? <Ucus /> : <span className="sq" />}
         <span className="label">{m.backend ?? (waiting ? 'bağlanıyor' : 'asistan')}</span>
       </div>
 

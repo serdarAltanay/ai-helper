@@ -451,3 +451,47 @@ describe('görsel üretimi', () => {
     assert.equal(c.messages.at(-1)!.incomplete, true);
   });
 });
+
+describe('/v1: görsel içeren istek (ajan)', () => {
+  const gorselMesaji = [
+    { role: 'user', content: [{ type: 'image_url', image_url: { url: `data:image/png;base64,${pngYaz(8, 8).toString('base64')}` } }, { type: 'text', text: 'bu nedir' }] },
+  ];
+  // Sahte sunucu görseli kayda metin olarak geçirir ve yanıtında sayısını yazar; görsel okumayan sahte model görselde 500 döner.
+  const yanitMetni = async (r: Response) =>
+    (sseOlaylari(await r.text()) as { choices?: { delta?: { content?: string } }[] }[]).map((o) => o.choices?.[0]?.delta?.content ?? '').join('');
+  const iste = (url: string, messages: unknown, headers: Record<string, string> = {}) =>
+    fetch(`${url}/v1/chat/completions`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', ...headers },
+      body: JSON.stringify({ model: 'sohbet', messages, stream: true }),
+    });
+
+  test('görseli okuyabilen modele yönlendirilir (elle seçilen model göremese de); görselsiz istek yerinde kalır', async () => {
+    const basliklar: Record<string, string>[] = [{}, { 'x-yonga-model': 'metin-modeli' }];
+    for (const h of basliklar) {
+      const once = [sohbetIstekleri(gorselli).length, sohbetIstekleri(gorselsiz).length];
+      const r = await iste(gw.url, gorselMesaji, h);
+      assert.equal(r.status, 200);
+      assert.match(await yanitMetni(r), /1 görsel/);
+      assert.deepEqual([sohbetIstekleri(gorselli).length, sohbetIstekleri(gorselsiz).length], [once[0]! + 1, once[1]!]);
+    }
+    const once = sohbetIstekleri(gorselsiz).length;
+    await (await iste(gw.url, [{ role: 'user', content: 'merhaba' }])).text();
+    assert.equal(sohbetIstekleri(gorselsiz).length, once + 1);
+  });
+
+  test('görsel okuyan model yoksa istek düşmez: görselin yerine not konur', async () => {
+    const g2 = await startGateway();
+    try {
+      const id = await g2.addBackend('yalniz-metin', `${gorselsiz.url}/v1`);
+      await g2.setChain('sohbet', [id]);
+      const r = await iste(g2.url, gorselMesaji);
+      assert.equal(r.status, 200, await r.text());
+      const son = JSON.stringify(sohbetIstekleri(gorselsiz).at(-1));
+      assert.match(son, /Görsel verilemedi/);
+      assert.match(son, /bu nedir/);
+    } finally {
+      await g2.close();
+    }
+  });
+});

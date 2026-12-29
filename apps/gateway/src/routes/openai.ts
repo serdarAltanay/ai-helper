@@ -5,6 +5,23 @@ import { audit } from '../audit.ts';
 import { NoBackendError, type Upstream } from '../backends.ts';
 import { eforBasligi, modelBasligi, oncelikBasligi, PROFIL_EFORU } from '../profil.ts';
 
+type Mesaj = { content?: unknown };
+type Parca = { type?: unknown };
+
+const gorselMi = (p: Parca) => p?.type === 'image_url' || p?.type === 'input_image';
+
+function gorselVar(messages: unknown): boolean {
+  return Array.isArray(messages) && (messages as Mesaj[]).some((m) => Array.isArray(m?.content) && (m.content as Parca[]).some(gorselMi));
+}
+
+function gorselsiz(messages: Mesaj[]): Mesaj[] {
+  return messages.map((m) =>
+    Array.isArray(m?.content)
+      ? { ...m, content: (m.content as Parca[]).map((p) => (gorselMi(p) ? { type: 'text', text: '[Görsel verilemedi: kurulu modellerin hiçbiri görsel okuyamıyor.]' } : p)) }
+      : m,
+  );
+}
+
 /**
  * OpenAI uyumlu uçlar (/v1). `yonga` CLI'si ve VS Code eklentileri (Continue vb.) buraya bağlanır.
  * İstekteki `model` alanı bir PROFİL adıdır (sohbet, ajan, hizli, derin, embedding, rerank); gerçek model adı
@@ -53,14 +70,28 @@ export function openaiRoutes(app: FastifyInstance, deps: Deps): void {
     const yuksek = eforBasligi(req.headers['x-yonga-efor']) === 'yuksek';
     const oncelik = oncelikBasligi(req.headers['x-yonga-oncelik']);
     const secim = modelBasligi(req.headers['x-yonga-model']);
-    const sunucu = secim && path === '/chat/completions' ? registry.secilenSunucu(secim) : null;
+    let sunucu = secim && path === '/chat/completions' ? registry.secilenSunucu(secim) : null;
     if (secim && path === '/chat/completions' && !sunucu) {
       const gecerli = registry.secilebilirModeller().map((m) => m.ad).join(', ') || 'yok';
       return reply.code(400).send({ error: { message: `Seçilen model "${secim}" bulunamadı ya da devre dışı. Seçilebilenler: ${gecerli}`, type: 'invalid_request_error' } });
     }
+    // Görsel içeren istek görseli okuyabilen modele gider; öyle bir model yoksa görselin yerine not konur.
+    let gorselNotu = '';
+    if (path === '/chat/completions' && gorselVar(body.messages)) {
+      const g = await registry.gorselSunucusu(requested, sunucu);
+      if (!g) {
+        body.messages = gorselsiz(body.messages as Mesaj[]);
+        gorselNotu = 'görsel verilmedi: destekleyen model yok';
+      } else if (g.sunucu.id !== (sunucu ?? registry.candidates(requested)[0])?.id) {
+        sunucu = g.sunucu;
+        gorselNotu = 'görsel destekli modele yönlendirildi';
+      }
+    }
     let upstream: Upstream;
     try {
-      upstream = await registry.open(requested, path, body, ac.signal, { yuksek, oncelik, ...(sunucu ? { sunucu } : {}) });
+      const { istemciId, ad } = req.ctx.sahip;
+      const tur = path !== '/chat/completions' ? 'dokuman' : oncelik === 'arka-plan' ? 'is' : req.headers['x-yonga-istemci'] ? 'ajan' : 'api';
+      upstream = await registry.open(requested, path, body, ac.signal, { yuksek, oncelik, ...(sunucu ? { sunucu } : {}), kim: { tur, istemciId, ip: req.ctx.ip, ad } });
     } catch (err) {
       if (ac.signal.aborted) {
         // İstemci kuyrukta beklerken ayrıldı: yanıt verilecek kimse yok.
@@ -74,7 +105,7 @@ export function openaiRoutes(app: FastifyInstance, deps: Deps): void {
       return reply.code(503).send({ error: { message, type: 'service_unavailable', ...(code ? { code } : {}) } });
     }
     const { backend, response, release, waitedMs } = upstream;
-    const notes = [sunucu ? `seçilen ${sunucu.name}` : '', yuksek ? 'efor yüksek' : '', oncelik === 'arka-plan' ? 'arka plan' : '', waitedMs > 1000 ? `kuyrukta ${Math.round(waitedMs / 1000)} sn` : '']
+    const notes = [gorselNotu || (sunucu ? `seçilen ${sunucu.name}` : ''), yuksek ? 'efor yüksek' : '', oncelik === 'arka-plan' ? 'arka plan' : '', waitedMs > 1000 ? `kuyrukta ${Math.round(waitedMs / 1000)} sn` : '']
       .filter(Boolean)
       .join(', ');
     audit(db, req.ctx.ip, 'api', `${path} ${requested} → ${backend.name}${notes ? ` (${notes})` : ''}`);

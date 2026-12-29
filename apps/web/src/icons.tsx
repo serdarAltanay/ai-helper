@@ -22,6 +22,15 @@ function Svg({ size = 16, children, ...rest }: P) {
   );
 }
 
+/** Yanıt sürerken gösterilen işaret: kısa bir hat boyunca uçan savaş uçağı silüeti (styles.css `.ucus`). */
+export const Ucus = () => (
+  <span className="ucus" aria-hidden="true">
+    <span>
+      <span className="ucak" />
+    </span>
+  </span>
+);
+
 export const IconPlus = (p: P) => (
   <Svg {...p}>
     <path d="M8 3v10M3 8h10" />

@@ -42,7 +42,9 @@ import { findPackages, readSavedPlan } from './paketler.ts';
 import { localNetworks } from './saglama.ts';
 import { planSatirlari, setupServer } from './sunucu-kur.ts';
 import type { ModelAtamasi } from './model-yerlestir.ts';
-import { createShortcut, isAdmin, isWindows, removeShortcut, taskExists, userPath } from './win.ts';
+import { isAdmin, isWindows, removeShortcut, runTool, taskExists, userPath } from './win.ts';
+import { GUC_GOREVI, gucYetkisi, gucuGeriAl } from './guc.ts';
+import { acilistaBaslat, baglantiKaldir, baglantiKur, menuKisayolu } from './baslangic.ts';
 
 type Log = (s: string) => void;
 
@@ -222,6 +224,8 @@ export interface InstallOptions {
   account?: ServiceAccount;
   addPath?: boolean;
   shortcut?: boolean;
+  /** Windows oturumu açılınca yerel ajan arka planda başlasın (istemci rolleri; varsayılan açık, --acilis-yok). */
+  acilis?: boolean;
   /** Sunucu/tek: motor paketi (llama.cpp) klasörü. */
   enginePackage?: string | null;
   /** Sunucu/tek: model paketi klasörü. */
@@ -331,8 +335,14 @@ export async function install(o: InstallOptions): Promise<Install> {
       log(r.ok ? `PATH: ${root} ${r.out === 'vardi' ? 'zaten ekliydi' : 'eklendi (yeni açılan pencerelerde geçerli)'}` : `UYARI: PATH'e eklenemedi: ${r.out}`);
     }
     if (o.shortcut !== false && isWindows) {
-      const r = createShortcut(path.join(root, 'yonga.cmd'), 'ui', 'Yonga — yerel arayüz');
+      const r = menuKisayolu(root);
       log(r.ok ? `Başlat menüsü kısayolu: ${r.out}` : `UYARI: kısayol oluşturulamadı: ${r.out}`);
+      const b = baglantiKur(root);
+      if (!b.ok) log(`UYARI: yonga: bağlantısı kaydedilemedi ("Yerel ajanı başlat" düğmesi çalışmaz): ${b.out}`);
+      if (o.acilis !== false) {
+        const a = acilistaBaslat(root, true);
+        log(a.ok ? 'Yerel ajan, Windows oturumu açılınca arka planda başlayacak (kapatmak için: yonga-kurulum yerel-ajan kapat).' : `UYARI: açılışta başlatma ayarlanamadı: ${a.out}`);
+      }
     }
   }
 
@@ -646,6 +656,8 @@ export async function uninstall(o: { inst: Install; log: Log }): Promise<void> {
   const info = inst.info();
   if (hasServer(info.rol)) {
     if (taskExists()) await uninstallService(inst, log);
+    if (isWindows) gucuGeriAl(inst, log);
+    if (isWindows && isAdmin() && runTool('schtasks', ['/Query', '/TN', GUC_GOREVI]).ok) gucYetkisi(inst, 'kaldir', log);
     log(`Veriler korunuyor: ${gatewaySettings(inst).dataDir}`);
   }
   if (hasClient(info.rol) && isWindows) {
@@ -653,6 +665,10 @@ export async function uninstall(o: { inst: Install; log: Log }): Promise<void> {
     log(r.ok ? `PATH'ten çıkarıldı: ${inst.root}` : `UYARI: PATH güncellenemedi: ${r.out}`);
     const s = removeShortcut();
     if (s.ok && s.out === 'silindi') log('Başlat menüsü kısayolu silindi.');
+    // Arka planda açık yerel ajan klasördeki dosyaları tutar: düzgünce kapatılır.
+    runTool(process.env.ComSpec ?? 'cmd.exe', ['/d', '/c', path.join(inst.root, 'yonga.cmd'), 'ui', '--kapat', '--kok', inst.root]);
+    if (acilistaBaslat(inst.root, false).out === 'silindi') log('Açılışta başlatma kısayolu silindi.');
+    if (baglantiKaldir(inst.root).out === 'silindi') log('yonga: bağlantısı silindi.');
     log(`Kullanıcı ayarları ve oturumlar korunuyor: ${userConfigDir()}`);
   }
   log(`Son adım: ajan kapalıyken klasörü silin: ${inst.root}`);

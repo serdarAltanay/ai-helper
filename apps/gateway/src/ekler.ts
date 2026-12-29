@@ -11,9 +11,11 @@ import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { EkBilgisi } from '@yonga/protocol';
+import { cevrilmesiGereken, gorselBasligi } from '@yonga/core';
 import { chunkDocument, DocError, extractDocument, formatExtracted, kindOf, SUPPORTED_HINT, type DocPart } from '@yonga/documents';
 import type { Db } from './db.ts';
 import { nowIso } from './db.ts';
+import type { IstemciDeposu, Sahip } from './istemci.ts';
 
 /** Bir ekin en büyük boyu. */
 export const EK_SINIRI = 100 * 1024 * 1024;
@@ -49,62 +51,6 @@ export interface EkRow {
   uretilen: number;
   parcalar: string | null;
   created_at: string;
-}
-
-// ------------------------------------------------------------------ görsel başlığı
-
-export interface GorselBasligi {
-  mime: 'image/png' | 'image/jpeg' | 'image/gif' | 'image/bmp';
-  genislik: number;
-  yukseklik: number;
-}
-
-/** Dosyanın ilk baytlarından görsel türü ve boyutu; desteklenen bir görsel değilse null. */
-export function gorselBasligi(b: Buffer): GorselBasligi | null {
-  if (b.length >= 24 && b.readUInt32BE(0) === 0x89504e47 && b.readUInt32BE(4) === 0x0d0a1a0a) {
-    return { mime: 'image/png', genislik: b.readUInt32BE(16), yukseklik: b.readUInt32BE(20) };
-  }
-  if (b.length >= 10 && (b.toString('latin1', 0, 6) === 'GIF87a' || b.toString('latin1', 0, 6) === 'GIF89a')) {
-    return { mime: 'image/gif', genislik: b.readUInt16LE(6), yukseklik: b.readUInt16LE(8) };
-  }
-  if (b.length >= 26 && b[0] === 0x42 && b[1] === 0x4d) {
-    return { mime: 'image/bmp', genislik: Math.abs(b.readInt32LE(18)), yukseklik: Math.abs(b.readInt32LE(22)) };
-  }
-  if (b.length >= 4 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) {
-    let i = 2;
-    while (i + 9 < b.length) {
-      if (b[i] !== 0xff) {
-        i++;
-        continue;
-      }
-      const m = b[i + 1]!;
-      if (m === 0xd8 || m === 0x01 || (m >= 0xd0 && m <= 0xd7) || m === 0xff) {
-        i += m === 0xff ? 1 : 2;
-        continue;
-      }
-      const len = b.readUInt16BE(i + 2);
-      if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) {
-        return { mime: 'image/jpeg', yukseklik: b.readUInt16BE(i + 5), genislik: b.readUInt16BE(i + 7) };
-      }
-      i += 2 + len;
-    }
-    return { mime: 'image/jpeg', genislik: 0, yukseklik: 0 };
-  }
-  return null;
-}
-
-/** Tarayıcının çevirmesi gereken (llama.cpp'nin okuyamadığı) görsel biçimleri. */
-function cevrilmesiGereken(b: Buffer, ad: string): string | null {
-  const ext = path.extname(ad).toLowerCase();
-  if (b.length >= 12 && b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP') return 'WebP';
-  if (b.length >= 12 && b.toString('latin1', 4, 8) === 'ftyp') {
-    const brand = b.toString('latin1', 8, 12);
-    if (/^avi[fs]$/.test(brand)) return 'AVIF';
-    if (/^(heic|heix|hevc|mif1|msf1)$/.test(brand)) return 'HEIC';
-  }
-  if (b.length >= 4 && ((b[0] === 0x49 && b[1] === 0x49 && b[2] === 0x2a) || (b[0] === 0x4d && b[1] === 0x4d && b[3] === 0x2a))) return 'TIFF';
-  if (ext === '.svg' || ext === '.ico' || ext === '.tif' || ext === '.tiff' || ext === '.heic' || ext === '.avif' || ext === '.webp') return ext.slice(1).toUpperCase();
-  return null;
 }
 
 const MIME: Record<string, string> = {
@@ -152,9 +98,11 @@ export function ekBilgisi(r: EkRow): EkBilgisi {
 export class EkDeposu {
   private readonly db: Db;
   readonly dir: string;
+  private readonly istemciler: IstemciDeposu;
 
-  constructor(db: Db, dataDir: string) {
+  constructor(db: Db, dataDir: string, istemciler: IstemciDeposu) {
     this.db = db;
+    this.istemciler = istemciler;
     this.dir = path.join(dataDir, 'ekler');
   }
 
@@ -163,7 +111,7 @@ export class EkDeposu {
   }
 
   /** Dosyayı kaydeder, belgeyse okur, satırı ekler (henüz bir mesaja bağlı değil). */
-  async yukle(ip: string, hamAd: string, buf: Buffer, opts: { uretilen?: boolean; conversationId?: string | null } = {}): Promise<EkBilgisi> {
+  async yukle(sahip: Sahip, hamAd: string, buf: Buffer, opts: { uretilen?: boolean; conversationId?: string | null } = {}): Promise<EkBilgisi> {
     const ad = path.basename(hamAd.replace(/\\/g, '/')).replace(/[\u0000-\u001f]/g, '').trim().slice(0, 200) || 'ek';
     if (!buf.length) throw new EkHatasi(400, 'Dosya boş.');
     if (buf.length > EK_SINIRI) throw new EkHatasi(413, `Dosya çok büyük (en çok ${EK_SINIRI / 1024 / 1024} MB).`);
@@ -220,12 +168,13 @@ export class EkDeposu {
     const id = randomUUID();
     this.db
       .prepare(
-        `INSERT INTO ekler (id, owner_ip, conversation_id, message_id, ad, tur, mime, boyut, sha256, sayfa, karakter, genislik, yukseklik, uyarilar, uretilen, parcalar, created_at)
-         VALUES (?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO ekler (id, owner_ip, istemci_id, conversation_id, message_id, ad, tur, mime, boyut, sha256, sayfa, karakter, genislik, yukseklik, uyarilar, uretilen, parcalar, created_at)
+         VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         id,
-        ip,
+        sahip.ip,
+        sahip.istemciId,
         opts.conversationId ?? null,
         satir.ad,
         satir.tur,
@@ -249,8 +198,9 @@ export class EkDeposu {
   }
 
   /** Bu bilgisayarın eki. */
-  sahipli(id: string, ip: string): EkRow | undefined {
-    return this.db.prepare('SELECT * FROM ekler WHERE id = ? AND owner_ip = ?').get(id, ip) as unknown as EkRow | undefined;
+  sahipli(id: string, sahip: Sahip): EkRow | undefined {
+    const k = this.istemciler.kosul(sahip);
+    return this.db.prepare(`SELECT * FROM ekler WHERE id = ? AND ${k.sql}`).get(id, ...k.args) as unknown as EkRow | undefined;
   }
 
   veri(r: EkRow): Buffer {
@@ -274,12 +224,12 @@ export class EkDeposu {
    * Gönderilecek mesajın ekleri: hepsi bu bilgisayarın olmalı ve ya hiçbir mesaja bağlanmamış ya da `serbest`
    * kümesindeki mesajlara (düzenlenen mesaj) bağlı olmalı. Sorun varsa hata.
    */
-  dogrula(ids: unknown, ip: string, convId: string, serbest: Set<number>): EkRow[] {
+  dogrula(ids: unknown, sahip: Sahip, convId: string, serbest: Set<number>): EkRow[] {
     if (ids === undefined || ids === null) return [];
     if (!Array.isArray(ids) || ids.length > 20 || ids.some((x) => typeof x !== 'string')) throw new EkHatasi(400, 'ekler: en çok 20 ek kimliği.');
     const out: EkRow[] = [];
     for (const id of new Set(ids as string[])) {
-      const r = this.sahipli(id, ip);
+      const r = this.sahipli(id, sahip);
       if (!r) throw new EkHatasi(404, 'Ek bulunamadı (süresi dolmuş olabilir); yeniden ekleyin.');
       if (r.conversation_id && r.conversation_id !== convId) throw new EkHatasi(400, `"${r.ad}" başka bir sohbetin eki.`);
       if (r.message_id !== null && !serbest.has(r.message_id)) throw new EkHatasi(400, `"${r.ad}" zaten gönderilmiş bir mesajın eki.`);

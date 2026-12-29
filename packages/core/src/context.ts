@@ -16,7 +16,15 @@ import { clip } from './text.ts';
 export interface HistItem {
   turn: number;
   msg: ChatMessage;
+  /** Ek/@ içeriği taşıyan kullanıcı mesajının içeriksiz hâli: kısaltmada (`ek:<tur>`) ve özetlemede bu kullanılır. */
+  kisa?: string;
 }
+
+/** Ek içerikli kullanıcı mesajının kısaltma kimliği ('prune' olayı). */
+export const ekKimligi = (turn: number) => `ek:${turn}`;
+
+/** Bağlam tahmininde bir görselin karşılığı (karakter): 1600 piksellik görsel ~2000 token. */
+const GORSEL_KARAKTER = 6000;
 
 export const PRUNED_STUB =
   '[Bu eski araç çıktısı bağlamı korumak için kaldırıldı. Gerekirse aracı yeniden çalıştır (ör. dosyayı yeniden oku).]';
@@ -51,9 +59,30 @@ export function sanitize(items: HistItem[]): HistItem[] {
   return out;
 }
 
-/** İsteğe gidecek mesajlar: kısaltılmış çıktılar not ile, düşünme metni yalnızca içinde bulunulan turda. */
-export function toWire(items: HistItem[], pruned: Set<string>, currentTurn: number, sendReasoning: boolean): ChatMessage[] {
-  return sanitize(items).map(({ turn, msg }) => {
+/** Modele verilecek görseller: en yeni `enCok` tane; `turdan` öncekiler hiç verilmez. Anahtar: `<tur>:<yol>`. */
+export function gorselSec(items: HistItem[], enCok: number, turdan = 0): Set<string> {
+  const out = new Set<string>();
+  for (const h of [...items].reverse()) {
+    if (h.turn < turdan) continue;
+    for (const y of [...(h.msg.gorseller ?? [])].reverse()) if (out.size < enCok) out.add(`${h.turn}:${y}`);
+  }
+  return out;
+}
+
+/**
+ * İsteğe gidecek mesajlar: kısaltılmış çıktılar not ile, düşünme metni yalnızca içinde bulunulan turda.
+ * `gorseller` dışında kalan görsellerin yerine not yazılır (verilmezse hiçbiri gönderilmez).
+ */
+export function toWire(items: HistItem[], pruned: Set<string>, currentTurn: number, sendReasoning: boolean, gorseller = new Set<string>()): ChatMessage[] {
+  return sanitize(items).map(({ turn, msg, kisa }) => {
+    if (msg.role === 'user' && (kisa !== undefined || msg.gorseller)) {
+      const { gorseller: g = [], ...rest } = msg;
+      const kisaltildi = kisa !== undefined && pruned.has(ekKimligi(turn));
+      const ver = kisaltildi ? [] : g.filter((y) => gorseller.has(`${turn}:${y}`));
+      const eksik = g.filter((y) => !ver.includes(y));
+      const not = eksik.length ? `[Önceki görsel bu istekte yeniden verilmedi: ${eksik.join(', ')}]\n\n` : '';
+      return { ...rest, content: not + (kisaltildi ? kisa : (msg.content ?? '')), ...(ver.length ? { gorseller: ver } : {}) };
+    }
     if (msg.role === 'tool' && msg.tool_call_id && pruned.has(msg.tool_call_id)) return { ...msg, content: PRUNED_STUB };
     if (msg.role === 'assistant' && msg.reasoning_content !== undefined) {
       const { reasoning_content, ...rest } = msg;
@@ -66,20 +95,28 @@ export function toWire(items: HistItem[], pruned: Set<string>, currentTurn: numb
 export function messageChars(msgs: ChatMessage[]): number {
   let n = 0;
   for (const m of msgs) {
-    n += (m.content?.length ?? 0) + 8;
+    n += (m.content?.length ?? 0) + 8 + (m.gorseller?.length ?? 0) * GORSEL_KARAKTER;
     if (m.reasoning_content) n += m.reasoning_content.length;
     for (const c of m.tool_calls ?? []) n += c.function.name.length + c.function.arguments.length + 16;
   }
   return n;
 }
 
-/** Kısaltılabilecek araç çıktıları (en eski önce). `keepTurnFrom` ve sonrası korunur; `keepLast` kadar son çıktı da. */
+/**
+ * Kısaltılabilecek araç çıktıları (en eski önce). `keepTurnFrom` ve sonrası korunur; `keepLast` kadar son çıktı da.
+ * Eski turların ek içerikleri de kısaltılır (dosyalar projede durur); içinde bulunulan turunkine dokunulmaz.
+ */
 export function pruneCandidates(items: HistItem[], pruned: Set<string>, keepTurnFrom: number, keepLast: number): string[] {
   const tools = items.filter((h) => h.msg.role === 'tool' && h.msg.tool_call_id && !pruned.has(h.msg.tool_call_id));
   const protectedIds = new Set((keepLast > 0 ? tools.slice(-keepLast) : []).map((h) => h.msg.tool_call_id!));
-  return tools
-    .filter((h) => h.turn < keepTurnFrom && !protectedIds.has(h.msg.tool_call_id!) && (h.msg.content?.length ?? 0) > 300)
-    .map((h) => h.msg.tool_call_id!);
+  const sonTur = items.at(-1)?.turn ?? 0;
+  const ekler = items.filter((h) => h.kisa !== undefined && h.turn < Math.min(keepTurnFrom, sonTur) && !pruned.has(ekKimligi(h.turn))).map((h) => ekKimligi(h.turn));
+  return [
+    ...ekler,
+    ...tools
+      .filter((h) => h.turn < keepTurnFrom && !protectedIds.has(h.msg.tool_call_id!) && (h.msg.content?.length ?? 0) > 300)
+      .map((h) => h.msg.tool_call_id!),
+  ];
 }
 
 // ---------------------------------------------------------------- oturum defteri (kayıpsız, kodla üretilir)
@@ -92,7 +129,8 @@ export function buildLedger(events: AgentEvent[], upToTurn: number, todos: TodoI
     const recent = i >= users.length - 6;
     const max = total < 16_000 ? 4000 : recent ? 2500 : 500;
     const text = u.text.length > max ? `${u.text.slice(0, max)}… [kısaltıldı; tamamı için session_search]` : u.text;
-    lines.push(`- Tur ${u.turn}: ${text.replace(/\n/g, '\n  ')}`);
+    const ekler = u.ekler?.length ? ` [ekler: ${u.ekler.map((e) => e.yol).join(', ')}]` : '';
+    lines.push(`- Tur ${u.turn}: ${text.replace(/\n/g, '\n  ')}${ekler}`);
   });
 
   lines.push('', '## Ajanın yaptığı değişiklikler ve doğrulamalar');
@@ -142,8 +180,8 @@ Girdide daha önceki bir "OTURUM ÖZETİ" varsa onun içeriğini de kapsa (küm�
 /** Özetleyiciye verilecek döküm (araç çıktıları kısa tutulur). */
 export function renderTranscript(items: HistItem[], pruned: Set<string>): string {
   const out: string[] = [];
-  for (const { turn, msg } of items) {
-    if (msg.role === 'user') out.push(`### [Tur ${turn}] KULLANICI\n${msg.content ?? ''}`);
+  for (const { turn, msg, kisa } of items) {
+    if (msg.role === 'user') out.push(`### [Tur ${turn}] KULLANICI\n${kisa ?? msg.content ?? ''}`);
     else if (msg.role === 'assistant') {
       const calls = (msg.tool_calls ?? []).map((c) => `→ ${c.function.name}(${clip(c.function.arguments, 1500)})`);
       out.push(`### [Tur ${turn}] AJAN\n${msg.content ?? ''}${calls.length ? `\n${calls.join('\n')}` : ''}`);
@@ -163,6 +201,8 @@ function eventText(e: AgentEvent): { who: string; turn: number | null; text: str
   switch (e.t) {
     case 'user':
       return { who: 'kullanıcı', turn: e.turn, text: e.text };
+    case 'baglam':
+      return { who: 'ek içeriği', turn: e.turn, text: e.metin };
     case 'assistant': {
       const calls = e.toolCalls.map((c) => `→ ${c.name}(${clip(c.args, 3000)})`).join('\n');
       return { who: 'ajan', turn: e.turn, text: [e.content, calls].filter(Boolean).join('\n') };

@@ -2,6 +2,8 @@
 //   config.json   kalıcı ayarlar (Gateway adresi, varsayılan mod, bağlam sınırı…)
 //   state.json    son kullanılan klasörler ve oturum dizini (oturum kimliği → proje klasörü)
 //   ui-anahtar    yerel arayüz erişim anahtarı (her çalıştırmada aynı kalır)
+//   cli.json      harici CLI model kaynakları ve API anahtarları (@yonga/core cli-model.ts)
+//   istemci.json  bu bilgisayarın istemci anahtarı (sohbet geçmişi buna bağlıdır; istemci.ts)
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { homedir } from 'node:os';
@@ -10,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import type { AgentEffort, AgentMode, RecentFolder } from '@yonga/protocol';
 import { DEFAULT_AGENT_CONFIG, isEffort, type AgentConfig } from '@yonga/core';
 import { compareVersions, Install } from '@yonga/kurulum';
+import { istemciBasliklari, istemciKimligi, type IstemciKimligi } from './istemci.ts';
 
 export const VERSION: string = (
   JSON.parse(readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'package.json'), 'utf8')) as { version: string }
@@ -133,6 +136,7 @@ export function defaultHomeDir(): string {
 export class Home {
   readonly dir: string;
   readonly config: UserConfig;
+  private kimlik: IstemciKimligi | null = null;
 
   constructor() {
     this.dir = defaultHomeDir();
@@ -154,11 +158,18 @@ export class Home {
     if (!isEffort(this.config.efor)) this.config.efor = 'normal';
   }
 
+  /** Bu bilgisayarın istemci anahtarı (ilk kullanımda üretilir). */
+  istemci(): IstemciKimligi {
+    return (this.kimlik ??= istemciKimligi(this.dir));
+  }
+
   agentConfig(overrides: Partial<UserConfig> = {}): AgentConfig {
     const c = { ...this.config, ...overrides };
     return {
       ...DEFAULT_AGENT_CONFIG,
       server: c.sunucu.replace(/\/+$/, ''),
+      extraHeaders: istemciBasliklari(this.istemci()),
+      cliDir: this.dir,
       profile: c.profil,
       fastProfile: c.hizliProfili,
       highProfile: typeof c.yuksekProfili === 'string' ? c.yuksekProfili : DEFAULT_AGENT_CONFIG.highProfile,

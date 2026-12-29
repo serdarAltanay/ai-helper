@@ -19,6 +19,7 @@ import type { GorselAsamasi, GorselBoyutu, GorselUretimDurumu } from '@yonga/pro
 import type { GatewayConfig } from './config.ts';
 import type { BackendRegistry, BackendRow } from './backends.ts';
 import { headersFor } from './backends.ts';
+import type { IstekKimligi } from './kuyruk.ts';
 import { loadedModels, rootOf } from './baglam.ts';
 
 export interface GorselPlani {
@@ -54,6 +55,7 @@ export interface UretimIstegi {
   yukseklik: number;
   adim?: number;
   tohum?: number;
+  kim?: IstekKimligi;
 }
 
 export interface UretimSonucu {
@@ -301,6 +303,7 @@ export class GorselUretici {
             signal,
             ozel: true,
             bekliyor: (sebep) => ilerleme({ asama: 'sira', mesaj: sebep, adim: null, toplam: null }),
+            kim: istek.kim,
           });
           birakicilar.push(birak);
           for (const model of await loadedModels(kok, r.api_key, 3000) ?? yuklu) {

@@ -195,6 +195,32 @@ const migrations: string[] = [
   -- Görsel üretim isteği: {"boyut","adim","tohum","iyilestir"} (düz sohbet mesajında NULL)
   ALTER TABLE messages ADD COLUMN istek TEXT;
   `,
+  // 6: istemci anahtarı: geçmiş IP adresine değil istemciye bağlanır (istemci.ts). Eski kayıtlarda istemci_id NULL kalır;
+  //    o adreste ilk tanınan istemci üstlenir. Anahtarın kendisi değil özeti saklanır.
+  `
+  CREATE TABLE istemciler (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    ad           TEXT NOT NULL DEFAULT '',
+    son_ip       TEXT NOT NULL,
+    olusturma    TEXT NOT NULL,
+    son_gorulme  INTEGER NOT NULL,
+    ajan_port    INTEGER,
+    ajan_surum   TEXT,
+    ajan_gorulme INTEGER
+  );
+  CREATE INDEX idx_istemciler_ip ON istemciler(son_ip);
+  CREATE TABLE istemci_anahtarlari (
+    ozet        TEXT PRIMARY KEY,
+    istemci_id  INTEGER NOT NULL REFERENCES istemciler(id) ON DELETE CASCADE,
+    tur         TEXT NOT NULL CHECK (tur IN ('ajan', 'tarayici')),
+    olusturma   TEXT NOT NULL,
+    son_gorulme INTEGER NOT NULL
+  );
+  CREATE INDEX idx_istemci_anahtarlari ON istemci_anahtarlari(istemci_id);
+  ALTER TABLE conversations ADD COLUMN istemci_id INTEGER;
+  CREATE INDEX idx_conversations_istemci ON conversations(istemci_id, updated_at);
+  ALTER TABLE ekler ADD COLUMN istemci_id INTEGER;
+  `,
 ];
 
 export type Db = DatabaseSync;

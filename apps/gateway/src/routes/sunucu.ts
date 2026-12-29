@@ -2,17 +2,21 @@
 // Tüm uçlar yönetici oturumu ister; eylemler denetim kaydına düşer.
 //
 //   GET  /api/admin/sunucu                      sistem + denetleyici + günlük listesi
+//   GET  /api/admin/sunucu/olcum                canlı ölçümler ve güç sınırı durumu (izleme.ts, guc.ts)
+//   PUT  /api/admin/sunucu/guc                  {hedef: "cpu", deger: 80} | {hedef: "gpu", uuid, deger: 120} (null: kaldır)
 //   GET  /api/admin/sunucu/modeller             router modundaki llama-server'lar ve modelleri
 //   POST /api/admin/sunucu/model                {kok, model, islem: "yukle" | "bosalt"}
 //   POST /api/admin/sunucu/yeniden-baslat       {hedef: "gateway"} | {hedef: "motor", ad}
 //   GET  /api/admin/sunucu/gunluk?dosya=&satir= son satırlar (varsayılan 200)
 import type { FastifyInstance } from 'fastify';
-import type { RouterBilgisi, SunucuDurumu } from '@yonga/protocol';
+import type { CanliOlcum, RouterBilgisi, SunucuDurumu } from '@yonga/protocol';
 import type { Deps } from '../deps.ts';
 import { audit } from '../audit.ts';
 import { requireAdmin } from '../security.ts';
 import { headersFor } from '../backends.ts';
 import { parseRouterModels, rootOf } from '../baglam.ts';
+import { GucHatasi, GucYonetimi } from '../guc.ts';
+import { Izleme } from '../izleme.ts';
 import { listLogs, readSupervisor, systemInfo, tailLog, writeCommand } from '../sunucu.ts';
 
 interface RouterKaynagi {
@@ -74,6 +78,36 @@ export function sunucuRoutes(app: FastifyInstance, deps: Deps): void {
     denetleyiciDizini: dir,
     gunlukler: listLogs(dir),
   }));
+
+  const izleme = new Izleme({ nvidiaSmi: cfg.nvidiaSmi, diskPath: cfg.dataDir });
+  const guc = new GucYonetimi(db, { nvidiaSmi: cfg.nvidiaSmi, supervisorDir: dir, gpular: () => izleme.gpular() });
+  app.addHook('onReady', async () => {
+    void guc.acilista((s) => app.log.info(s)).catch((err: Error) => app.log.warn(`güç sınırı okunamadı: ${err.message}`));
+  });
+  app.addHook('onClose', async () => izleme.kapat());
+
+  const olcum = async (): Promise<CanliOlcum> => {
+    const o = await izleme.oku();
+    return { ...o, guc: await guc.durum(o.gpular) };
+  };
+  app.get('/api/admin/sunucu/olcum', guard, olcum);
+
+  app.put<{ Body: { hedef?: string; uuid?: string; deger?: number | null } }>('/api/admin/sunucu/guc', guard, async (req, reply) => {
+    const { hedef, uuid, deger } = req.body ?? {};
+    if (deger !== null && typeof deger !== 'number') return reply.code(400).send({ error: 'deger bir sayı ya da null olmalı.' });
+    const ad = hedef === 'cpu' ? 'CPU' : `GPU ${uuid ?? ''}`;
+    try {
+      if (hedef === 'cpu') await guc.cpuAyarla(deger);
+      else if (hedef === 'gpu' && typeof uuid === 'string') await guc.gpuAyarla(uuid, deger);
+      else return reply.code(400).send({ error: 'hedef "cpu" ya da "gpu" (uuid ile) olmalı.' });
+    } catch (err) {
+      if (!(err instanceof GucHatasi)) throw err;
+      audit(db, req.ctx.ip, 'sunucu.guc', `${ad}: başarısız`);
+      return reply.code(409).send({ error: err.message });
+    }
+    audit(db, req.ctx.ip, 'sunucu.guc', deger === null ? `${ad}: sınır kaldırıldı` : `${ad}: ${deger}${hedef === 'cpu' ? ' %' : ' W'}`);
+    return olcum();
+  });
 
   app.get('/api/admin/sunucu/modeller', guard, async () => routerlar());
 

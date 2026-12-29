@@ -1,10 +1,13 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { AgentEffort, AgentEnvelope, AgentMode, AgentSessionInfo, PermissionDecision } from '@yonga/protocol';
-import { agentApi, streamAgentEvents } from '../../api.ts';
+import { agentApi, cliModeliMi, streamAgentEvents } from '../../api.ts';
+import { CliUyarisi } from '../CliUyarisi.tsx';
+import { KuyrukSeridi } from '../KuyrukSeridi.tsx';
 import { navigate } from '../../router.ts';
 import { Composer } from '../Composer.tsx';
+import { AjanEkListesi, useAjanEkleri } from '../Ekler.tsx';
 import { AssistantBody } from '../Message.tsx';
-import { IconFolder } from '../../icons.tsx';
+import { IconFolder, Ucus } from '../../icons.tsx';
 import { buildView, type Item } from './timeline.ts';
 import { EFFORTS, EffortSwitch, MODES, ModeSwitch, SummaryCard, TodoPanel, ToolRow, type PermissionActions } from './parts.tsx';
 import { ModelPicker, rememberModel } from '../ModelPicker.tsx';
@@ -31,6 +34,7 @@ export function AgentSessionView({ id, notify, onSessionsChanged }: Props) {
   const [usage, setUsage] = useState<{ used: number; limit: number } | null>(null);
   const [conn, setConn] = useState<'baglaniyor' | 'acik' | 'kopuk'>('baglaniyor');
 
+  const ekler = useAjanEkleri(notify);
   const threadRef = useRef<HTMLDivElement>(null);
   const stickRef = useRef(true);
   const changedRef = useRef(onSessionsChanged);
@@ -76,7 +80,17 @@ export function AgentSessionView({ id, notify, onSessionsChanged }: Props) {
       lastSeq = env.seq;
       pending.push(env);
       if (ev.t === 'assistant' || ev.t === 'turn_end') live = null;
-      if (ev.t === 'user') setBusy(true);
+      if (ev.t === 'user') {
+        setBusy(true);
+        // Oturumun başlığı ilk mesajla belli olur
+        if (ev.turn === 1) {
+          agentApi
+            .state(id)
+            .then((s) => !cancelled && setInfo(s.info))
+            .catch(() => {});
+          changedRef.current();
+        }
+      }
       if (ev.t === 'turn_end') {
         setBusy(false);
         if (ev.summary.context) setUsage(ev.summary.context);
@@ -88,6 +102,7 @@ export function AgentSessionView({ id, notify, onSessionsChanged }: Props) {
       schedule();
     };
 
+    ekler.birak(); // gönderilmemiş ekler önceki oturuma aitti
     setInfo(null);
     setEnvs([]);
     setPartial(null);
@@ -140,6 +155,7 @@ export function AgentSessionView({ id, notify, onSessionsChanged }: Props) {
       ac.abort();
       if (timer) clearTimeout(timer);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
   const view = useMemo(() => buildView(envs, info?.mode ?? 'sor'), [envs, info?.mode]);
@@ -188,7 +204,12 @@ export function AgentSessionView({ id, notify, onSessionsChanged }: Props) {
 
   async function send(text: string): Promise<boolean> {
     try {
-      await agentApi.send(id, text);
+      await agentApi.send(
+        id,
+        text,
+        ekler.hazir.map((e) => e.id),
+      );
+      ekler.gonderildi();
       setBusy(true);
       stickRef.current = true;
       return true;
@@ -286,6 +307,7 @@ export function AgentSessionView({ id, notify, onSessionsChanged }: Props) {
           {view.items.map((it) => (
             <ItemView
               key={it.key}
+              oturum={id}
               it={it}
               actions={actions}
               busy={busy}
@@ -296,7 +318,7 @@ export function AgentSessionView({ id, notify, onSessionsChanged }: Props) {
           {partial && (partial.content || partial.reasoning) ? (
             <div className="agent-step">
               <div className="asst-head">
-                <span className="sq busy" />
+                <Ucus />
                 <span className="label">yazıyor</span>
               </div>
               {partial.reasoning && !partial.content && (
@@ -311,8 +333,8 @@ export function AgentSessionView({ id, notify, onSessionsChanged }: Props) {
             busy &&
             !view.waiting && (
               <div className="working">
-                <span className="sq busy" />
-                <span className="label">{conn === 'acik' ? 'çalışıyor' : 'bağlanıyor'}</span>
+                <Ucus />
+                <span className="label">{conn !== 'acik' ? 'bağlanıyor' : view.running ? 'çalışıyor' : 'hazırlanıyor'}</span>
               </div>
             )
           )}
@@ -321,6 +343,8 @@ export function AgentSessionView({ id, notify, onSessionsChanged }: Props) {
 
       <div className="agent-dock">
         <TodoPanel items={view.todos} />
+        <CliUyarisi model={info.model} />
+        <KuyrukSeridi mesgul={busy} kapali={cliModeliMi(info.model)} />
       </div>
       <Composer
         controls={
@@ -352,6 +376,11 @@ export function AgentSessionView({ id, notify, onSessionsChanged }: Props) {
         hint={`${modeInfo.label}: ${modeInfo.desc} · ${effortInfo.label} efor`}
         streaming={busy && !jobRunning}
         onSend={send}
+        onFiles={jobRunning ? undefined : ekler.ekle}
+        ekler={ekler.serit}
+        bosGonderilebilir={ekler.hazir.length > 0}
+        bekletme={ekler.yukleniyor ? 'ekler yükleniyor…' : null}
+        bahset={(q) => agentApi.dosyaAra(info.root, q)}
         onStop={() => void agentApi.stop(id).catch((err: Error) => notify(err.message, true))}
         autoFocus
       />
@@ -360,12 +389,14 @@ export function AgentSessionView({ id, notify, onSessionsChanged }: Props) {
 }
 
 function ItemView({
+  oturum,
   it,
   actions,
   busy,
   lastChangedTurn,
   onUndo,
 }: {
+  oturum: string;
   it: Item;
   actions: PermissionActions;
   busy: boolean;
@@ -376,7 +407,10 @@ function ItemView({
     case 'user':
       return (
         <div className="turn turn-user agent-user">
-          <div className="user-msg">{it.text}</div>
+          <div className="user-col">
+            <AjanEkListesi oturum={oturum} ekler={it.ekler} />
+            <div className="user-msg">{it.text}</div>
+          </div>
         </div>
       );
     case 'assistant':

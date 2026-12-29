@@ -44,8 +44,8 @@ export const agentExtra = {
   /** null: efora göre. */
   setModel: (id: string, model: string | null) => call<AgentSessionInfo>('PUT', `${A}/sessions/${id}/model`, { model }),
   jobs: () => call<JobState[]>('GET', `${A}/jobs`),
-  startJob: (root: string, text: string, effort: AgentEffort, mode: AgentMode, sure: string, model: string | null = null) =>
-    call<JobState>('POST', `${A}/jobs`, { root, text, effort, mode, sure, ...(model ? { model } : {}) }),
+  startJob: (root: string, text: string, effort: AgentEffort, mode: AgentMode, sure: string, model: string | null = null, ekler: string[] = []) =>
+    call<JobState>('POST', `${A}/jobs`, { root, text, effort, mode, sure, ...(model ? { model } : {}), ...(ekler.length ? { ekler } : {}) }),
   stopJob: (id: string) => call<JobState>('POST', `${A}/jobs/${id}/stop`, {}),
   resumeJob: (id: string, sure?: string) => call<JobState>('POST', `${A}/jobs/${id}/resume`, sure ? { sure } : {}),
   report: (id: string) => call<{ text: string | null }>('GET', `${A}/jobs/${id}/report`),

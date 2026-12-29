@@ -156,13 +156,49 @@ export interface NavItem {
   depth?: number;
 }
 
+/** Kullanıcı mesajına eklenen dosya ya da metinde @ ile anılan proje dosyası/klasörü. */
+export interface AgentEk {
+  tur: 'dosya' | 'belge' | 'gorsel' | 'klasor';
+  /** Proje köküne göre, `/` ayraçlı (klasörde sonunda `/`). */
+  yol: string;
+  ad: string;
+  boyut: number;
+  /** Metinde @ ile anıldı; dosya eklenmedi, projede duruyor. */
+  anma?: boolean;
+  /** Modele verilen bölüm (tamamı verildiyse yok): "satır 10-40 / 212", "sayfa 1-30 / 412". */
+  kapsam?: string;
+  /** Eksik verildiyse ya da verilemediyse nedeni. */
+  uyari?: string;
+}
+
+/** Yerel ajana yüklenmiş, gönderilmeyi bekleyen ek. */
+export interface AgentEkYukleme {
+  id: string;
+  ad: string;
+  tur: 'dosya' | 'belge' | 'gorsel';
+  boyut: number;
+  sayfa: number | null;
+  uyarilar: string[];
+}
+
+/** Yazma kutusundaki @ önerisi: proje köküne göre yol (klasörlerin sonunda `/`). */
+export interface DosyaOnerisi {
+  yol: string;
+  klasor: boolean;
+}
+
 /**
  * Oturum olayları. `delta`, `reasoning`, `assistant_start` geçicidir (diske yazılmaz);
  * diğerleri `.yonga/sessions/<id>.jsonl` dosyasına satır satır yazılır ve oturum bunlardan yeniden kurulur.
  */
 export type AgentEvent =
   | { t: 'session'; id: string; root: string; mode: AgentMode; created: string; version: string; effort?: AgentEffort }
-  | { t: 'user'; turn: number; text: string; at: string }
+  | { t: 'user'; turn: number; text: string; at: string; ekler?: AgentEk[] }
+  /**
+   * Hemen önceki `user` olayının eklerinin ve @ anmalarının modele verilen içeriği. Ayrı olaydır: oturum listesi
+   * başlığı dosyanın başındaki kısa `user` satırından okur. Tarayıcıya içeriği boş gider.
+   */
+  | { t: 'baglam'; turn: number; metin: string }
   | { t: 'assistant_start'; turn: number }
   | { t: 'delta'; text: string }
   | { t: 'reasoning'; text: string }
@@ -281,6 +317,8 @@ export interface JobState {
   sunucu?: string;
   /** Elle seçilen model (Gateway sunucu adı); yoksa efora göre. */
   model?: string;
+  /** Göreve eklenen dosyalar (proje köküne göre). */
+  ekler?: string[];
   durum: JobStatus;
   pid: number | null;
   baslangic: string;
@@ -304,4 +342,86 @@ export interface JobState {
   /** Son olayın kısa açıklaması. */
   sonEtkinlik: string | null;
   hata: string | null;
+}
+
+// ---------------------------------------------------------------- harici CLI model kaynakları (yalnızca yerel ajan)
+
+/** cli.json'daki bir kaynak; API anahtarı, istek başlıkları ve ek ortam değişkenlerinin değerleri gönderilmez. */
+export interface CliBilgisi {
+  ad: string;
+  etiket: string;
+  /** hizmet: OpenAI uyumlu adrese doğrudan bağlanır; ötekiler bu bilgisayarda komut çalıştırır. */
+  tur: 'hizmet' | 'claude' | 'codex' | 'gemini' | 'qwen' | 'opencode' | 'ollama' | 'genel';
+  etkin: boolean;
+  komut: string;
+  modeller: string[];
+  apiAnahtariDegiskeni: string;
+  ekArgumanlar: string[];
+  argumanlar: string[];
+  zamanAsimiSn: number;
+  baglam: number;
+  anahtarVar: boolean;
+  ortamAdlari: string[];
+  /** Hizmet adresi; komutlu kaynaklarda boş. */
+  adres: string;
+  baslikAdlari: string[];
+  /** opencode: kullanıcının verdiği ayar dosyası olduğu gibi kullanılıyor. */
+  ayarDosyasi: boolean;
+  /** Komutun bu bilgisayardaki yolu; bulunamadıysa null. */
+  bulunan: string | null;
+  /** Bilinen CLI (silinemez, kapatılır). */
+  hazir: boolean;
+}
+
+export interface CliListesi {
+  /** cli.json'un yolu */
+  dosya: string;
+  /** Dosya ya da bir kayıt okunamadıysa nedeni. */
+  hata: string | null;
+  kaynaklar: CliBilgisi[];
+}
+
+/** Açık bir kaynağın şu anki durumu (istem gönderilmeden denetlenir). */
+export interface CliDurumu {
+  ad: string;
+  /** kapali: bu bilgisayardaki program çalışmıyor · yok: komut kurulu değil · anahtar: eksik ya da reddedildi · erisim: hizmete ulaşılamıyor */
+  durum: 'hazir' | 'kapali' | 'yok' | 'anahtar' | 'erisim';
+  metin: string;
+}
+
+export interface CliAyarDosyasi {
+  ad: string;
+  metin: string;
+}
+
+/** Bırakılan ayar dosyasından çıkarılanlar; kaydetmeden önce gösterilir. Gizli değer içermez. */
+export interface CliOnizleme {
+  tur: 'opencode' | 'yonga';
+  uyarilar: string[];
+  kaynaklar: {
+    ad: string;
+    etiket: string;
+    /** Hizmet adresi ya da çalıştırılacak komut. */
+    hedef: string;
+    modeller: { ad: string; etiket: string; baglam: number | null }[];
+    anahtar: 'dosyada' | 'ortam' | 'eksik' | 'yok';
+    apiAnahtariDegiskeni: string;
+    baslikAdlari: string[];
+    /** Yonga'nın doğrudan bağlanamama nedeni. */
+    engel: string | null;
+    uyarilar: string[];
+    /** Aynı adlı kaydın yerine geçer. */
+    yerine: boolean;
+  }[];
+  /** Dosya olduğu gibi kullanılabiliyorsa OpenCode'un bu bilgisayardaki yolu (kurulu değilse null). */
+  opencode: { bulunan: string | null; uyarilar: string[] } | null;
+}
+
+export interface CliDenemesi {
+  ok: boolean;
+  /** Yanıt ya da hata. */
+  metin: string;
+  sureMs: number;
+  /** Çalışıyor ama ajan için yetersiz olabilir (ör. Ollama'nın küçük bağlamı). */
+  uyari: string | null;
 }

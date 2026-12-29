@@ -1,22 +1,28 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { AgentSessionInfo, ConversationSummary, Me } from '@yonga/protocol';
-import { agentApi, api } from '../api.ts';
-import { isAgentRoute, navigate, type Route } from '../router.ts';
+import { agentApi, api, yerelSohbetMi } from '../api.ts';
+import { navigate, type Bolum, type Route } from '../router.ts';
 import { groupByAge } from '../util.ts';
-import { BrandMark, IconPlus, IconSettings, IconTrash } from '../icons.tsx';
+import { BrandMark, IconFolder, IconPlus, IconSettings, IconTrash } from '../icons.tsx';
 import { baseName } from './agent/FolderPicker.tsx';
+import { yerelAdres } from './agent/YerelAjanBekle.tsx';
 import type { AgentStatus } from './agent/AgentHome.tsx';
 import type { Notify } from '../App.tsx';
 
 interface Props {
   me: Me;
   route: Route;
+  /** Gösterilen liste: Yönetim açıkken en son kullanılan bölüm. */
+  bolum: Bolum;
   /** Dar ekranda açık mı (geniş ekranda etkisiz). */
   open: boolean;
-  conversations: ConversationSummary[];
+  /** null: henüz alınamadı. */
+  conversations: ConversationSummary[] | null;
+  /** Gateway'e ulaşılamıyor: sunucudaki geçmiş eksik olabilir. */
+  sunucuYok: boolean;
   onChanged: () => void;
   agentStatus: AgentStatus;
-  agentSessions: AgentSessionInfo[];
+  agentSessions: AgentSessionInfo[] | null;
   onAgentChanged: () => void;
   notify: Notify;
 }
@@ -48,9 +54,17 @@ function DeleteButton({ armed, title, onClick }: { armed: boolean; title: string
   );
 }
 
-export function Sidebar({ me, route, open, conversations, onChanged, agentStatus, agentSessions, onAgentChanged, notify }: Props) {
+const Bilgi = ({ children }: { children: ReactNode }) => (
+  <div className="side-group faint" style={{ fontSize: 12.5 }}>
+    {children}
+  </div>
+);
+
+export function Sidebar({ me, route, bolum, open, conversations, sunucuYok, onChanged, agentStatus, agentSessions, onAgentChanged, notify }: Props) {
   const [armed, setArmed] = useArmed();
-  const agentTab = isAgentRoute(route);
+  const agentTab = bolum === 'ajan';
+  /** Sayfa Gateway'den açıldı ve bu bilgisayarda yerel ajan çalışıyor: geçmişin yerelde duran kısmı onun adresinde. */
+  const yerelAjan = agentStatus === 'yok' ? (me.istemci?.ajan ?? null) : null;
 
   async function removeConversation(id: string) {
     if (armed !== id) return setArmed(id);
@@ -116,18 +130,16 @@ export function Sidebar({ me, route, open, conversations, onChanged, agentStatus
       <nav className="side-list">
         {agentTab ? (
           <>
-            {agentStatus !== 'hazir' && (
-              <div className="side-group faint" style={{ fontSize: 12.5 }}>
-                {agentStatus === 'yukleniyor' ? 'Yerel ajan aranıyor…' : 'Yerel ajan bağlı değil.'}
-              </div>
+            {agentStatus === 'yukleniyor' && <Bilgi>Geçmiş yükleniyor…</Bilgi>}
+            {yerelAjan && (
+              <Bilgi>
+                Oturumlar bu bilgisayarın yerel adresinde: <a href={yerelAdres(yerelAjan.port)}>127.0.0.1:{yerelAjan.port}</a>
+              </Bilgi>
             )}
-            {agentStatus === 'hazir' && agentSessions.length === 0 && (
-              <div className="side-group faint" style={{ fontSize: 12.5 }}>
-                Henüz ajan oturumu yok.
-              </div>
-            )}
+            {!yerelAjan && (agentStatus === 'yok' || agentStatus === 'anahtar') && <Bilgi>Yerel ajan bağlı değil.</Bilgi>}
+            {agentStatus === 'hazir' && !agentSessions?.length && <Bilgi>{agentSessions ? 'Henüz ajan oturumu yok.' : 'Geçmiş yükleniyor…'}</Bilgi>}
             {agentStatus === 'hazir' &&
-              groupByAge(agentSessions.map((s) => ({ ...s, updatedAt: s.updated }))).map((g) => (
+              groupByAge((agentSessions ?? []).map((s) => ({ ...s, updatedAt: s.updated }))).map((g) => (
                 <div key={g.label}>
                   <div className="side-group label">{g.label}</div>
                   {g.items.map((s) => (
@@ -152,12 +164,8 @@ export function Sidebar({ me, route, open, conversations, onChanged, agentStatus
           </>
         ) : (
           <>
-            {conversations.length === 0 && (
-              <div className="side-group faint" style={{ fontSize: 12.5 }}>
-                Henüz sohbet yok.
-              </div>
-            )}
-            {groupByAge(conversations).map((g) => (
+            {!conversations?.length && <Bilgi>{sunucuYok ? 'Sunucudaki sohbetler şu an alınamıyor.' : conversations ? 'Henüz sohbet yok.' : 'Geçmiş yükleniyor…'}</Bilgi>}
+            {groupByAge(conversations ?? []).map((g) => (
               <div key={g.label}>
                 <div className="side-group label">{g.label}</div>
                 {g.items.map((c) => (
@@ -165,19 +173,30 @@ export function Sidebar({ me, route, open, conversations, onChanged, agentStatus
                     key={c.id}
                     className={`conv${c.id === activeId ? ' active' : ''}`}
                     onClick={() => navigate({ name: 'chat', id: c.id })}
-                    title={c.title}
+                    title={yerelSohbetMi(c.id) ? `${c.title}\nBu bilgisayarda saklanıyor` : c.title}
                   >
                     <span className="conv-title">{c.title}</span>
+                    {yerelSohbetMi(c.id) && <span className="conv-etiket mono">yerel</span>}
                     <DeleteButton armed={armed === c.id} title="Sohbeti sil" onClick={() => void removeConversation(c.id)} />
                   </div>
                 ))}
               </div>
             ))}
+            {yerelAjan && yerelAjan.sohbet > 0 && (
+              <Bilgi>
+                Bu bilgisayarda saklanan {yerelAjan.sohbet} sohbet daha var: <a href={yerelAdres(yerelAjan.port, '#/')}>aç</a>
+              </Bilgi>
+            )}
           </>
         )}
       </nav>
 
       <div className="side-foot">
+        {agentStatus === 'hazir' && (
+          <a className={`nav-link${route.name === 'bilgisayar' ? ' active' : ''}`} href="#/bilgisayar" title="Yerel ajan ve kendi yapay zekâ hizmetiniz">
+            <IconFolder /> Bu bilgisayar
+          </a>
+        )}
         {me.role === 'admin' && (
           <a className={`nav-link${route.name === 'admin' ? ' active' : ''}`} href="#/yonetim/erisim">
             <IconSettings /> Yönetim

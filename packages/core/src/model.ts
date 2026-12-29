@@ -7,7 +7,7 @@
 // Dayanıklılık: ağ hatası, 5xx/429/408 ve akış ortasında kopma (finish_reason ya da [DONE] gelmeden biten akış)
 // artan beklemeyle yeniden denenir. Kopan denemenin kısmi çıktısı atılır; tüketiciye `retry` parçası gider ki
 // biriktirdiklerini sıfırlasın. Toplam deneme penceresi ilk hatadan itibaren ölçülür (etkileşimli 2 dk, iş 30 dk).
-import { request as httpRequest, type IncomingMessage, type ClientRequest } from 'node:http';
+import { request as httpRequest, type Agent, type IncomingMessage, type ClientRequest } from 'node:http';
 import { request as httpsRequest } from 'node:https';
 import { RepeatDetector, type RepeatHit, type RepeatOptions } from './repeat.ts';
 
@@ -18,6 +18,8 @@ export interface ChatMessage {
   tool_call_id?: string;
   /** Düşünen modellerde (GLM, DeepSeek) aynı tur içindeki araç döngüsünde geri gönderilir. */
   reasoning_content?: string;
+  /** Mesajla verilen görseller (proje köküne göre yol); istek kurulurken çok parçalı içeriğe çevrilir, bu alan gitmez. */
+  gorseller?: string[];
 }
 
 export interface ToolSpec {
@@ -66,6 +68,8 @@ export interface ModelEndpoint {
   firstByteTimeoutMs?: number;
   /** Akış sürerken iki veri parçası arasında en fazla bekleme (ms). 0/undefined = sınırsız. */
   idleTimeoutMs?: number;
+  /** Gateway yerine başka bir OpenAI uyumlu hizmet (cli-hizmet.ts): uç yolu, bağlantı ve kendi hata iletileri. */
+  dis?: { yol: string; agent: Agent; agHatasi(err: unknown): ModelError; durumHatasi(status: number, msg: string, gecici: boolean): ModelError };
 }
 
 export interface RetryPolicy {
@@ -138,10 +142,12 @@ function erisimReddi(msg: string): string {
 
 function parseErrorBody(text: string, status: number): string {
   try {
-    const j = JSON.parse(text) as { error?: string | { message?: string } };
+    const j = JSON.parse(text) as { error?: string | { message?: string }; message?: unknown; detail?: unknown };
     const e = j.error;
     if (typeof e === 'string') return e;
     if (e?.message) return e.message;
+    if (typeof j.message === 'string' && j.message) return j.message;
+    if (typeof j.detail === 'string' && j.detail) return j.detail;
   } catch {
     /* JSON değil */
   }
@@ -195,7 +201,7 @@ interface OpenResult {
  * (firstByte) ve sonra her parça arasında (idle) uygulanır; aşılırsa yanıt "durdu" hatasıyla yok edilir.
  */
 function open(ep: ModelEndpoint, path: string, body: Record<string, unknown>, signal: AbortSignal): Promise<OpenResult> {
-  const url = joinUrl(ep.server, path);
+  const url = joinUrl(ep.server, ep.dis?.yol ?? path);
   const data = Buffer.from(JSON.stringify({ ...body, model: ep.profile }));
   const fn = url.protocol === 'https:' ? httpsRequest : httpRequest;
   return new Promise((resolve, reject) => {
@@ -222,6 +228,7 @@ function open(ep: ModelEndpoint, path: string, body: Record<string, unknown>, si
       {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'content-length': data.length, ...ep.headers },
+        agent: ep.dis?.agent,
         signal,
       },
       (res) => {
@@ -231,9 +238,9 @@ function open(ep: ModelEndpoint, path: string, body: Record<string, unknown>, si
           clear();
           void readAll(res).then((text) => {
             const msg = parseErrorBody(text, status);
-            if (status === 403) return reject(new ModelError(erisimReddi(msg), false, 403));
-            if (status === 503 && noModelAssigned(text)) return reject(new ModelError(`${msg} ${MODEL_YOK_NOTU}`, false, 503));
-            const e = new ModelError(`Model hatası (HTTP ${status}): ${msg}`, RETRYABLE_STATUS.has(status), status);
+            if (status === 403 && !ep.dis) return reject(new ModelError(erisimReddi(msg), false, 403));
+            if (status === 503 && !ep.dis && noModelAssigned(text)) return reject(new ModelError(`${msg} ${MODEL_YOK_NOTU}`, false, 503));
+            const e = ep.dis?.durumHatasi(status, msg, RETRYABLE_STATUS.has(status)) ?? new ModelError(`Model hatası (HTTP ${status}): ${msg}`, RETRYABLE_STATUS.has(status), status);
             const ra = Number(res.headers['retry-after']);
             if (Number.isFinite(ra) && ra > 0) e.retryAfterMs = Math.min(ra, 3600) * 1000;
             reject(e);
@@ -254,7 +261,7 @@ function open(ep: ModelEndpoint, path: string, body: Record<string, unknown>, si
       clear();
       if (signal.aborted) reject(signal.reason ?? err);
       else if (err instanceof ModelError) reject(err);
-      else reject(netError(ep.server, err));
+      else reject(ep.dis?.agHatasi(err) ?? netError(ep.server, err));
     });
     req.end(data);
   });
@@ -566,6 +573,8 @@ export interface SelectableModel {
   eforlar: string[];
   durum: string;
   baglam: number | null;
+  /** Görsel girdi desteği; bilinmiyorsa null. */
+  gorsel: boolean | null;
 }
 
 /** GET /api/modeller: elle seçilebilen modeller (Gateway sunucu adları). Eski Gateway'de null. */
@@ -580,6 +589,7 @@ export async function selectableModels(server: string): Promise<SelectableModel[
       eforlar: Array.isArray(m.eforlar) ? m.eforlar.filter((e): e is string => typeof e === 'string') : [],
       durum: typeof m.durum === 'string' ? m.durum : 'unknown',
       baglam: typeof m.baglam === 'number' && m.baglam > 0 ? Math.floor(m.baglam) : null,
+      gorsel: typeof m.gorsel === 'boolean' ? m.gorsel : null,
     }));
 }
 

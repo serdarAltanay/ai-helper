@@ -1,6 +1,7 @@
 // Oturum olaylarını (sıralı, kalıcı) ekranda gösterilecek öğelere dönüştürür. Saf fonksiyon: aynı olaylar → aynı görünüm.
 import type {
   AgentEffort,
+  AgentEk,
   AgentEnvelope,
   AgentMode,
   PermissionDecision,
@@ -23,7 +24,7 @@ export interface ToolView {
 }
 
 export type Item =
-  | { k: 'user'; key: string; turn: number; text: string }
+  | { k: 'user'; key: string; turn: number; text: string; ekler: AgentEk[] }
   | { k: 'assistant'; key: string; head: boolean; content: string; reasoning: string; backend: string | null; tools: ToolView[] }
   | { k: 'summary'; key: string; summary: TurnSummary; undone: boolean }
   | { k: 'undo'; key: string; turn: number; restored: string[]; conflicts: string[] }
@@ -63,7 +64,7 @@ export function buildView(envs: AgentEnvelope[], initialMode: AgentMode): View {
         mode = ev.mode;
         break;
       case 'user':
-        items.push({ k: 'user', key, turn: ev.turn, text: ev.text });
+        items.push({ k: 'user', key, turn: ev.turn, text: ev.text, ekler: ev.ekler ?? [] });
         firstInTurn = true;
         running = true;
         break;
@@ -127,11 +128,15 @@ export function buildView(envs: AgentEnvelope[], initialMode: AgentMode): View {
       case 'model_retry':
         items.push({ k: 'retry', key, attempt: ev.attempt, reason: ev.reason, waitMs: ev.waitMs, discarded: ev.discarded });
         break;
-      case 'turn_end':
+      case 'turn_end': {
+        // Turu bitiren hata özette de var; aynı metin iki kez gösterilmez.
+        const son = items.at(-1);
+        if (son?.k === 'error' && son.text === ev.summary.error) items.pop();
         items.push({ k: 'summary', key, summary: ev.summary, undone: false });
         running = false;
         if (ev.summary.context) context = ev.summary.context;
         break;
+      }
       case 'undo':
         // Çakışan (elle değiştirilmiş) dosya kaldıysa tur hâlâ zorla geri alınabilir: özet açık kalır.
         if (!ev.conflicts.length) for (const it of items) if (it.k === 'summary' && it.summary.turn >= ev.turn) it.undone = true;

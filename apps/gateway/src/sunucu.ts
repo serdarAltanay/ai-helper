@@ -57,22 +57,24 @@ export async function readGpus(command: string): Promise<{ gpular: GpuBilgisi[];
   return deger;
 }
 
+export function diskBilgisi(yol: string): SunucuSistemi['disk'] {
+  try {
+    const s = statfsSync(yol);
+    return { yol, bosMiB: Math.floor((s.bavail * s.bsize) / 1048576), toplamMiB: Math.floor((s.blocks * s.bsize) / 1048576) };
+  } catch {
+    return null; // disk okunamadı
+  }
+}
+
 export async function systemInfo(o: { nvidiaSmi: string; diskPath: string }): Promise<SunucuSistemi> {
   const gpu = await readGpus(o.nvidiaSmi);
-  let disk: SunucuSistemi['disk'] = null;
-  try {
-    const s = statfsSync(o.diskPath);
-    disk = { yol: o.diskPath, bosMiB: Math.floor((s.bavail * s.bsize) / 1048576), toplamMiB: Math.floor((s.blocks * s.bsize) / 1048576) };
-  } catch {
-    /* disk okunamadı */
-  }
   return {
     gpular: gpu.gpular,
     gpuHata: gpu.hata,
     cpu: os.cpus()[0]?.model.trim() ?? 'bilinmiyor',
     ramToplamMiB: Math.floor(os.totalmem() / 1048576),
     ramBosMiB: Math.floor(os.freemem() / 1048576),
-    disk,
+    disk: diskBilgisi(o.diskPath),
     sistemCalismaSn: Math.floor(os.uptime()),
     gatewayCalismaSn: Math.floor(process.uptime()),
   };

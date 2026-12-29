@@ -11,13 +11,14 @@
 // süre bitene kadar kendiliğinden yeni turla devam eder. Süreç çökerse durum "kesildi" görünür ve
 // `yonga is devam <id>` aynı oturumdan sürdürür.
 import { spawn } from 'node:child_process';
-import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { AgentEffort, AgentEvent, AgentMode, JobState, JobStatus, TurnSummary } from '@yonga/protocol';
 import { AgentSession, ajanDir, clip, EFFORT_LABEL, isEffort, migrateStateDir, newSessionId, type AgentHost } from '@yonga/core';
 import { Home, isMode, projectFolderProblem } from './home.ts';
 import { docsHooks } from './docs.ts';
+import { yoldanEkler } from './ekler.ts';
 
 const HEARTBEAT_MS = 15_000;
 /** Kalp atışı bundan eskiyse süreç ölü (ya da donmuş) sayılır. */
@@ -218,6 +219,8 @@ export interface StartJobOptions {
   server?: string;
   /** `--model`: elle seçilen model (yoksa efora göre). */
   model?: string;
+  /** Göreve eklenen dosyaları projenin `.yonga/<alt>` klasörüne koyar ve proje köküne göre yollarını döner. */
+  ekler?: (root: string, alt: string) => string[];
 }
 
 export function startJob(o: StartJobOptions): JobState {
@@ -227,6 +230,13 @@ export function startJob(o: StartJobOptions): JobState {
   if (!task) throw new Error('Görev boş.');
   const id = newSessionId();
   mkdirSync(jobDir(o.root, id), { recursive: true });
+  let ekler: string[];
+  try {
+    ekler = o.ekler?.(o.root, `isler/${id}/ekler`) ?? [];
+  } catch (err) {
+    rmSync(jobDir(o.root, id), { recursive: true, force: true });
+    throw err;
+  }
   const now = new Date();
   const st: JobState = {
     surum: 1,
@@ -237,6 +247,7 @@ export function startJob(o: StartJobOptions): JobState {
     mod: o.mode,
     ...(o.server ? { sunucu: o.server } : {}),
     ...(o.model && o.model.toLowerCase() !== 'otomatik' ? { model: o.model } : {}),
+    ...(ekler.length ? { ekler } : {}),
     durum: 'basliyor',
     pid: null,
     baslangic: now.toISOString(),
@@ -325,7 +336,7 @@ export async function stopJob(root: string, id: string, waitMs = 20_000): Promis
 function eventLine(ev: AgentEvent): string | null {
   switch (ev.t) {
     case 'user':
-      return `── Tur ${ev.turn} · ${clip(ev.text.replace(/\s+/g, ' '), 300)}`;
+      return `── Tur ${ev.turn} · ${clip(ev.text.replace(/\s+/g, ' '), 300)}${(ev.ekler ?? []).map((e) => `\n   ek: ${e.yol}${e.uyari ? ` (${e.uyari})` : ''}`).join('')}`;
     case 'assistant':
       return ev.content.trim() ? `Ajan: ${clip(ev.content.trim().replace(/\n{3,}/g, '\n\n'), 1500)}` : null;
     case 'tool_start':
@@ -503,10 +514,12 @@ export async function runJobProcess(home: Home, root: string, id: string): Promi
     let text = resumed
       ? 'İş yeniden başlatıldı (önceki çalıştırıcı süreç kesildi ya da durduruldu). Kaldığın yerden devam et: önce görev listeni ve şimdiye kadar değiştirdiğin dosyaları gözden geçir, sonra işi tamamla.'
       : st.gorev;
+    let ekler = resumed ? [] : (st.ekler ?? []);
     for (;;) {
       if (Date.now() >= deadline) stop('suresi-doldu');
       if (stopReason) break;
-      await session.send(text);
+      await session.send(text, ekler);
+      ekler = [];
       const last = [...session.events].reverse().find((e) => e.t === 'turn_end');
       const s = last && last.t === 'turn_end' ? last.summary : null;
       if (stopReason) break;
@@ -592,10 +605,12 @@ export interface JobsCliOptions {
   root: string;
   args: string[];
   flags: Map<string, string | true>;
+  /** `--ek` ile verilen dosyalar. */
+  ekler?: string[];
 }
 
 const USAGE = `Kullanım:
-  yonga is baslat "görev" [--efor derin] [--sure 12sa] [--mod otomatik]
+  yonga is baslat "görev" [--efor derin] [--sure 12sa] [--mod otomatik] [--ek <dosya>]
   yonga is liste                 bu klasördeki işler
   yonga is durum [kimlik]        ayrıntı (--json ile durum.json)
   yonga is izle [kimlik]         günlüğü canlı izle (Ctrl+C izlemeyi bırakır, işi durdurmaz)
@@ -639,6 +654,7 @@ export async function runJobsCli(o: JobsCliOptions): Promise<number> {
           home: o.home,
           root: o.root,
           task,
+          ekler: (kok, alt) => yoldanEkler(kok, alt, o.ekler ?? []),
           effort: isEffort(effortFlag) ? effortFlag : o.home.config.efor,
           mode,
           durationMs: dur,

@@ -194,12 +194,14 @@ test('yonga is: ayrık süreç, durum dosyası, adım sınırında otomatik deva
   try {
     // Gateway adresi ortamdan değil --sunucu ile: ayrık iş sürecine durum dosyasıyla taşınmalı
     const env = { YONGA_HOME: home, YONGA_SUNUCU: '' };
-    const r = await run(['is', 'baslat', 'projeyi incele', '--efor', 'derin', '--sure', '1sa', '--sunucu', srv.url, '--json'], proj, env);
+    writeFileSync(path.join(base, 'istek.txt'), 'proje disindaki gereksinim\n');
+    const r = await run(['is', 'baslat', 'projeyi incele', '--ek', '../istek.txt', '--efor', 'derin', '--sure', '1sa', '--sunucu', srv.url, '--json'], proj, env);
     assert.equal(r.code, 0, r.err);
     const started = JSON.parse(r.out) as JobState;
     pid = started.pid;
     const dir = path.join(proj, '.yonga', 'isler', started.id);
     assert.ok(existsSync(path.join(dir, 'durum.json')));
+    assert.deepEqual(started.ekler, [`.yonga/isler/${started.id}/ekler/istek.txt`]);
     const st = await waitFor(() => {
       const s = readState(proj, started.id);
       return s.durum === 'bitti' || s.durum === 'hata' ? s : null;
@@ -216,6 +218,7 @@ test('yonga is: ayrık süreç, durum dosyası, adım sınırında otomatik deva
     assert.equal(st.pid, null);
     assert.ok(srv.reqs.every((q) => q.headers['x-yonga-oncelik'] === 'arka-plan'), 'arka plan önceliği');
     assert.ok(srv.reqs.every((q) => q.body.model === 'derin'));
+    assert.match(JSON.stringify(srv.reqs[0]!.body), /proje disindaki gereksinim/, 'ek içeriği modele verildi');
     const rapor = readFileSync(path.join(dir, 'rapor.md'), 'utf8');
     assert.match(rapor, /# İş raporu/);
     assert.match(rapor, /İş tamamlandı/);

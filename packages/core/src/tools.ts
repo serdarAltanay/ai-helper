@@ -167,7 +167,7 @@ export async function gatedCommand(ctx: ToolContext, command: string, title: str
   return g.ok ? { ok: true } : denied(g);
 }
 
-function loadText(abs: string): TextFile {
+export function loadText(abs: string): TextFile {
   const st = statSync(abs);
   if (st.isDirectory()) throw new ToolInputError('Bu bir klasör; list_dir kullan.');
   if (st.size > MAX_READ_BYTES) throw new ToolInputError(`Dosya çok büyük (${st.size} bayt).`);

@@ -79,7 +79,7 @@ export function removeShortcut(): CmdResult {
   return ps(`$lnk = Join-Path ([Environment]::GetFolderPath('Programs')) 'Yonga.lnk'; if (Test-Path $lnk) { Remove-Item $lnk; 'silindi' } else { 'yoktu' }`);
 }
 
-function xmlEscape(s: string): string {
+export function xmlEscape(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
@@ -139,12 +139,12 @@ export function taskXml(o: { command: string; args: string; workdir: string; use
 `;
 }
 
-export function createTask(xml: string): CmdResult {
+export function createTask(xml: string, name = TASK_NAME): CmdResult {
   // schtasks /XML, UTF-16 LE (BOM'lu) dosya bekler.
   const file = path.join(tmpdir(), `yonga-gorev-${process.pid}.xml`);
   writeFileSync(file, Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(xml, 'utf16le')]));
   try {
-    return runTool('schtasks', ['/Create', '/TN', TASK_NAME, '/XML', file, '/F']);
+    return runTool('schtasks', ['/Create', '/TN', name, '/XML', file, '/F']);
   } finally {
     rmSync(file, { force: true });
   }

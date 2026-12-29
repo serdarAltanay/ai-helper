@@ -1,4 +1,5 @@
 import type {
+  AgentEkYukleme,
   AgentEnvelope,
   AgentInfo,
   AgentMode,
@@ -10,11 +11,13 @@ import type {
   Backend,
   BackendInput,
   BackupItem,
+  CanliOlcum,
   ChatStreamEvent,
   Collection,
   CollectionInput,
   Conversation,
   DocumentInfo,
+  DosyaOnerisi,
   EkBilgisi,
   GorselIstegi,
   GorselUretimDurumu,
@@ -22,7 +25,15 @@ import type {
   RagSearchResult,
   ConversationSummary,
   FolderInspection,
+  CliAyarDosyasi,
+  CliDenemesi,
+  CliDurumu,
+  CliListesi,
+  CliOnizleme,
   FolderListing,
+  IstemciBilgisi,
+  KuyrukAyrintisi,
+  KuyrukGorunumu,
   Me,
   PermissionDecision,
   Profile,
@@ -74,6 +85,27 @@ function localKey(): string | null {
   }
 }
 
+/** Sayfa bu bilgisayardan mı sunuluyor (yerel ajan ya da sunucu bilgisayarın kendisi)? */
+export const YEREL_ADRES = ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname);
+
+/**
+ * Yerel arayüz anahtarsız açıldıysa (yer imi, Gateway'den yönlendirme, başka tarayıcı) anahtarı yerel ajandan ister;
+ * ajan yalnızca aynı Windows kullanıcısının tarayıcısına verir. Sayfa Gateway'dense 404 gelir, bir şey değişmez.
+ */
+export async function yerelAnahtarAl(yenile = false): Promise<boolean> {
+  if (!YEREL_ADRES || (localKey() && !yenile)) return false;
+  try {
+    const r = await fetch('/agent/anahtar', { method: 'POST', headers: { 'x-yonga-arayuz': '1' } });
+    if (!r.ok) return false;
+    const { anahtar } = (await r.json()) as { anahtar?: string };
+    if (!anahtar) return false;
+    localStorage.setItem(KEY_STORE, anahtar);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function headers(json: boolean): Record<string, string> {
   const h: Record<string, string> = {};
   if (json) h['content-type'] = 'application/json';
@@ -110,6 +142,11 @@ const patch = <T>(url: string, body: unknown) => request<T>('PATCH', url, body);
 const put = <T>(url: string, body: unknown) => request<T>('PUT', url, body);
 const del = <T>(url: string) => request<T>('DELETE', url);
 
+/** Bu bilgisayarda tutulan sohbet mi (CLI modelleri; uçları yerel ajanda, biçim Gateway'inkiyle aynı)? */
+export const yerelSohbetMi = (id: string | null) => id !== null && id.startsWith('y-');
+const sohbetYolu = (id: string) => (yerelSohbetMi(id) ? `/agent/api/sohbet/${id}` : `/api/conversations/${id}`);
+export const cliModeliMi = (model: string | null | undefined) => typeof model === 'string' && model.startsWith('cli:');
+
 export interface ChatProfile {
   id: ProfileId;
   label: string;
@@ -119,19 +156,22 @@ export interface ChatProfile {
 
 export const api = {
   me: () => get<Me>('/api/me'),
+  /** Bu bilgisayarda çalışan yerel ajan (Gateway'den açılan sayfa için). */
+  istemci: () => get<IstemciBilgisi>('/api/istemci'),
+  kuyruk: () => get<KuyrukGorunumu>('/api/kuyruk'),
   profiles: () => get<ChatProfile[]>('/api/profiles'),
   /** Elle seçilebilen modeller (sohbet ve ajan model seçicisi). */
   modeller: () => get<SecilebilirModel[]>('/api/modeller'),
 
   conversations: () => get<ConversationSummary[]>('/api/conversations'),
   createConversation: (profileId: ProfileId) => post<ConversationSummary>('/api/conversations', { profileId }),
-  conversation: (id: string) => get<Conversation>(`/api/conversations/${id}`),
-  renameConversation: (id: string, title: string) => patch<ConversationSummary>(`/api/conversations/${id}`, { title }),
+  conversation: (id: string) => get<Conversation & { model?: string | null }>(sohbetYolu(id)),
+  renameConversation: (id: string, title: string) => patch<ConversationSummary>(sohbetYolu(id), { title }),
   setConversationCollections: (id: string, collections: string[]) => patch<ConversationSummary>(`/api/conversations/${id}`, { collections }),
-  deleteConversation: (id: string) => del<{ ok: true }>(`/api/conversations/${id}`),
+  deleteConversation: (id: string) => del<{ ok: true }>(sohbetYolu(id)),
   /** Kullanıcı mesajı silinirse yanıtlarıyla birlikte silinir; silinen mesaj kimlikleri döner. */
   deleteMessage: (conversationId: string, messageId: number) =>
-    del<{ ok: true; silinen: number[] }>(`/api/conversations/${conversationId}/messages/${messageId}`),
+    del<{ ok: true; silinen: number[] }>(`${sohbetYolu(conversationId)}/messages/${messageId}`),
   /** Gönderilmemiş eki siler. */
   deleteEk: (id: string) => del<{ ok: true }>(`/api/ekler/${id}`),
   gorselDurum: () => get<GorselUretimDurumu>('/api/gorsel-uretim'),
@@ -162,6 +202,10 @@ export const api = {
       put<{ ok: true; ayarlar: ProfilAyarlari }>(`/api/admin/profiles/${id}/ayarlar`, ayarlar),
 
     sunucu: () => get<SunucuDurumu>('/api/admin/sunucu'),
+    sunucuOlcum: () => get<CanliOlcum>('/api/admin/sunucu/olcum'),
+    /** `deger` null: sınırı kaldır. */
+    sunucuGuc: (istek: { hedef: 'cpu' | 'gpu'; uuid?: string; deger: number | null }) => put<CanliOlcum>('/api/admin/sunucu/guc', istek),
+    kuyruk: () => get<KuyrukAyrintisi>('/api/admin/kuyruk'),
     sunucuModeller: () => get<RouterBilgisi[]>('/api/admin/sunucu/modeller'),
     sunucuModel: (kok: string, model: string, islem: 'yukle' | 'bosalt') =>
       post<{ ok: true; not?: string }>('/api/admin/sunucu/model', { kok, model, islem }),
@@ -243,13 +287,14 @@ export async function streamMessage(
 ): Promise<void> {
   const h = headers(true);
   if (efor) h['x-yonga-efor'] = efor;
-  const res = await fetch(`/api/conversations/${conversationId}/messages`, {
+  const res = await fetch(`${sohbetYolu(conversationId)}/messages`, {
     method: 'POST',
     headers: h,
     body: JSON.stringify({
       content,
       profileId,
       collections,
+      ...(yerelSohbetMi(conversationId) ? { efor } : {}),
       ...(model ? { model } : {}),
       ...(secenek.ekler?.length ? { ekler: secenek.ekler } : {}),
       ...(secenek.yerineGec !== undefined ? { yerineGec: secenek.yerineGec } : {}),
@@ -276,19 +321,33 @@ export async function streamGorsel(
 }
 
 /** Sohbete eklenecek dosyayı yükler (görsel ya da belge; tür dosya adından ve içerikten anlaşılır). */
-export async function uploadEk(veri: Blob, ad: string, conversationId: string | null, signal?: AbortSignal): Promise<EkBilgisi> {
+export function uploadEk(veri: Blob, ad: string, conversationId: string | null, signal?: AbortSignal): Promise<EkBilgisi> {
+  return yukle(`/api/ekler?ad=${encodeURIComponent(ad)}${conversationId ? `&sohbet=${encodeURIComponent(conversationId)}` : ''}`, veri, signal);
+}
+
+async function yukle<T>(url: string, veri: Blob, signal?: AbortSignal): Promise<T> {
   const h = headers(false);
   h['content-type'] = 'application/octet-stream';
-  const res = await fetch(`/api/ekler?ad=${encodeURIComponent(ad)}${conversationId ? `&sohbet=${encodeURIComponent(conversationId)}` : ''}`, {
+  const res = await fetch(url, {
     method: 'POST',
     headers: h,
     body: veri,
     credentials: 'same-origin',
     signal,
   });
-  const data = (await res.json().catch(() => null)) as (EkBilgisi & { error?: string }) | null;
+  const data = (await res.json().catch(() => null)) as (T & { error?: string }) | null;
   if (!res.ok) throw new ApiError(res.status, data?.error ?? `Yükleme başarısız (HTTP ${res.status})`);
   return data!;
+}
+
+/** Sohbet ekinin ya da üretilen görselin kendisi. */
+export async function ekIcerigi(id: string): Promise<Blob> {
+  const res = await fetch(`/api/ekler/${id}`, { headers: headers(false), credentials: 'same-origin' });
+  if (!res.ok) {
+    const data = (await res.json().catch(() => null)) as { error?: string } | null;
+    throw new ApiError(res.status, data?.error ?? `Dosya alınamadı (HTTP ${res.status})`);
+  }
+  return res.blob();
 }
 
 /** Metni Word (Markdown'dan) ya da Excel (CSV/Markdown tablosundan) dosyasına çevirip indirir. */
@@ -357,6 +416,25 @@ async function readSse<T>(res: Response, onEvent: (ev: T) => void): Promise<void
 const A = '/agent/api';
 
 export const agentApi = {
+  /** Bu bilgisayarda tutulan sohbetler. */
+  sohbetler: () => get<ConversationSummary[]>(`${A}/sohbet`),
+  /** Yeni yerel sohbet; `kopya` Gateway'deki sohbetin `once` kimlikli mesajdan önceki kısmıyla başlatır. */
+  sohbetOlustur: (model: string | null, kopya?: string, once?: number) => post<Conversation>(`${A}/sohbet`, { model, kopya, once }),
+  cliModelleri: () => get<{ ad: string; etiket: string }[]>(`${A}/cli/modeller`),
+  cliListesi: () => get<CliListesi>(`${A}/cli`),
+  cliKaydet: (ad: string, v: Record<string, unknown>) => put<CliListesi>(`${A}/cli/${encodeURIComponent(ad)}`, v),
+  cliSil: (ad: string) => del<CliListesi>(`${A}/cli/${encodeURIComponent(ad)}`),
+  cliYerelModeller: (ad: string) => get<string[]>(`${A}/cli/${encodeURIComponent(ad)}/modeller`),
+  /** Açık kaynakların durumu; `taze` önbelleği atlar. */
+  cliDurumlari: (ad?: string | null, taze = false) => get<CliDurumu[]>(`${A}/cli/durum?${new URLSearchParams({ ...(ad ? { ad } : {}), ...(taze ? { taze: '1' } : {}) })}`),
+  /** Bırakılan ayar dosyasında bulunanlar; hiçbir şey kaydedilmez. */
+  cliAyarOnizle: (dosyalar: CliAyarDosyasi[]) => post<CliOnizleme>(`${A}/cli/ice-aktar/onizle`, { dosyalar }),
+  cliAyarEkle: (v: { dosyalar: CliAyarDosyasi[]; bicim: 'uyarla' | 'dosya'; secilen: string[]; anahtarlar: Record<string, string> }) =>
+    post<CliListesi & { eklenen: string[]; notlar: string[] }>(`${A}/cli/ice-aktar`, v),
+  cliDene: (ad: string, model: string | null) => post<CliDenemesi>(`${A}/cli/${encodeURIComponent(ad)}/dene`, { model }),
+  /** Windows oturumuyla arka planda başlama (yalnızca kurulu kopyada). */
+  baslangic: () => get<{ kurulu: boolean; acilista: boolean }>(`${A}/baslangic`),
+  baslangicAyarla: (acilista: boolean) => put<{ kurulu: boolean; acilista: boolean }>(`${A}/baslangic`, { acilista }),
   /** Yerel ajan yoksa (arayüz Gateway'den açılmışsa) hata fırlatır. */
   async info(): Promise<AgentInfo> {
     const i = await get<AgentInfo | null>(`${A}/info`);
@@ -374,7 +452,17 @@ export const agentApi = {
   sessions: () => get<AgentSessionInfo[]>(`${A}/sessions`),
   create: (root: string, mode: AgentMode) => post<AgentSessionInfo>(`${A}/sessions`, { root, mode }),
   state: (id: string) => get<AgentSessionState>(`${A}/sessions/${id}`),
-  send: (id: string, text: string) => post<{ ok: true }>(`${A}/sessions/${id}/messages`, { text }),
+  send: (id: string, text: string, ekler: string[] = []) => post<{ ok: true }>(`${A}/sessions/${id}/messages`, { text, ...(ekler.length ? { ekler } : {}) }),
+  /** Mesaj eki: dosya bu bilgisayardaki yerel ajana yüklenir, mesajla birlikte proje klasörüne geçer. */
+  ekYukle: (veri: Blob, ad: string, signal?: AbortSignal) => yukle<AgentEkYukleme>(`${A}/ekler?ad=${encodeURIComponent(ad)}`, veri, signal),
+  ekSil: (id: string) => del<{ ok: true }>(`${A}/ekler/${id}`),
+  async ekGorseli(id: string, yol: string): Promise<Blob> {
+    const res = await fetch(`${A}/sessions/${id}/ek?yol=${encodeURIComponent(yol)}`, { headers: headers(false) });
+    if (!res.ok) throw new ApiError(res.status, 'Görsel alınamadı');
+    return res.blob();
+  },
+  /** @ önerileri: klasördeki dosya ve alt klasörler. */
+  dosyaAra: (klasor: string, q: string) => get<DosyaOnerisi[]>(`${A}/dosyalar?klasor=${encodeURIComponent(klasor)}&q=${encodeURIComponent(q)}`),
   stop: (id: string) => post<{ ok: true }>(`${A}/sessions/${id}/stop`),
   setMode: (id: string, mode: AgentMode) => put<AgentSessionInfo>(`${A}/sessions/${id}/mode`, { mode }),
   answer: (id: string, reqId: string, decision: PermissionDecision, note?: string) =>

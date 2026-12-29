@@ -373,7 +373,7 @@ Enter'a basın.
 diskinden kuruyorsanız komut istemine şunu yazın:
 
 ```powershell
-E:\TESLIM\yonga-0.6.2-win32-x64\kur.cmd --model-yolu D:\modeller
+E:\TESLIM\yonga-0.7.0-win32-x64\kur.cmd --model-yolu D:\modeller
 ```
 
 Teslim diskinde küçük modeller yoktur; klasörde onlar da olmalıdır. `modelleri-indir.bat`'ın indirdiği klasörde
@@ -410,14 +410,14 @@ paylaşımına kopyalayın. İçinde şunlar bulunur:
 
 ```
 TESLIM\
-  yonga-0.6.2-win32-x64\                 uygulama (kurulum buradan başlar: kur.cmd)
+  yonga-0.7.0-win32-x64\                 uygulama (kurulum buradan başlar: kur.cmd)
   yonga-motor-…\                         model motoru (yalnızca sunucu ve tek bilgisayar kullanır)
   yonga-modeller-K1.5-…\                 modeller, katman adıyla (yalnızca Yol A)
   yonga-araclar-…\                       derleme ve analiz araçları
   yonga-bagimliliklar-…\                 Visual C++ bileşeni (eklendiyse NVIDIA sürücüsü)
 ```
 
-Kurulumu başlatmak için `yonga-0.6.2-win32-x64\kur.cmd` dosyasına çift tıklayın. Sihirbaz diğer paketleri aynı
+Kurulumu başlatmak için `yonga-0.7.0-win32-x64\kur.cmd` dosyasına çift tıklayın. Sihirbaz diğer paketleri aynı
 klasörde kendisi bulur.
 
 - **Geliştirici bilgisayarları** model ve motor paketlerini kullanmaz. USB diskle götürüyorsanız uygulama, araç ve
@@ -601,7 +601,7 @@ Geliştirici bilgisayarına yalnızca kodlama ajanı ve araçları kurulur. Mode
 
 ### 7.2 Adım adım
 
-1. Teslim diskini (USB ya da ağ paylaşımı) açın ve `yonga-0.6.2-win32-x64\kur.cmd` dosyasına çift tıklayın.
+1. Teslim diskini (USB ya da ağ paylaşımı) açın ve `yonga-0.7.0-win32-x64\kur.cmd` dosyasına çift tıklayın.
 2. Rol sorusunda **3** yazın.
 3. Kurulum klasörü olarak önerileni kabul edin (Enter). Yönetici hakkı gerekmez.
 4. Sunucu adresini yazın, örneğin `http://YONGA-SUNUCU:8780`. Sihirbaz sunucuya bağlanmayı dener:
@@ -619,7 +619,7 @@ Geliştirici bilgisayarına yalnızca kodlama ajanı ve araçları kurulur. Mode
 Aynı işi tek satırda yapmak için (sihirbaz soru sormaz):
 
 ```powershell
-\\YONGA-SUNUCU\paylasim\TESLIM\yonga-0.6.2-win32-x64\kur.cmd --rol istemci --sunucu http://YONGA-SUNUCU:8780 --evet
+\\YONGA-SUNUCU\paylasim\TESLIM\yonga-0.7.0-win32-x64\kur.cmd --rol istemci --sunucu http://YONGA-SUNUCU:8780 --evet
 ```
 
 ### 7.3 Kurulumdan sonra denetim
@@ -639,6 +639,12 @@ nedeni söyler ([§14.1](#141-geliştirici-bilgisayarı-sunucuya-bağlanamıyor)
 
 Başlat menüsünde **Yonga** kısayolu da oluşur. Bu kısayol kodlama ajanının arayüzünü açar. Kullanımı
 [Kullanım Kılavuzu](KULLANIM-KILAVUZU.md#5-kodlama-ajanı)'ndadır.
+
+Kurulum ayrıca, yalnızca o Windows kullanıcısı için:
+
+- Yerel ajanı oturum açılınca arka planda başlatır. İstemiyorsanız kurulumda `--acilis-yok` verin ya da sonradan
+  `yonga-kurulum yerel-ajan kapat` yazın.
+- Web sayfasındaki **Yerel ajanı başlat** düğmesinin çalışması için `yonga:` bağlantısını kaydeder.
 
 ### 7.4 Sunucu adresi değişirse
 
@@ -716,6 +722,23 @@ sekmesinden yükleyin. Bundan sonra herkes sohbette bu belgelere dayanarak soru 
 listesi değişiklikleri, yüklenen belgeler, yönetici işlemleri.
 
 ![Yönetim → Denetim](img/yonetim-denetim.png)
+
+### 8.6 Güç sınırı (isteğe bağlı)
+
+**Yönetim → İzleme** ekranında işlemci ve ekran kartının gücü bir kaydırıcıyla sınırlanabilir
+([Kullanım Kılavuzu §7.1](KULLANIM-KILAVUZU.md#71-kadranlı-izleme-ekranı)). Kapalı başlar; kullanmayacaksanız bir şey yapmanız
+gerekmez.
+
+Sunucu, güvenlik için dar yetkili bir hesapla çalışır. Kaydırıcı "yetki yok" derse sunucuda, yönetici olarak açılmış
+komut isteminde **bir kez** şunu çalıştırın:
+
+```powershell
+C:\Yonga\yonga-kurulum guc-yetkisi
+```
+
+Bu komut "Yonga Guc" adında bir zamanlanmış görev kurar. Görev yalnızca kaydırıcıdan gelen sayıyı aralık denetiminden
+geçirip Windows'un `powercfg` ve NVIDIA'nın `nvidia-smi` aracına verir. Kaldırmak için `guc-yetkisi kaldir` yazın.
+Yonga kaldırılırken güç ayarları eski değerlerine döndürülür.
 
 ## 9. Günlük işletim: başlatma, durdurma, izleme
 
@@ -848,7 +871,7 @@ C:\Yonga\yonga-kurulum modeller-ekle D:\yeni-modeller --katman K1.5
 2. Yönetici olarak açılmış komut isteminde güncelleyin (klasör adı sürüme göre değişir):
 
    ```powershell
-   C:\Yonga\yonga-kurulum guncelle C:\Yonga-Depo\dist\teslim\yonga-0.6.2-win32-x64
+   C:\Yonga\yonga-kurulum guncelle C:\Yonga-Depo\dist\teslim\yonga-0.7.0-win32-x64
    ```
 
 3. Hizmeti yeniden başlatın:
@@ -878,7 +901,17 @@ yonga guncelle
 ```
 
 Yeni sürüm sunucudan alınır, yalnızca değişen dosyalar indirilir. Sunucu yeni bir sürümdeyse `yonga` ve `yonga ui`
-açılışta "Yeni sürüm var" uyarısı gösterir. Açık `yonga ui` pencerelerini güncellemeden sonra kapatıp yeniden açın.
+açılışta "Yeni sürüm var" uyarısı gösterir. Arka planda çalışan yerel ajan, işi bitince yeni sürüme kendisi geçer.
+
+**0.6 sürümlerinden 0.7'ye geçerken bir kez** şunu da yazın. Ajanın terminalsiz açılması (Windows ile başlama, sayfadaki
+**Yerel ajanı başlat** düğmesi) böyle etkinleşir; yönetici hakkı gerekmez:
+
+```powershell
+yonga-kurulum yerel-ajan ac
+```
+
+Eski sohbetleriniz kendiliğinden gelir: bilgisayarın IP adresine kayıtlı geçmiş, o adresten ilk bağlanan istemciye
+devredilir.
 
 ### 11.3 Geri alma
 
@@ -1034,6 +1067,7 @@ Hepsi `C:\Yonga\yonga-kurulum <komut>` biçimindedir. Yönetici gerekenler işar
 | `modeller-kur <paket> [--katman K1.5]` | Model paketini kurar ya da katman değiştirir (Yol A) | ✔ |
 | `modeller-ekle <klasör> [--katman K1.5] [--tasi] [--dene]` | Hazır model dosyalarını ekler (Yol B, yalnızca `modeller-elle` dalında) | ✔ |
 | `parola-sifirla` | Unutulan yönetici parolasını değiştirir | ✔ |
+| `guc-yetkisi [kaldir]` | İzleme ekranındaki güç sınırı için yardımcı görevi kurar / kaldırır ([§8.6](#86-güç-sınırı-isteğe-bağlı)) | ✔ |
 | `dogrula` | Kurulu dosyaların bozulmadığını denetler | |
 | `bagimliliklar` | Windows, Visual C++, NVIDIA sürücüsü, araçlar denetimi | |
 | `kaldir` | Kaydı siler (klasörü siz silersiniz) | ✔ |
@@ -1045,6 +1079,8 @@ Hepsi `C:\Yonga\yonga-kurulum <komut>` biçimindedir. Yönetici gerekenler işar
 | `yonga --surum` | Kurulu sürüm |
 | `yonga modeller` | Sunucudaki modeller (bağlantı denemesi için de kullanılır) |
 | `yonga ui` | Kodlama ajanının arayüzü (Başlat → Yonga ile aynı) |
+| `yonga ui --kapat` | Arka planda çalışan yerel ajanı kapatır |
+| `yonga-kurulum yerel-ajan [durum\|ac\|kapat]` | Ajanın Windows ile birlikte başlaması |
 | `yonga guncelle` | Yeni sürümü sunucudan alır |
 
 ### 15.3 Portlar
@@ -1073,5 +1109,10 @@ C:\Yonga\                         kurulum klasörü (sunucu ve tek bilgisayar)
     motor\yerel-ayar.json         model ayarları (değiştirdiyseniz yedekleyin)
 
 %LOCALAPPDATA%\Programs\Yonga\    geliştirici bilgisayarındaki kurulum
-%USERPROFILE%\.yonga\config.json  geliştirici bilgisayarının sunucu adresi
+%USERPROFILE%\.yonga\             geliştirici bilgisayarının ayarları
+  config.json                     sunucu adresi ve ajan ayarları
+  istemci.json                    istemci anahtarı (sohbet geçmişi buna bağlıdır; silmeyin)
+  cli.json                        Kendi yapay zekâ hizmetiniz, CLI kaynakları ve API anahtarları
+  cli-ayar\                       "Olduğu gibi" kullanılan opencode.json kopyaları
+  sohbetler\                      CLI modelleriyle yapılan yerel sohbetler
 ```

@@ -95,7 +95,7 @@ C:\Yonga-Depo\kur.bat --yalniz-paket
 Sonra **yönetici olarak açılmış** komut isteminde `dist\teslim\` altındaki paketlerle (klasör adları sürüme göre değişir):
 
 ```powershell
-C:\Yonga\yonga-kurulum guncelle C:\Yonga-Depo\dist\teslim\yonga-0.6.1-win32-x64
+C:\Yonga\yonga-kurulum guncelle C:\Yonga-Depo\dist\teslim\yonga-0.7.0-win32-x64
 ```
 
 ```powershell
@@ -367,6 +367,7 @@ siz onaylarsınız. Sonra sırasıyla:
 | `--uyku-acik` / `--uyku-kapat` | Uyku ayarına dokunma / tek bilgisayarda da kapat |
 | `--motor-bekleme-yok` | Ana modelin yüklenmesini bekleme |
 | `--path-yok`, `--kisayol-yok` | PATH'e ekleme / Başlat menüsü kısayolu koyma |
+| `--acilis-yok` | Yerel ajan Windows oturumuyla başlamasın (istemci ve tek rolü) |
 
 Sihirbaz kurulumdan önce Gateway ve motor portlarının boş olduğunu denetler. Başka bir program kullanıyorsa uyarır;
 o zaman `--port` / `--motor-portu` ile başka port verin.
@@ -585,13 +586,42 @@ Kurulumdan sonra kontrol listesi:
 
 **Uzaktan yönetim** web arayüzünden yapılır: Yönetim → **Sunucu** sekmesi.
 
-- GPU: ad, bellek, kullanım, sıcaklık.
-- RAM, disk, çalışma süresi.
+- Donanım, çalışma süresi.
 - Motor tablosu: durum, port, son hata, yeniden başlatma sayısı. Motor ya da Gateway için **Yeniden başlat** (iki adımlı onay).
 - Router'daki modeller: yüklü / boşaltılmış; **Yükle / Boşalt**.
 - Günlük dosyalarının son satırları.
 
 Komutlar denetleyiciye iletilir ve denetim kaydına düşer.
+
+### 3.4 Kadranlı izleme ve güç sınırı
+
+**Yönetim → İzleme** kadranlarının kaynağı:
+
+| Ölçüm | Kaynak |
+|-------|--------|
+| Ekran kartı: kullanım, sıcaklık, güç, VRAM, saat | `nvidia-smi` |
+| İşlemci kullanımı, RAM | İşletim sistemi sayaçları |
+| İşlemci gücü (watt) | Windows "Energy Meter" sayacı (RAPL); yoksa "bildirmiyor" |
+| İşlemci sıcaklığı | Windows ısı bölgesi sayacı, yalnızca değeri gerçekten değişiyorsa. Birçok anakart vermez ya da hep aynı değeri verir; o zaman gösterilmez |
+
+Ölçüm yalnızca ekran açıkken yapılır; bakan kimse kalmayınca 30 saniye sonra durur.
+
+**Güç sınırı** isteğe bağlıdır ve kapalı başlar; kaydırıcı çekilmedikçe hiçbir ayar yazılmaz.
+
+- **İşlemci:** etkin güç planının "en yüksek işlemci durumu" (%30–100). Doğrudan watt sınırı ek sürücü gerektirdiği
+  için sunulmaz. %100'ün altında turbo kapanır.
+- **Ekran kartı:** `nvidia-smi -pl` ile watt, kartın bildirdiği aralıkta. Dizüstü kartlarının çoğu desteklemez.
+- Önceki değerler saklanır; **Sınırı kaldır** ve `yonga-kurulum kaldir` onları geri yazar. Sınır etkinse Gateway her
+  açılışta yeniden uygular (kart sınırı bilgisayar kapanınca kendiliğinden sıfırlanır).
+- Hizmet hesabının (NETWORK SERVICE) yetkisi yetmezse yönetici komut isteminde bir kez:
+
+  ```powershell
+  C:\Yonga\yonga-kurulum guc-yetkisi
+  ```
+
+  "Yonga Guc" görevini kurar. Görev SYSTEM olarak çalışır; `sunucu\guc-istek.json` içindeki sayıları aralık denetiminden
+  geçirip yalnızca `powercfg` ve `nvidia-smi`'yi çağırır. Betik görevin içindedir, hizmet hesabı onu değiştiremez.
+  Kaldırma: `guc-yetkisi kaldir`.
 
 ## 4. Geliştirici bilgisayarı (istemci) kurulumu
 
@@ -614,7 +644,11 @@ Kurulum şunları yapar:
   varsa uyarı verir.
 - Kurulum klasörünü kullanıcı `PATH`'ine ekler. Yalnızca **yeni açılan** pencerelerde geçerlidir; istemiyorsanız
   `--path-yok`.
-- Başlat menüsüne "Yonga" kısayolu (`yonga ui`) ekler; istemiyorsanız `--kisayol-yok`.
+- Başlat menüsüne "Yonga" kısayolu (`yonga ui --arka`) ekler; istemiyorsanız `--kisayol-yok`.
+- Yerel ajanın terminalsiz açılması için, yalnızca bu Windows kullanıcısına: Başlangıç klasörüne "Yonga yerel ajan"
+  kısayolu (`--acilis-yok` ile konmaz) ve web sayfasındaki "Yerel ajanı başlat" düğmesi için `yonga:` bağlantısı
+  (`HKCU\Software\Classes\yonga`; adresteki metin komuta geçmez). Durum ve değiştirme:
+  `yonga-kurulum yerel-ajan [durum|ac|kapat]`. `kaldir` üçünü de siler.
 - Gateway adresini `%USERPROFILE%\.yonga\config.json` → `sunucu` alanına yazar. Diğer ayarlara dokunmaz.
 
 VC++ çalışma zamanı eksikse yönetici izni olmadan kurulamaz. O zaman bir yönetici
@@ -684,7 +718,10 @@ yonga guncelle
 - Yalnızca değişen dosyalar indirilir. İmza ve özetler yine istemcinin kendi anahtarıyla doğrulanır. Gateway'deki bir
   dosya değiştirilmişse istemci reddeder ve etkin sürüme dokunmaz.
 - `yonga ui` ana sayfası ve `yonga` açılışı, Gateway daha yeni bir sürümdeyse "Yeni sürüm var" uyarısı gösterir.
-- Açık `yonga ui` pencereleri eski sürümle çalışmaya devam eder; kapatıp yeniden açın.
+- Arka planda çalışan yerel ajan, boşta kalınca yeni sürüme kendisi geçer. Terminalde açılmış `yonga ui` eski sürümle
+  çalışmaya devam eder; kapatıp yeniden açın.
+- 0.6'dan 0.7'ye geçen kurulumda bir kez `yonga-kurulum yerel-ajan ac` çalıştırın; `guncelle` Windows'a kısayol ya da
+  bağlantı eklemez.
 - Gateway yerine paket klasörü de verilebilir: `yonga guncelle \\sunucu\paylasim\yonga-0.5.1-win32-x64`.
 - Araç paketi güncellemesi: `yonga-kurulum araclar-kur <paket>` (§9).
 
@@ -858,6 +895,9 @@ Diğer komutlar aynı biçimde çalışır, ör.
 | Efor değişince yanıt geç geliyor | Ana ↔ derin model geçişi (tek model sığan katmanlarda beklenir); MODEL-AYARI.md §3 |
 | `yonga` komutu bulunamıyor | Kurulumdan önce açılmış pencere; yeni pencere açın. PATH'e eklenmediyse tam yol: `%LOCALAPPDATA%\Programs\Yonga\yonga` |
 | Yönetici parolası unutuldu | Sunucuda, yönetici komut isteminde `yonga-kurulum parola-sifirla` |
+| İzleme'de güç kaydırıcısı "yetki yok" diyor | Hizmet hesabı güç ayarını değiştiremiyor. Yönetici komut isteminde bir kez `yonga-kurulum guc-yetkisi` (§3.4) |
+| İzleme'de işlemci sıcaklığı "bildirmiyor" | Anakart Windows'a sıcaklık vermiyor ya da değer hiç değişmiyor; ek sürücü gerektiği için ölçülmez |
+| "Yerel ajanı başlat" düğmesi bir şey yapmıyor | `yonga-kurulum yerel-ajan durum`; "kayıtlı değil" ise `yerel-ajan ac` |
 | Gateway başlamıyor | `yonga-kurulum durum`, sonra `sunucu\gunluk\gateway-<tarih>.log`. Port başka bir programdaysa `gateway.config.json` → `port`, sonra `hizmet-kur` (güvenlik duvarı kuralı yeni portla yenilenir) |
 | Diğer bilgisayarlar Gateway'e ulaşamıyor | Güvenlik duvarı kuralı (`hizmet-kur`; hizmetsiz kurulumda kural eklenmez), Yönetim → Erişim'deki IP listesi. `yonga modeller` nedeni ayırt eder: "erişimi reddetti" (IP listesi), "ulaşılamıyor (… ECONNREFUSED)" (sunucu kapalı / yanlış port), "ulaşılamıyor (… zaman aşımı)" (güvenlik duvarı / ağ) |
 | Sunucu bir süre sonra yanıt vermiyor | Uyku açık kalmış olabilir: `powercfg /q`; §3.3 |

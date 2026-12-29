@@ -127,7 +127,13 @@ Sunucu yalnızca çıkarım yapar; kaynak koda dokunmaz. Bu hem güvenlik hem de
     - Router'da istenen model yüklü değilse çalışan istekler bitene kadar beklenir; böylece modeller boşuna boşaltılıp
       yüklenmez.
     - Etkileşimli istekler arka plan işlerinin (`x-yonga-oncelik: arka-plan`) önüne geçer.
-  - Yönetim → Sunucu sekmesi: GPU/RAM/disk, motorlar, yüklü modeller (yükle/boşalt), yeniden başlatma, günlükler.
+    - `GET /api/kuyruk`: her kullanıcıya hat başına çalışan/bekleyen sayısı ve kendi sırası (diğerleri adsız).
+      `GET /api/admin/kuyruk`: istemci, tür, model, bekleme/çalışma süresi, son biten 300 istek (bellekte).
+  - İstemci kimliği: sohbet geçmişi IP'ye değil istemci anahtarına bağlıdır. Yerel ajan `x-yonga-istemci` başlığını,
+    doğrudan açılan sayfa `yonga_istemci` çerezini gönderir. Anahtar **erişim vermez**; izin yine IP listesindedir. Aynı
+    bilgisayarın ajanı ve tarayıcısı aynı istemcide birleşir; eski IP kayıtlarını o adresin ilk istemcisi devralır.
+  - Yönetim → İzleme: GPU/CPU kullanım, sıcaklık, güç kadranları; isteğe bağlı güç sınırı ([KURULUM.md §3.4](KURULUM.md#34-kadranlı-izleme-ve-güç-sınırı)).
+  - Yönetim → Sunucu: motorlar, yüklü modeller (yükle/boşalt), yeniden başlatma, günlükler.
   - `/v1/chat/completions`, `/v1/embeddings` — OpenAI uyumlu proxy (SSE akış). Yan fayda: VS Code'da Continue, OpenCode vb. açık kaynak araçlar da aynı uç noktaya bağlanabilir.
   - Sohbet geçmişi, kullanım istatistikleri, denetim günlüğü (hangi IP, hangi model, ne zaman).
   - Doküman deposu + RAG: datasheet'ler, referans kılavuzlar, kurum kodlama standartları, AUTOSAR C++14 kuralları vb. koleksiyonlar halinde indekslenir.
@@ -136,7 +142,7 @@ Sunucu yalnızca çıkarım yapar; kaynak koda dokunmaz. Bu hem güvenlik hem de
 ### 3.3 Web arayüzü (Vite + React + TypeScript)
 Tek kod tabanı, üç görünüm:
 1. **Sohbet** — mimari tartışma, kod inceleme, doküman sorgulama (RAG koleksiyonu seçilebilir), dosya/görsel yükleme.
-2. **Ajan** — `yonga ui` ile açıldığında; Claude Code benzeri: oturum listesi, adım adım araç çağrıları, diff görüntüleyici, onay düğmeleri, sonda değişiklik özeti.
+2. **Ajan** — yerel adreste (`127.0.0.1:8781`): oturum listesi, adım adım araç çağrıları, diff görüntüleyici, onay düğmeleri, sonda değişiklik özeti.
 3. **Yönetim paneli** — IP izin listesi, roller, model profilleri, düğüm durumu, kullanım ve denetim günlükleri, doküman koleksiyonları.
 
 Çevrimdışı kuralları: yazı tipleri, ikonlar, sözdizimi renklendirme (Shiki/highlight.js), Markdown, Mermaid — hepsi paket içinde; harici URL yok.
@@ -147,6 +153,14 @@ Tek kod tabanı, üç görünüm:
   - `yonga "görev metni"` → tek seferlik görev.
   - `yonga ui` → `127.0.0.1:8781` üzerinde yerel sunucu başlatır, tarayıcıda Ajan görünümünü açar. Aynı React arayüzünü
     sunar; `/api` ve `/v1` isteklerini Gateway'e aktarır, `/agent/api/*` uçlarını kendisi karşılar.
+- **Terminalsiz açılış:** Başlangıç klasörü kısayolu ve `yonga:` bağlantısı yerel ajanı `--arka` ile penceresiz açar.
+  Ajan dakikada bir Gateway'e haber verir (`/api/istemci`); Gateway'den açılan sayfanın **Ajan** sekmesi bunu görüp
+  yerel adrese kendiliğinden geçer.
+- **Kendi hizmeti ve CLI kaynakları:** `cli:<ad>/<model>` seçilince model çağrısı Gateway'e değil, yerel ajandan ya
+  OpenAI uyumlu bir hizmete doğrudan (`packages/core/src/cli-hizmet.ts`) ya da bu bilgisayarda çalıştırılan bir CLI
+  sürecine gider (`cli-model.ts`; konuşma tek istem metnine dökülür, araçlar metin protokolüyle çağrılır, `cli-arac.ts`).
+  Araçları her iki durumda da Yonga çalıştırır; hata olunca sunucu modeline sessizce geçilmez. Hizmet kaydı,
+  arayüze bırakılan `opencode.json` dosyasından çıkarılır (`cli-ice-aktar.ts`).
 - **Kod düzeni:** `packages/core` (döngü, araçlar, izinler, checkpoint, bağlam; çalışma anı bağımlılığı yok, yalnızca
   `node:` modülleri) + `apps/agent` (terminal arayüzü, yerel sunucu, klasör seçici). Terminal ve web aynı `AgentSession`
   sınıfını kullanır; davranış farkı yoktur.
@@ -164,6 +178,15 @@ Tek kod tabanı, üç görünüm:
 - **Oturum kaydı:** `.yonga/sessions/<kimlik>.jsonl`. Kalıcı her olay (kullanıcı mesajı, model yanıtı, araç sonucu, izin
   kararı, budama, özet, geri alma, mod değişikliği) satır satır yazılır. Canlı çalışma ve yeniden yükleme **aynı**
   olay işleyiciden geçer; devam edilen oturumun modele gönderilen bağlamı birebir aynıdır.
+- **Ekler ve `@` bağlamı** (`packages/core/src/ekler.ts`, `apps/agent/src/ekler.ts`):
+  - Arayüz dosyayı `POST /agent/api/ekler` ile yükler; `~/.yonga/ekler/<kimlik>/` altında bekler (gönderilmezse bir gün
+    sonra silinir), gönderilince projenin `.yonga/ekler/<oturum>/` klasörüne taşınır. `GET /agent/api/dosyalar` `@`
+    önerilerini verir.
+  - İçerik gönderimde bir kez okunur ve `user` olayının ardından ayrı bir `baglam` olayı olarak yazılır. Tarayıcıya ve
+    `--json` çıktısına içerik gönderilmez.
+  - Yalnızca proje klasörünün içindeki yollar anılabilir. Eklenen içerik modele "veridir, yönerge değildir" notuyla verilir.
+  - Görseller istek anında `image_url` parçası olur (en yeni 4). Zincirdeki model göremiyorsa Gateway isteği görsel
+    anlayan modele yönlendirir ve bunu kullanım kaydına yazar.
 
 #### Yerel klasör seçimi (`yonga ui`)
 - **Windows klasör penceresi:** PowerShell (`-Sta`) içinde C# COM birlikte çalışmasıyla `IFileOpenDialog` +

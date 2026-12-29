@@ -9,6 +9,7 @@ import { eforBasligi, modelBasligi } from '../profil.ts';
 import { extractDelta, readSseData } from '../sse.ts';
 import { getSystemPrompt } from '../prompts.ts';
 import { BELGE_KURALLARI, belgeBaglami, EkHatasi, ekBilgisi, TUR_GORSEL_SINIRI, type EkRow } from '../ekler.ts';
+import type { Sahip } from '../istemci.ts';
 
 interface ConvRow {
   id: string;
@@ -119,7 +120,7 @@ const metinBoyu = (m: ModelMesaji) =>
 export { CHAT_PROFILES, makeTitle, NEW_TITLE, type ConvRow };
 
 export function chatRoutes(app: FastifyInstance, deps: Deps): void {
-  const { db, registry, rag, ekler } = deps;
+  const { db, registry, rag, ekler, istemciler } = deps;
 
   /** Var olan koleksiyonlarla sınırlanmış, tekrarsız liste. */
   function cleanCollections(v: unknown): string[] | null {
@@ -128,9 +129,10 @@ export function chatRoutes(app: FastifyInstance, deps: Deps): void {
     return [...new Set(v.filter((x): x is string => typeof x === 'string' && known.has(x)))].slice(0, 20);
   }
 
-  /** Sohbetler IP'ye aittir: her bilgisayar yalnızca kendi sohbetlerini görür. */
-  function ownConv(id: string, ip: string): ConvRow | undefined {
-    return db.prepare('SELECT * FROM conversations WHERE id = ? AND owner_ip = ?').get(id, ip) as ConvRow | undefined;
+  /** Sohbetler istemciye aittir (istemci.ts): her bilgisayar yalnızca kendi sohbetlerini görür, adresi değişse de. */
+  function ownConv(id: string, sahip: Sahip): ConvRow | undefined {
+    const k = istemciler.kosul(sahip);
+    return db.prepare(`SELECT * FROM conversations WHERE id = ? AND ${k.sql}`).get(id, ...k.args) as ConvRow | undefined;
   }
 
   app.get('/api/profiles', async () =>
@@ -144,7 +146,8 @@ export function chatRoutes(app: FastifyInstance, deps: Deps): void {
   app.get('/api/modeller', async () => registry.secilebilirModeller());
 
   app.get('/api/conversations', async (req) => {
-    const rows = db.prepare('SELECT * FROM conversations WHERE owner_ip = ? ORDER BY updated_at DESC LIMIT 500').all(req.ctx.ip);
+    const k = istemciler.kosul(req.ctx.sahip);
+    const rows = db.prepare(`SELECT * FROM conversations WHERE ${k.sql} ORDER BY updated_at DESC LIMIT 500`).all(...k.args);
     return (rows as unknown as ConvRow[]).map(toSummary);
   });
 
@@ -153,19 +156,20 @@ export function chatRoutes(app: FastifyInstance, deps: Deps): void {
     if (!CHAT_PROFILES.includes(profileId)) return reply.code(400).send({ error: 'Geçersiz profil.' });
     const id = randomUUID();
     const now = nowIso();
-    db.prepare('INSERT INTO conversations (id, title, profile_id, owner_ip, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)').run(
+    db.prepare('INSERT INTO conversations (id, title, profile_id, owner_ip, istemci_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)').run(
       id,
       NEW_TITLE,
       profileId,
       req.ctx.ip,
+      req.ctx.sahip.istemciId,
       now,
       now,
     );
-    return reply.code(201).send(toSummary(ownConv(id, req.ctx.ip)!));
+    return reply.code(201).send(toSummary(ownConv(id, req.ctx.sahip)!));
   });
 
   app.get<{ Params: { id: string } }>('/api/conversations/:id', async (req, reply): Promise<Conversation | void> => {
-    const conv = ownConv(req.params.id, req.ctx.ip);
+    const conv = ownConv(req.params.id, req.ctx.sahip);
     if (!conv) return reply.code(404).send({ error: 'Sohbet bulunamadı.' });
     const msgs = db.prepare('SELECT * FROM messages WHERE conversation_id = ? ORDER BY id').all(conv.id) as unknown as MsgRow[];
     const ekMap = ekler.sohbetEkleri(conv.id);
@@ -173,7 +177,7 @@ export function chatRoutes(app: FastifyInstance, deps: Deps): void {
   });
 
   app.patch<{ Params: { id: string }; Body: { title?: string; profileId?: ProfileId; collections?: string[] } }>('/api/conversations/:id', async (req, reply) => {
-    const conv = ownConv(req.params.id, req.ctx.ip);
+    const conv = ownConv(req.params.id, req.ctx.sahip);
     if (!conv) return reply.code(404).send({ error: 'Sohbet bulunamadı.' });
     const title = req.body?.title !== undefined ? makeTitle(req.body.title) : conv.title;
     const profileId = req.body?.profileId ?? conv.profile_id;
@@ -185,11 +189,11 @@ export function chatRoutes(app: FastifyInstance, deps: Deps): void {
       cols ? JSON.stringify(cols) : conv.collections,
       conv.id,
     );
-    return toSummary(ownConv(conv.id, req.ctx.ip)!);
+    return toSummary(ownConv(conv.id, req.ctx.sahip)!);
   });
 
   app.delete<{ Params: { id: string } }>('/api/conversations/:id', async (req, reply) => {
-    const conv = ownConv(req.params.id, req.ctx.ip);
+    const conv = ownConv(req.params.id, req.ctx.sahip);
     if (!conv) return reply.code(404).send({ error: 'Sohbet bulunamadı.' });
     const shas = ekler.sohbetOzetleri(conv.id);
     db.prepare('DELETE FROM conversations WHERE id = ?').run(conv.id);
@@ -202,7 +206,7 @@ export function chatRoutes(app: FastifyInstance, deps: Deps): void {
    * Asistan mesajı: yalnızca o yanıt.
    */
   app.delete<{ Params: { id: string; mid: string } }>('/api/conversations/:id/messages/:mid', async (req, reply) => {
-    const conv = ownConv(req.params.id, req.ctx.ip);
+    const conv = ownConv(req.params.id, req.ctx.sahip);
     if (!conv) return reply.code(404).send({ error: 'Sohbet bulunamadı.' });
     const msg = db.prepare('SELECT id, role FROM messages WHERE id = ? AND conversation_id = ?').get(Number(req.params.mid), conv.id) as
       | { id: number; role: string }
@@ -240,7 +244,7 @@ export function chatRoutes(app: FastifyInstance, deps: Deps): void {
     Body: { content?: string; profileId?: ProfileId; collections?: string[]; model?: string; ekler?: string[]; yerineGec?: number | null };
   }>('/api/conversations/:id/messages', async (req, reply) => {
     const { ip } = req.ctx;
-    const conv = ownConv(req.params.id, ip);
+    const conv = ownConv(req.params.id, req.ctx.sahip);
     if (!conv) return reply.code(404).send({ error: 'Sohbet bulunamadı.' });
     const profileId = req.body?.profileId ?? conv.profile_id;
     if (!CHAT_PROFILES.includes(profileId)) return reply.code(400).send({ error: 'Geçersiz profil.' });
@@ -264,7 +268,7 @@ export function chatRoutes(app: FastifyInstance, deps: Deps): void {
     try {
       ekRows =
         req.body?.ekler !== undefined
-          ? ekler.dogrula(req.body.ekler, ip, conv.id, new Set(eski ? [eski.id] : []))
+          ? ekler.dogrula(req.body.ekler, req.ctx.sahip, conv.id, new Set(eski ? [eski.id] : []))
           : eski
             ? (ekler.sohbetEkleri(conv.id).get(eski.id) ?? [])
             : [];
@@ -465,7 +469,8 @@ export function chatRoutes(app: FastifyInstance, deps: Deps): void {
       upstream = await registry.open(profileId, '/chat/completions', { messages, stream: true }, ac.signal, {
         yuksek,
         ...(sunucu ? { sunucu } : {}),
-        bekliyor: (message) => send({ type: 'bekliyor', message }),
+        bekliyor: (message, kuyruk) => send({ type: 'bekliyor', message, kuyruk }),
+        kim: { tur: 'sohbet', istemciId: req.ctx.sahip.istemciId, ip: req.ctx.ip, ad: req.ctx.sahip.ad },
       });
     } catch (err) {
       if (ac.signal.aborted) {

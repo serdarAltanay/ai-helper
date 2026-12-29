@@ -5,10 +5,11 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Fastify, { type FastifyInstance } from 'fastify';
 import fastifyStatic from '@fastify/static';
-import type { Me, Role } from '@yonga/protocol';
+import type { IstemciBilgisi, Me, Role } from '@yonga/protocol';
 import type { GatewayConfig } from './config.ts';
 import { openDb, nowIso } from './db.ts';
-import { AccessControl, adminTokenOf, deniedHtml, isAdminPasswordSet, isAdminSessionValid } from './security.ts';
+import { AccessControl, adminTokenOf, deniedHtml, isAdminPasswordSet, isAdminSessionValid, parseCookies } from './security.ts';
+import { ISTEMCI_AD_BASLIGI, ISTEMCI_BASLIGI, ISTEMCI_CEREZI, istemciCerezi, IstemciDeposu, temizAd, type Sahip } from './istemci.ts';
 import { BackendRegistry } from './backends.ts';
 import { auditDenied, pruneAudit } from './audit.ts';
 import { isLoopback, normalizeIp } from './ip.ts';
@@ -16,6 +17,7 @@ import { adminRoutes } from './routes/admin.ts';
 import { chatRoutes } from './routes/chat.ts';
 import { openaiRoutes } from './routes/openai.ts';
 import { ragRoutes } from './routes/rag.ts';
+import { kuyrukRoutes } from './routes/kuyruk.ts';
 import { sunucuRoutes } from './routes/sunucu.ts';
 import { RagService } from './rag.ts';
 import { BackupService } from './backup.ts';
@@ -28,7 +30,7 @@ import type { Deps } from './deps.ts';
 
 declare module 'fastify' {
   interface FastifyRequest {
-    ctx: { ip: string; role: Role };
+    ctx: { ip: string; role: Role; sahip: Sahip };
   }
 }
 
@@ -60,13 +62,14 @@ export async function buildApp(cfg: GatewayConfig, opts: { logger?: boolean; dev
 
   const rag = new RagService(db, registry, cfg.dataDir, (msg) => app.log.info(`[rag] ${msg}`));
   const backups = new BackupService(db, cfg.backupDir, cfg.backupKeepDays, (msg) => app.log.info(`[yedek] ${msg}`));
-  const ekler = new EkDeposu(db, cfg.dataDir);
+  const istemciler = new IstemciDeposu(db);
+  const ekler = new EkDeposu(db, cfg.dataDir, istemciler);
   const gorsel = new GorselUretici(cfg, registry, (msg) => app.log.info(`[gorsel] ${msg}`));
-  const deps: Deps = { db, cfg, access, registry, rag, backups, ekler, gorsel, version: VERSION };
+  const deps: Deps = { db, cfg, access, registry, rag, backups, ekler, gorsel, istemciler, version: VERSION };
 
   if (opts.devSeed) devSeed(deps);
 
-  app.decorateRequest('ctx', null as unknown as { ip: string; role: Role });
+  app.decorateRequest('ctx', null as unknown as { ip: string; role: Role; sahip: Sahip });
 
   // Her istek: IP -> rol. Listede olmayan IP hiçbir uca erişemez.
   app.addHook('onRequest', async (req, reply) => {
@@ -78,11 +81,26 @@ export async function buildApp(cfg: GatewayConfig, opts: { logger?: boolean; dev
       if (wantsHtml) return reply.code(403).type('text/html; charset=utf-8').send(deniedHtml(ip, cfg.appName));
       return reply.code(403).send({ error: `Bu bilgisayarın (${ip}) erişim izni yok. IP adresini yöneticiye iletin.`, ip });
     }
-    req.ctx = { ip, role };
+    // Geçmişin sahibi (istemci anahtarı); yalnızca API isteklerinde gerekir.
+    const api = req.url.startsWith('/api/') || req.url.startsWith('/v1/');
+    const sahip = api
+      ? istemciler.tani(ip, { baslik: baslik(req.headers[ISTEMCI_BASLIGI]), ad: adBasligi(req.headers[ISTEMCI_AD_BASLIGI]), cerez: parseCookies(req.headers.cookie)[ISTEMCI_CEREZI] })
+      : { ip, istemciId: null, ad: null };
+    req.ctx = { ip, role, sahip };
   });
 
-  app.get('/api/me', async (req): Promise<Me> => {
+  app.get('/api/me', async (req, reply): Promise<Me> => {
     const setupRequired = !isAdminPasswordSet(db);
+    // Sayfa doğrudan Gateway'den açıldı (yerel ajan üzerinden değil): tarayıcıya kalıcı istemci anahtarı verilir.
+    if (!req.headers[ISTEMCI_BASLIGI] && /Mozilla\//.test(req.headers['user-agent'] ?? '')) {
+      let anahtar = parseCookies(req.headers.cookie)[ISTEMCI_CEREZI];
+      if (!istemciler.bilinenAnahtar(anahtar)) {
+        const v = istemciler.tarayiciyaVer(req.ctx.ip);
+        anahtar = v.anahtar;
+        req.ctx.sahip = v.sahip;
+      }
+      reply.header('set-cookie', istemciCerezi(anahtar!));
+    }
     return {
       ip: req.ctx.ip,
       role: req.ctx.role,
@@ -93,7 +111,24 @@ export async function buildApp(cfg: GatewayConfig, opts: { logger?: boolean; dev
       },
       appName: cfg.appName,
       version: VERSION,
+      istemci: istemciBilgisi(req.ctx.sahip),
     };
+  });
+
+  const istemciBilgisi = (s: Sahip): IstemciBilgisi => ({ ad: s.ad, ajan: istemciler.ajan(s) });
+
+  /** Bu bilgisayarda yerel ajan çalışıyor mu? Gateway'den açılan sayfa Ajan bölümünü oraya yönlendirir. */
+  app.get('/api/istemci', async (req): Promise<IstemciBilgisi> => istemciBilgisi(req.ctx.sahip));
+
+  /** Yerel ajan açılışta ve dakikada bir haber verir; kapanırken port null gelir. */
+  app.post<{ Body: { port?: unknown; surum?: unknown; sohbet?: unknown } }>('/api/istemci/ajan', async (req, reply) => {
+    const id = req.ctx.sahip.istemciId;
+    if (!req.headers[ISTEMCI_BASLIGI] || id === null) return reply.code(400).send({ error: 'İstemci anahtarı gerekli.' });
+    const port = req.body?.port ?? null;
+    if (port !== null && (typeof port !== 'number' || !Number.isInteger(port) || port < 1 || port > 65535)) return reply.code(400).send({ error: 'Geçersiz port.' });
+    const sohbet = req.body?.sohbet;
+    istemciler.ajanBildir(id, port, temizAd(req.body?.surum) || null, typeof sohbet === 'number' && Number.isInteger(sohbet) && sohbet > 0 ? sohbet : 0);
+    return { ok: true };
   });
 
   app.get('/api/health', async () => ({ ok: true, version: VERSION, time: nowIso() }));
@@ -102,6 +137,7 @@ export async function buildApp(cfg: GatewayConfig, opts: { logger?: boolean; dev
   chatRoutes(app, deps);
   openaiRoutes(app, deps);
   ragRoutes(app, deps);
+  kuyrukRoutes(app, deps);
   sunucuRoutes(app, deps);
   eklerRoutes(app, deps);
   gorselRoutes(app, deps);
@@ -132,9 +168,11 @@ export async function buildApp(cfg: GatewayConfig, opts: { logger?: boolean; dev
       // Gönderilmeden bırakılan ekler de günde bir temizlenir.
       const eski = ekler.temizle();
       if (eski) app.log.info(`${eski} gönderilmemiş ek silindi`);
+      istemciler.temizle();
       auditTimer = setInterval(() => {
         pruneAudit(db, cfg.auditRetentionDays);
         ekler.temizle();
+        istemciler.temizle();
       }, 86_400_000);
       auditTimer.unref();
       registry.start(cfg.healthIntervalSec);
@@ -153,6 +191,19 @@ export async function buildApp(cfg: GatewayConfig, opts: { logger?: boolean; dev
       db.close();
     },
   };
+}
+
+const baslik = (v: string | string[] | undefined): string | undefined => (Array.isArray(v) ? v[0] : v);
+
+/** Bilgisayar adı başlığı yüzde kodlu gelir (ASCII dışı ad olabilir). */
+function adBasligi(v: string | string[] | undefined): string | undefined {
+  const s = baslik(v);
+  if (!s) return undefined;
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    return undefined;
+  }
 }
 
 /** Geliştirme ortamı: model sunucusu tanımlı değilse sahte (mock) sunucuları ekle. */

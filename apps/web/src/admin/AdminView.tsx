@@ -9,6 +9,8 @@ import { ModelsTab } from './ModelsTab.tsx';
 import { AuditTab } from './AuditTab.tsx';
 import { SystemTab } from './SystemTab.tsx';
 import { DocumentsTab } from './DocumentsTab.tsx';
+import { IzlemeTab } from './IzlemeTab.tsx';
+import { KuyrukTab } from './KuyrukTab.tsx';
 import { ServerTab } from './ServerTab.tsx';
 
 interface Props {
@@ -22,6 +24,8 @@ interface Props {
 const TABS: { id: AdminTab; label: string }[] = [
   { id: 'erisim', label: 'Erişim' },
   { id: 'modeller', label: 'Modeller' },
+  { id: 'izleme', label: 'İzleme' },
+  { id: 'kuyruk', label: 'İş kuyruğu' },
   { id: 'sunucu', label: 'Sunucu' },
   { id: 'dokumanlar', label: 'Dokümanlar' },
   { id: 'denetim', label: 'Denetim' },
@@ -55,7 +59,7 @@ export function AdminView({ me, tab, onMeChanged, onProfilesChanged, notify }: P
   return (
     <>
       <div className="topbar" style={{ padding: '0 12px 0 20px' }}>
-        <span className="topbar-title" style={{ marginRight: 12 }}>
+        <span className="topbar-title" style={{ marginRight: 12, flex: 'none' }}>
           Yönetim
         </span>
         <nav className="tabs">
@@ -74,6 +78,8 @@ export function AdminView({ me, tab, onMeChanged, onProfilesChanged, notify }: P
         <div className="page-col">
           {tab === 'erisim' && <AccessTab me={me} notify={notify} />}
           {tab === 'modeller' && <ModelsTab notify={notify} onProfilesChanged={onProfilesChanged} />}
+          {tab === 'izleme' && <IzlemeTab notify={notify} />}
+          {tab === 'kuyruk' && <KuyrukTab />}
           {tab === 'sunucu' && <ServerTab notify={notify} />}
           {tab === 'dokumanlar' && <DocumentsTab notify={notify} />}
           {tab === 'denetim' && <AuditTab notify={notify} />}

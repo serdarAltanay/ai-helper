@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DenetleyiciBilgisi, MotorBilgisi, RouterBilgisi, SunucuDurumu } from '@yonga/protocol';
 import { api } from '../api.ts';
 import { IconRefresh } from '../icons.tsx';
-import { fmtBytes, fmtDateTime, fmtDuration } from '../util.ts';
+import { fmtBytes, fmtDateTime } from '../util.ts';
 import type { Notify } from '../App.tsx';
 
 const MOTOR_DURUM: Record<MotorBilgisi['durum'], string> = {
@@ -27,20 +27,6 @@ const MODEL_DURUM: Record<string, string> = {
   unloaded: 'boşaltılmış',
   sleeping: 'uykuda',
 };
-
-const mib = (n: number) => fmtBytes(n * 1048576);
-
-function Meter({ value, max }: { value: number; max: number }) {
-  const pct = max > 0 ? Math.min(100, Math.round((value / max) * 100)) : 0;
-  return (
-    <span className="meter">
-      <span className="meter-bar" style={{ width: 120 }}>
-        <span className={pct >= 90 ? 'hi' : ''} style={{ width: `${pct}%` }} />
-      </span>
-      <span className="mono">{pct}%</span>
-    </span>
-  );
-}
 
 /** İki adımlı onay: ilk tıklama düğmeyi "onayla"ya çevirir, 3 sn içinde ikinci tıklama uygular. */
 function useArm(): [string | null, (key: string) => boolean] {
@@ -127,60 +113,8 @@ export function ServerTab({ notify }: { notify: Notify }) {
     }
   }
 
-  const s = data?.sistem;
   return (
     <>
-      <section className="section">
-        <div className="section-head">
-          <div>
-            <h2>Donanım</h2>
-            <p>Sunucu bilgisayarın anlık durumu (5 saniyede bir yenilenir). Sunucu monitörsüz çalışırken buradan izlenir.</p>
-          </div>
-        </div>
-        {s && (
-          <div className="panel kv">
-            {s.gpular.length === 0 && (
-              <>
-                <div className="k">GPU</div>
-                <div className="faint">{s.gpuHata ?? 'GPU bulunamadı'}</div>
-              </>
-            )}
-            {s.gpular.map((g, i) => (
-              <GpuRows key={i} i={i} g={g} multi={s.gpular.length > 1} />
-            ))}
-            <div className="k">RAM</div>
-            <div className="row" style={{ gap: 14 }}>
-              <Meter value={s.ramToplamMiB - s.ramBosMiB} max={s.ramToplamMiB} />
-              <span className="mono">
-                {mib(s.ramToplamMiB - s.ramBosMiB)} / {mib(s.ramToplamMiB)}
-              </span>
-            </div>
-            <div className="k">Disk (veri)</div>
-            <div className="row" style={{ gap: 14, minWidth: 0 }}>
-              {s.disk ? (
-                <>
-                  <Meter value={s.disk.toplamMiB - s.disk.bosMiB} max={s.disk.toplamMiB} />
-                  <span className="mono">
-                    {mib(s.disk.bosMiB)} boş / {mib(s.disk.toplamMiB)}
-                  </span>
-                  <span className="mono faint" style={{ fontSize: 12, overflowWrap: 'anywhere' }}>
-                    {s.disk.yol}
-                  </span>
-                </>
-              ) : (
-                <span className="faint">okunamadı</span>
-              )}
-            </div>
-            <div className="k">İşlemci</div>
-            <div className="mono">{s.cpu}</div>
-            <div className="k">Çalışma süresi</div>
-            <div className="mono">
-              sistem {fmtDuration(s.sistemCalismaSn)} · Gateway {fmtDuration(s.gatewayCalismaSn)}
-            </div>
-          </div>
-        )}
-      </section>
-
       <SupervisorSection data={data} armed={armed} busy={busy} onRestart={(h, ad) => void restart(h, ad)} />
 
       <section className="section">
@@ -265,32 +199,6 @@ export function ServerTab({ notify }: { notify: Notify }) {
       </section>
 
       <LogSection data={data} notify={notify} />
-    </>
-  );
-}
-
-function GpuRows({ g, i, multi }: { g: SunucuDurumu['sistem']['gpular'][number]; i: number; multi: boolean }) {
-  return (
-    <>
-      <div className="k">{multi ? `GPU ${i}` : 'GPU'}</div>
-      <div>{g.ad}</div>
-      <div className="k">VRAM</div>
-      <div className="row" style={{ gap: 14 }}>
-        {g.bellekToplamMiB ? (
-          <>
-            <Meter value={g.bellekKullanilanMiB ?? 0} max={g.bellekToplamMiB} />
-            <span className="mono">
-              {mib(g.bellekKullanilanMiB ?? 0)} / {mib(g.bellekToplamMiB)}
-            </span>
-          </>
-        ) : (
-          <span className="faint">—</span>
-        )}
-      </div>
-      <div className="k">Kullanım · sıcaklık</div>
-      <div className="mono">
-        {g.kullanimYuzde !== null ? `%${g.kullanimYuzde}` : '—'} · {g.sicaklikC !== null ? `${g.sicaklikC} °C` : '—'}
-      </div>
     </>
   );
 }

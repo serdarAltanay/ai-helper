@@ -24,16 +24,17 @@ function hata(reply: FastifyReply, err: unknown) {
 }
 
 export function eklerRoutes(app: FastifyInstance, deps: Deps): void {
-  const { db, ekler } = deps;
+  const { db, ekler, istemciler } = deps;
 
   app.post<{ Querystring: { ad?: string; sohbet?: string }; Body: Buffer }>('/api/ekler', { bodyLimit: EK_SINIRI }, async (req, reply) => {
     if (!Buffer.isBuffer(req.body)) return reply.code(415).send({ error: 'Dosya içeriği application/octet-stream olarak gönderilmeli.' });
+    const k = istemciler.kosul(req.ctx.sahip);
     const conv = req.query.sohbet
-      ? (db.prepare('SELECT id FROM conversations WHERE id = ? AND owner_ip = ?').get(req.query.sohbet, req.ctx.ip) as { id: string } | undefined)
+      ? (db.prepare(`SELECT id FROM conversations WHERE id = ? AND ${k.sql}`).get(req.query.sohbet, ...k.args) as { id: string } | undefined)
       : undefined;
     if (req.query.sohbet && !conv) return reply.code(404).send({ error: 'Sohbet bulunamadı.' });
     try {
-      const ek = await ekler.yukle(req.ctx.ip, req.query.ad ?? '', req.body, { conversationId: conv?.id ?? null });
+      const ek = await ekler.yukle(req.ctx.sahip, req.query.ad ?? '', req.body, { conversationId: conv?.id ?? null });
       audit(db, req.ctx.ip, 'sohbet.ek', `${ek.tur}: ${ek.ad} (${ek.boyut} B${ek.sayfa ? `, ${ek.sayfa} sayfa` : ''})`);
       return reply.code(201).send(ek);
     } catch (err) {
@@ -42,7 +43,7 @@ export function eklerRoutes(app: FastifyInstance, deps: Deps): void {
   });
 
   app.get<{ Params: { id: string }; Querystring: { indir?: string } }>('/api/ekler/:id', async (req, reply) => {
-    const r = ekler.sahipli(req.params.id, req.ctx.ip);
+    const r = ekler.sahipli(req.params.id, req.ctx.sahip);
     if (!r) return reply.code(404).send({ error: 'Ek bulunamadı.' });
     let veri: Buffer;
     try {
@@ -61,7 +62,7 @@ export function eklerRoutes(app: FastifyInstance, deps: Deps): void {
   });
 
   app.get<{ Params: { id: string } }>('/api/ekler/:id/metin', async (req, reply) => {
-    const r = ekler.sahipli(req.params.id, req.ctx.ip);
+    const r = ekler.sahipli(req.params.id, req.ctx.sahip);
     if (!r) return reply.code(404).send({ error: 'Ek bulunamadı.' });
     if (r.tur !== 'belge') return reply.code(400).send({ error: 'Görselin metni yok.' });
     const metin = ekler.metin(r);
@@ -69,7 +70,7 @@ export function eklerRoutes(app: FastifyInstance, deps: Deps): void {
   });
 
   app.delete<{ Params: { id: string } }>('/api/ekler/:id', async (req, reply) => {
-    const r = ekler.sahipli(req.params.id, req.ctx.ip);
+    const r = ekler.sahipli(req.params.id, req.ctx.sahip);
     if (!r) return reply.code(404).send({ error: 'Ek bulunamadı.' });
     if (r.message_id !== null) return reply.code(409).send({ error: 'Gönderilmiş mesajın eki silinemez; mesajı silin.' });
     ekler.satirlariSil([r]);

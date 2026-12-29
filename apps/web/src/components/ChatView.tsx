@@ -1,14 +1,15 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { ChatStreamEvent, EkBilgisi, Efor, GorselUretimDurumu, ProfileId } from '@yonga/protocol';
-import { api, ApiError, streamGorsel, streamMessage, uploadEk, type ChatProfile } from '../api.ts';
+import type { ChatStreamEvent, Conversation, EkBilgisi, Efor, GorselUretimDurumu, ProfileId } from '@yonga/protocol';
+import { agentApi, api, ApiError, cliModeliMi, streamGorsel, streamMessage, uploadEk, yerelSohbetMi, type ChatProfile } from '../api.ts';
 import { navigate } from '../router.ts';
 import { Message, type MesajIslemleri, type UiMessage } from './Message.tsx';
 import { Composer } from './Composer.tsx';
+import { CliUyarisi } from './CliUyarisi.tsx';
+import { KuyrukSeridi } from './KuyrukSeridi.tsx';
 import { SourcePicker } from './SourcePicker.tsx';
 import { lastModel, ModelPicker, rememberModel } from './ModelPicker.tsx';
-import { ekHazirla, gorselMi } from '../ekHazirla.ts';
-import { fmtBytes } from '../util.ts';
-import { IconFile, IconImage, IconX } from '../icons.tsx';
+import { useEkler } from './Ekler.tsx';
+import { IconImage } from '../icons.tsx';
 import type { Notify } from '../App.tsx';
 
 const SOURCES_KEY = 'ajan.kaynaklar';
@@ -73,24 +74,6 @@ function eforOf(profileId: ProfileId, efor: Efor | null | undefined): Efor {
   return 'normal';
 }
 
-/** Gönderilmeyi bekleyen ek (yükleniyor ya da yüklendi). */
-interface BekleyenEk {
-  key: string;
-  ad: string;
-  boyut: number;
-  gorsel: boolean;
-  /** Görselin yerel önizlemesi (nesne URL'si). */
-  onizleme: string | null;
-  durum: 'yukleniyor' | 'hazir' | 'hata';
-  ek?: EkBilgisi;
-  hata?: string;
-  /** Tarayıcıdaki dönüştürme notu (ör. WebP → PNG). */
-  not?: string | null;
-  ac: AbortController;
-}
-
-let ekSayaci = 0;
-
 export function ChatView({ conversationId, profiles, onConversationsChanged, notify }: Props) {
   const [title, setTitle] = useState('');
   const [messages, setMessages] = useState<UiMessage[]>([]);
@@ -98,12 +81,14 @@ export function ChatView({ conversationId, profiles, onConversationsChanged, not
   const [model, setModel] = useState<string | null>(lastModel);
   const wanted = eforInfo(efor).profile;
   // Yüksek profili olmayan eski Gateway: sohbet profili + x-yonga-efor: yuksek
+  /** Bu bilgisayarda tutulan sohbet (Gateway'de değil) ve harici CLI modeli. */
+  const yerel = yerelSohbetMi(conversationId);
+  const cli = cliModeliMi(model);
   const profileId: ProfileId = wanted === 'yuksek' && profiles.length > 0 && !profiles.some((p) => p.id === 'yuksek') ? 'sohbet' : wanted;
   const [streaming, setStreaming] = useState(false);
   /** Model sunucusu meşgulken Gateway kuyruğundaki bekleme nedeni (yanıt başlayınca silinir). */
-  const [bekleme, setBekleme] = useState<string | null>(null);
+  const [bekleme, setBekleme] = useState<{ neden: string; sira: string } | null>(null);
   const [collections, setCollections] = useState<string[]>(lastSources);
-  const [ekler, setEkler] = useState<BekleyenEk[]>([]);
   /** Sohbet ya da görsel üretimi. */
   const [mod, setMod] = useState<'sohbet' | 'gorsel'>('sohbet');
   const [gorselDurum, setGorselDurum] = useState<GorselUretimDurumu | null>(null);
@@ -121,17 +106,12 @@ export function ChatView({ conversationId, profiles, onConversationsChanged, not
   const justCreatedRef = useRef<string | null>(null);
   const threadRef = useRef<HTMLDivElement>(null);
   const stickRef = useRef(true);
-  const eklerRef = useRef(ekler);
-  eklerRef.current = ekler;
+  const sohbetRef = useRef(conversationId);
+  sohbetRef.current = conversationId;
+  const ekler = useEkler((veri, ad, signal) => uploadEk(veri, ad, sohbetRef.current, signal), api.deleteEk, notify);
 
-  // Görünüm kapanırsa süren yanıtı durdur (sunucu yarım yanıtı kaydeder); gönderilmemiş ekleri bırak.
-  useEffect(
-    () => () => {
-      abortRef.current?.abort();
-      for (const e of eklerRef.current) ekBirak(e);
-    },
-    [],
-  );
+  // Görünüm kapanırsa süren yanıtı durdur (sunucu yarım yanıtı kaydeder).
+  useEffect(() => () => abortRef.current?.abort(), []);
 
   useEffect(() => {
     let live = true;
@@ -151,15 +131,12 @@ export function ChatView({ conversationId, profiles, onConversationsChanged, not
     }
     abortRef.current?.abort();
     setStreaming(false);
-    // Gönderilmemiş ekler önceki sohbete aitti
-    if (eklerRef.current.length) {
-      for (const e of eklerRef.current) ekBirak(e);
-      setEkler([]);
-    }
+    ekler.birak(); // gönderilmemiş ekler önceki sohbete aitti
     setMod('sohbet');
     if (!conversationId) {
       setMessages([]);
       setTitle('');
+      setModel(lastModel());
       setCollections(lastSources());
       return;
     }
@@ -170,6 +147,9 @@ export function ChatView({ conversationId, profiles, onConversationsChanged, not
         if (cancelled) return;
         setTitle(c.title);
         setEfor(eforOf(c.profileId, c.efor));
+        // Yerel sohbet kendi modeliyle sürer; sunucudaki sohbet CLI'a ancak burada elle seçilirse gider.
+        if (yerelSohbetMi(c.id)) setModel(c.model ?? null);
+        else setModel((m) => (cliModeliMi(m) ? null : m));
         setCollections(c.collections ?? []);
         setMessages(
           c.messages.map((m) => ({
@@ -219,70 +199,25 @@ export function ChatView({ conversationId, profiles, onConversationsChanged, not
     sakla(EFOR_KEY, e);
   }
 
-  // ------------------------------------------------------------ ekler
-
-  function ekBirak(e: BekleyenEk) {
-    e.ac.abort();
-    if (e.onizleme) URL.revokeObjectURL(e.onizleme);
-    if (e.ek) api.deleteEk(e.ek.id).catch(() => {});
-  }
-
-  function ekGuncelle(key: string, d: Partial<BekleyenEk>) {
-    setEkler((es) => es.map((e) => (e.key === key ? { ...e, ...d } : e)));
-  }
-
-  function dosyalarEklendi(files: File[]) {
-    if (mod === 'gorsel') return;
-    const yer = 20 - eklerRef.current.length;
-    if (yer <= 0) {
-      notify('Bir mesaja en çok 20 dosya eklenebilir.', true);
-      return;
-    }
-    if (files.length > yer) notify(`Bir mesaja en çok 20 dosya eklenebilir; ilk ${yer} dosya eklendi.`, true);
-    for (const f of files.slice(0, yer)) {
-      const key = `e${++ekSayaci}`;
-      const gorsel = gorselMi(f);
-      const yeni: BekleyenEk = {
-        key,
-        ad: f.name || 'yapistirilan.png',
-        boyut: f.size,
-        gorsel,
-        onizleme: gorsel ? URL.createObjectURL(f) : null,
-        durum: 'yukleniyor',
-        ac: new AbortController(),
-      };
-      setEkler((es) => [...es, yeni]);
-      void (async () => {
-        try {
-          const h = await ekHazirla(f.name ? f : new File([f], 'yapistirilan.png', { type: f.type }));
-          const ek = await uploadEk(h.veri, h.ad, conversationId, yeni.ac.signal);
-          // Kullanıcı yükleme sürerken eki kaldırdıysa sunucudaki kopyayı da sil
-          if (!eklerRef.current.some((e) => e.key === key)) {
-            api.deleteEk(ek.id).catch(() => {});
-            return;
-          }
-          ekGuncelle(key, { durum: 'hazir', ek, ad: ek.ad, boyut: ek.boyut, not: h.not });
-        } catch (err) {
-          if (yeni.ac.signal.aborted) return;
-          ekGuncelle(key, { durum: 'hata', hata: (err as Error).message });
-        }
-      })();
-    }
-  }
-
-  function ekKaldir(key: string) {
-    const e = eklerRef.current.find((x) => x.key === key);
-    if (e) ekBirak(e);
-    setEkler((es) => es.filter((x) => x.key !== key));
-  }
-
   // ------------------------------------------------------------ akış
 
-  /** Sohbet yoksa oluşturur. */
-  async function sohbetHazirla(): Promise<string | null> {
-    if (conversationId) return conversationId;
+  /**
+   * Sohbet yoksa oluşturur. CLI modeliyle konuşma bu bilgisayarda tutulur: sunucudaki sohbette CLI seçildiyse konuşma
+   * (`once` mesajına kadar) yerel kopyaya alınıp orada sürer, sunucudaki değişmez.
+   */
+  async function sohbetHazirla(yerelde = false, once?: number): Promise<string | null> {
+    if (conversationId && (yerel || !yerelde)) return conversationId;
     try {
-      const id = (await api.createConversation(profileId)).id;
+      const yeni = yerelde ? await agentApi.sohbetOlustur(model, conversationId ?? undefined, once) : await api.createConversation(profileId);
+      const id = yeni.id;
+      if (yerelde && conversationId) {
+        // Ekrandaki mesajlar artık kopyanınkiler: kimlikleri sırayla eşle (düzenle/sil doğru mesaja gitsin).
+        const kimlikler = (yeni as Conversation).messages.map((m) => m.id);
+        setMessages((ms) => {
+          let i = 0;
+          return ms.map((m) => (m.id ? { ...m, id: kimlikler[i++] ?? null } : m));
+        });
+      }
       justCreatedRef.current = id;
       navigate({ name: 'chat', id });
       return id;
@@ -322,6 +257,12 @@ export function ChatView({ conversationId, profiles, onConversationsChanged, not
     // Parçalar birikir, ekrana kare başına en fazla bir kez yansıtılır.
     let content = '';
     let reasoning = '';
+    // Yeni sohbet kenar çubuğunda yanıtın bitmesi beklenmeden görünsün (sıra ve yanıt uzun sürebilir).
+    let listede = false;
+    const listeyiTazele = () => {
+      if (!listede) onConversationsChanged();
+      listede = true;
+    };
     let backend: string | null = null;
     let error: string | undefined;
     let incomplete = false;
@@ -347,9 +288,11 @@ export function ChatView({ conversationId, profiles, onConversationsChanged, not
       await istek((ev) => {
         switch (ev.type) {
           case 'bekliyor':
-            setBekleme(ev.message);
+            listeyiTazele();
+            setBekleme({ neden: ev.message, sira: ev.kuyruk ? `${ev.kuyruk.sira}/${ev.kuyruk.toplam}` : '' });
             break;
           case 'start':
+            listeyiTazele();
             backend = ev.backend;
             kullaniciKimligi(ev.userMessageId);
             setBekleme(null);
@@ -419,21 +362,19 @@ export function ChatView({ conversationId, profiles, onConversationsChanged, not
 
   async function mesajGonder(text: string, yerine: UiMessage | null = null): Promise<boolean> {
     if (streaming) return false;
-    const bekleyen = yerine ? [] : eklerRef.current;
-    if (bekleyen.some((e) => e.durum === 'yukleniyor')) return false;
-    const hazir = bekleyen.filter((e) => e.durum === 'hazir' && e.ek).map((e) => e.ek!);
+    if (!yerine && ekler.yukleniyor) return false;
+    const hazir = yerine ? [] : ekler.hazir;
     if (!text && !hazir.length && !yerine) return false;
-    const id = await sohbetHazirla();
-    if (!id) return false;
-    if (!yerine) {
-      // Gönderilen ekler artık mesajın; hatalı olanlar atılır
-      for (const e of bekleyen) {
-        if (e.onizleme) URL.revokeObjectURL(e.onizleme);
-        if (e.durum !== 'hazir') e.ac.abort();
-      }
-      setEkler([]);
+    if (hazir.length && (cli || yerel)) {
+      notify('Kendi hizmetinizin modeliyle süren sohbete dosya eklenemez. Ekleri kaldırın ya da sunucu modeliyle yeni sohbet açın.', true);
+      return false;
     }
-    const yerineGec = yerine?.id ?? undefined;
+    const kopyalanacak = cli && conversationId !== null && !yerel;
+    const id = await sohbetHazirla(cli, yerine?.id ?? undefined);
+    if (!id) return false;
+    if (kopyalanacak) notify('Sohbet bu bilgisayardaki kopyasında sürüyor; sunucudaki kayıt değişmedi.');
+    if (!yerine) ekler.gonderildi();
+    const yerineGec = kopyalanacak ? undefined : (yerine?.id ?? undefined);
     const ekKimlikleri = hazir.map((e) => e.id);
     await calistir(
       { content: text, ekler: yerine ? (yerine.ekler ?? []) : hazir, gorselIstegi: null },
@@ -535,7 +476,6 @@ export function ChatView({ conversationId, profiles, onConversationsChanged, not
 
   const current = profiles.find((p) => p.id === profileId);
   const gorselModu = mod === 'gorsel';
-  const yukleniyor = ekler.some((e) => e.durum === 'yukleniyor');
   const sonAsistan = [...messages].reverse().find((m) => m.role === 'assistant')?.key;
 
   function gorselModunuDegistir() {
@@ -554,7 +494,7 @@ export function ChatView({ conversationId, profiles, onConversationsChanged, not
       .catch(() => notify('Bu Gateway sürümünde görsel üretimi yok.', true));
   }
 
-  const gorselDugmesi = (
+  const gorselDugmesi = cli || yerel ? null : (
     <button
       type="button"
       className={`btn sm mod-dugmesi${gorselModu ? ' on' : ''}`}
@@ -573,33 +513,12 @@ export function ChatView({ conversationId, profiles, onConversationsChanged, not
     </button>
   );
 
-  const ekSeridi =
-    ekler.length > 0 && !gorselModu ? (
-      <div className="ek-seridi">
-        {ekler.map((e) => (
-          <div key={e.key} className={`ek-kutu${e.durum === 'hata' ? ' hata' : ''}`} title={[e.ad, e.hata, e.not, ...(e.ek?.uyarilar ?? [])].filter(Boolean).join('\n')}>
-            {e.onizleme ? <img src={e.onizleme} alt="" /> : <IconFile />}
-            <span className="ek-kutu-metin">
-              <span className="ek-ad">{e.ad}</span>
-              <span className="ek-bilgi">
-                {e.durum === 'yukleniyor'
-                  ? 'yükleniyor…'
-                  : e.durum === 'hata'
-                    ? e.hata
-                    : [e.ek?.sayfa ? `${e.ek.sayfa} sayfa` : null, fmtBytes(e.boyut), e.not, e.ek?.uyarilar.length ? 'uyarı var' : null]
-                        .filter(Boolean)
-                        .join(' · ')}
-              </span>
-            </span>
-            <button className="ek-kaldir" onClick={() => ekKaldir(e.key)} title="Kaldır" aria-label={`${e.ad} ekini kaldır`}>
-              <IconX size={12} />
-            </button>
-          </div>
-        ))}
-      </div>
-    ) : null;
-
   const composer = (
+    <>
+    <div className="agent-dock kuyruk-dock">
+      <CliUyarisi model={model} />
+      <KuyrukSeridi mesgul={streaming} kapali={cli} />
+    </div>
     <Composer
       controls={
         gorselModu ? (
@@ -621,7 +540,7 @@ export function ChatView({ conversationId, profiles, onConversationsChanged, not
           </>
         ) : (
           <>
-            <div className="segmented" role="radiogroup" aria-label="Efor">
+            <div className="segmented" role="radiogroup" aria-label="Efor" style={cli ? { display: 'none' } : undefined}>
               {EFORLAR.map((e) => {
                 const p = profiles.find((x) => x.id === e.profile) ?? (e.profile === 'yuksek' ? profiles.find((x) => x.id === 'sohbet') : undefined);
                 const ok = p?.available === true;
@@ -641,7 +560,7 @@ export function ChatView({ conversationId, profiles, onConversationsChanged, not
               })}
             </div>
             <ModelPicker value={model} onChange={chooseModel} efor={efor} disabled={streaming} />
-            <SourcePicker selected={collections} onChange={chooseCollections} />
+            {!cli && !yerel && <SourcePicker selected={collections} onChange={chooseCollections} />}
             {gorselDugmesi}
           </>
         )
@@ -651,13 +570,17 @@ export function ChatView({ conversationId, profiles, onConversationsChanged, not
           <span className="faint mono" style={{ fontSize: 11.5 }}>
             {streaming ? 'görsel üretiliyor' : gorselDurum?.mesgul ? 'görsel modeli meşgul: sıraya girer' : ''}
           </span>
+        ) : cli ? (
+          <span className="faint mono" style={{ fontSize: 11.5 }} title="İstek sunucuya uğramaz; sohbet bu bilgisayarda saklanır">
+            {conversationId && !yerel ? 'gönderince yerel kopyada sürer' : 'kendi hizmetinizden yanıtlanır'}
+          </span>
         ) : profiles.length > 0 && !current?.available ? (
           <span className="err-text mono" style={{ fontSize: 11.5 }}>
             model sunucusu yok
           </span>
         ) : streaming && bekleme ? (
-          <span className="faint mono" style={{ fontSize: 11.5 }} title={bekleme}>
-            sırada · {bekleme}
+          <span className="faint mono" style={{ fontSize: 11.5 }} title={bekleme.neden}>
+            sırada {bekleme.sira}
           </span>
         ) : (
           efor === 'derin' && (
@@ -667,26 +590,31 @@ export function ChatView({ conversationId, profiles, onConversationsChanged, not
           )
         )
       }
-      disabled={gorselModu ? !gorselDurum?.kullanilabilir : profiles.length > 0 && !current?.available}
+      disabled={gorselModu ? !gorselDurum?.kullanilabilir : !cli && profiles.length > 0 && !current?.available}
       placeholder={
         gorselModu
           ? 'Oluşturulacak görseli tarif edin (Türkçe yazabilirsiniz): konu, ortam, ışık, üslup…'
-          : 'Soru sorun, kod yapıştırın, dosya ya da görsel ekleyin…'
+          : cli || yerel
+            ? 'Soru sorun ya da kod yapıştırın…'
+            : 'Soru sorun, kod yapıştırın, dosya ya da görsel ekleyin…'
       }
       hint={
         gorselModu
           ? 'Enter üret · görsel üretimi sırasında dil modeli kısa süre boşaltılabilir'
-          : 'Enter gönder · Shift+Enter yeni satır · dosyayı sürükleyip bırakabilir ya da yapıştırabilirsiniz · yanıtlar kontrol edilmeden üretime alınmamalıdır'
+          : cli || yerel
+            ? 'Enter gönder · Shift+Enter yeni satır · dosya eki, doküman ve görsel üretimi sunucu modellerinde'
+            : 'Enter gönder · Shift+Enter yeni satır · dosyayı sürükleyip bırakabilir ya da yapıştırabilirsiniz · yanıtlar kontrol edilmeden üretime alınmamalıdır'
       }
       streaming={streaming}
       onSend={(t) => (gorselModu ? gorselUret(t) : mesajGonder(t))}
       onStop={() => abortRef.current?.abort()}
       autoFocus
-      onFiles={gorselModu ? undefined : dosyalarEklendi}
-      ekler={ekSeridi}
-      bosGonderilebilir={!gorselModu && ekler.some((e) => e.durum === 'hazir')}
-      bekletme={!gorselModu && yukleniyor ? 'ekler yükleniyor…' : null}
+      onFiles={gorselModu || cli || yerel ? undefined : ekler.ekle}
+      ekler={gorselModu ? null : ekler.serit}
+      bosGonderilebilir={!gorselModu && ekler.hazir.length > 0}
+      bekletme={!gorselModu && ekler.yukleniyor ? 'ekler yükleniyor…' : null}
     />
+    </>
   );
 
   if (!conversationId && messages.length === 0) {
@@ -711,9 +639,16 @@ export function ChatView({ conversationId, profiles, onConversationsChanged, not
       <div className="topbar">
         <span className="topbar-title">{title || 'Sohbet'}</span>
         <span className="grow" />
-        <span className="badge" title={eforInfo(efor).title}>
-          efor: {eforInfo(efor).label.toLocaleLowerCase('tr')}
-        </span>
+        {yerel && (
+          <span className="badge" title="Bu sohbet bu bilgisayarda saklanır, sunucuda yoktur">
+            yerel
+          </span>
+        )}
+        {!cli && (
+          <span className="badge" title={eforInfo(efor).title}>
+            efor: {eforInfo(efor).label.toLocaleLowerCase('tr')}
+          </span>
+        )}
       </div>
       <div
         className="thread"

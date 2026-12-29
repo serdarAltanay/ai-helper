@@ -1,13 +1,16 @@
 import { useEffect, useState } from 'react';
 import type { AgentEffort, AgentInfo, AgentMode } from '@yonga/protocol';
-import { agentApi } from '../../api.ts';
+import { agentApi, cliModeliMi } from '../../api.ts';
+import { CliUyarisi } from '../CliUyarisi.tsx';
 import { navigate } from '../../router.ts';
 import { Composer } from '../Composer.tsx';
+import { useAjanEkleri } from '../Ekler.tsx';
 import { FolderPicker } from './FolderPicker.tsx';
 import { ProjectCard } from './ProjectCard.tsx';
 import { EFFORTS, EffortSwitch, isEffortId, MODES, ModeSwitch } from './parts.tsx';
 import { lastModel, ModelPicker, rememberModel } from '../ModelPicker.tsx';
 import { JobsPanel } from './JobsPanel.tsx';
+import { YerelAjanBekle } from './YerelAjanBekle.tsx';
 import { agentExtra } from './jobs-api.ts';
 import type { Notify } from '../../App.tsx';
 
@@ -71,6 +74,7 @@ export function AgentHome({ status, info, notify, onSessionsChanged }: Props) {
   const [asJob, setAsJob] = useState(false);
   const [jobTime, setJobTime] = useState('12sa');
   const [jobsKey, setJobsKey] = useState(0);
+  const ekler = useAjanEkleri(notify);
 
   function chooseModel(v: string | null) {
     setModel(v);
@@ -93,10 +97,12 @@ export function AgentHome({ status, info, notify, onSessionsChanged }: Props) {
 
   async function start(text: string): Promise<boolean> {
     if (!folder) return false;
+    const ekKimlikleri = ekler.hazir.map((e) => e.id);
     if (asJob) {
       try {
         // Arka plan işinde soru sorulamaz: SOR modu yerine otomatik (plan seçiliyse salt okunur kalır).
-        await agentExtra.startJob(folder, text, effort, mode === 'plan' ? 'plan' : 'otomatik', jobTime, model);
+        await agentExtra.startJob(folder, text, effort, mode === 'plan' ? 'plan' : 'otomatik', jobTime, model, ekKimlikleri);
+        ekler.gonderildi();
         notify('Arka plan işi başlatıldı. Bu pencereyi ya da tarayıcıyı kapatsanız da sürer.');
         setJobsKey((k) => k + 1);
         return true;
@@ -107,7 +113,8 @@ export function AgentHome({ status, info, notify, onSessionsChanged }: Props) {
     }
     try {
       const s = await agentExtra.createSession(folder, mode, effort, model);
-      await agentApi.send(s.id, text);
+      await agentApi.send(s.id, text, ekKimlikleri);
+      ekler.gonderildi();
       onSessionsChanged();
       navigate({ name: 'agentSession', id: s.id });
       return true;
@@ -117,7 +124,7 @@ export function AgentHome({ status, info, notify, onSessionsChanged }: Props) {
     }
   }
 
-  if (status === 'yok' || status === 'anahtar') return <Unavailable status={status} />;
+  if (status === 'yok' || status === 'anahtar') return <YerelAjanBekle status={status} />;
 
   const modeInfo = MODES.find((m) => m.id === mode)!;
   const effortInfo = EFFORTS.find((e) => e.id === effort)!;
@@ -135,10 +142,10 @@ export function AgentHome({ status, info, notify, onSessionsChanged }: Props) {
             <p className="muted">
               Ajan yalnızca seçtiğiniz klasörün içinde dosya okur, değiştirir ve komut çalıştırır. Her turun değişiklikleri geri alınabilir.
             </p>
-            {info && !info.gatewayOk && (
+            {info && !info.gatewayOk && !cliModeliMi(model) && (
               <div className="notice error" style={{ margin: '0 0 14px' }}>
                 Model sunucusuna (Gateway) ulaşılamıyor: <span className="mono">{info.gateway}</span>
-                {info.gatewayError ? ` — ${info.gatewayError}` : ''}. Ajan model olmadan çalışamaz.
+                {info.gatewayError ? ` — ${info.gatewayError}` : ''}. Sunucu modelleri kullanılamaz; <a href="#/bilgisayar">Bu bilgisayar</a> sayfasında ekli bir model hizmeti varsa model seçiciden onu seçebilirsiniz.
               </div>
             )}
             {info?.updateAvailable && (
@@ -149,6 +156,7 @@ export function AgentHome({ status, info, notify, onSessionsChanged }: Props) {
             )}
             <FolderPicker folder={folder} onFolder={chooseFolder} notify={notify} />
             {folder && <ProjectCard key={folder} folder={folder} notify={notify} />}
+            <CliUyarisi model={model} />
             <Composer
               controls={
                 <>
@@ -190,56 +198,17 @@ export function AgentHome({ status, info, notify, onSessionsChanged }: Props) {
               streaming={false}
               onSend={start}
               onStop={() => {}}
+              onFiles={ekler.ekle}
+              ekler={ekler.serit}
+              bosGonderilebilir={ekler.hazir.length > 0}
+              bekletme={ekler.yukleniyor ? 'ekler yükleniyor…' : null}
+              bahset={folder ? (q) => agentApi.dosyaAra(folder, q) : undefined}
               autoFocus
             />
             <JobsPanel notify={notify} refreshKey={jobsKey} />
           </div>
         </div>
       )}
-    </>
-  );
-}
-
-function Unavailable({ status }: { status: 'yok' | 'anahtar' }) {
-  return (
-    <>
-      <div className="topbar">
-        <span className="topbar-title faint">Ajan</span>
-      </div>
-      <div className="empty">
-        <div className="empty-inner" style={{ maxWidth: 620 }}>
-          <h1>{status === 'anahtar' ? 'Yerel ajan anahtarı geçersiz' : 'Ajan bu bilgisayarda çalıştırılır'}</h1>
-          {status === 'anahtar' ? (
-            <p className="muted">
-              Bu sekme yerel ajana bağlandı ancak erişim anahtarı eksik ya da değişmiş. Terminalde <span className="mono">yonga ui</span> komutunu
-              yeniden çalıştırın; açılan adres anahtarı içerir.
-            </p>
-          ) : (
-            <p className="muted">
-              Kod ajanının tarayıcı arayüzü var: proje klasörünü seçer, ajanla sohbet eder, değişiklikleri onaylar ya da geri alırsınız. Ajan
-              dosyalarınıza yalnızca kendi bilgisayarınızda çalışan yerel süreç üzerinden eriştiği için bu arayüz yerel adreste açılır; bu sayfa
-              doğrudan sunucudan açıldığı için yerel klasörlere ulaşamaz.
-            </p>
-          )}
-          <div className="panel panel-pad steps">
-            <div className="step">
-              <span className="step-n mono">1</span>
-              <div>
-                Başlat menüsünden <b>Yonga</b> kısayolunu açın ya da terminalde:
-                <pre className="cmd">yonga ui</pre>
-                <span className="faint">Tarayıcı yerel adreste (127.0.0.1:8781) açılır; klasörü oradan seçersiniz. Sohbet, belgeler ve görseller orada da kullanılabilir.</span>
-              </div>
-            </div>
-            <div className="step">
-              <span className="step-n mono">2</span>
-              <div>
-                Ya da doğrudan proje klasöründe terminalden:
-                <pre className="cmd">cd D:\Projeler\motor-surucu{'\n'}yonga</pre>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
     </>
   );
 }

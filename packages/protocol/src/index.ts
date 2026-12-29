@@ -151,6 +151,16 @@ export interface Me {
   };
   appName: string;
   version: string;
+  /** Eski Gateway'de yoktur. */
+  istemci?: IstemciBilgisi;
+}
+
+/** Bu bilgisayarın istemci kaydı (geçmiş ona aittir) ve üzerinde çalışan yerel ajan. */
+export interface IstemciBilgisi {
+  /** Bilgisayar adı (yerel ajan bildirir); bilinmiyorsa null. */
+  ad: string | null;
+  /** Bu bilgisayarda şu an çalışan yerel ajan (http://127.0.0.1:<port>); yoksa null. */
+  ajan: { port: number; surum: string | null; /** O bilgisayarda saklanan (CLI modelleriyle yapılmış) sohbet sayısı. */ sohbet: number } | null;
 }
 
 export interface ConversationSummary {
@@ -256,7 +266,7 @@ export type ChatStreamEvent =
   | { type: 'done'; messageId: number; title: string }
   | { type: 'error'; message: string }
   /** Model sunucusu meşgul: istek Gateway kuyruğunda bekliyor (start'tan önce, neden değiştikçe). */
-  | { type: 'bekliyor'; message: string }
+  | { type: 'bekliyor'; message: string; kuyruk?: KuyrukSirasi }
   /** Bilgi notu (ör. görsel için görsel destekli model seçildi, belge uzun olduğu için ilgili bölümler verildi). */
   | { type: 'not'; message: string }
   /** Görsel üretiminin aşaması; adım/toplam yalnızca örnekleme sırasında. */
@@ -337,6 +347,129 @@ export interface SunucuSistemi {
   disk: { yol: string; bosMiB: number; toplamMiB: number } | null;
   sistemCalismaSn: number;
   gatewayCalismaSn: number;
+}
+
+/** İsteğin kuyruktaki yeri. */
+export interface KuyrukSirasi {
+  /** 1 = sıradaki ilk istek. */
+  sira: number;
+  /** Aynı model sunucusunda bekleyen istek sayısı. */
+  toplam: number;
+  /** Aynı model sunucusunda şu an çalışan istek sayısı. */
+  calisan: number;
+}
+
+/** 'is': ajanın arka plan işi; 'api': anahtarsız gelen /v1 isteği; 'dokuman': vektörleme ve arama sıralaması. */
+export type IstekTuru = 'sohbet' | 'ajan' | 'is' | 'api' | 'gorsel' | 'dokuman';
+
+/** GET /api/kuyruk: her kullanıcı görebilir; başkalarının istekleri kimliksizdir. */
+export interface KuyrukGorunumu {
+  isler: {
+    id: number;
+    /** Aynı sayı = aynı model sunucusu (tek sıra). */
+    hat: number;
+    durum: 'calisiyor' | 'bekliyor';
+    benim: boolean;
+    tur: IstekTuru;
+    model: string;
+    /** Bekleyenlerde 1'den başlar; çalışanlarda null. */
+    sira: number | null;
+    sn: number;
+    /** Yalnızca kendi bekleyen isteğinde. */
+    neden: string | null;
+  }[];
+}
+
+export interface KuyrukIsi {
+  id: number;
+  durum: 'calisiyor' | 'bekliyor';
+  tur: IstekTuru;
+  oncelik: 'etkilesimli' | 'arka-plan';
+  /** Bilgisayar adı (yerel ajanı olan istemcilerde). */
+  istemci: string | null;
+  ip: string | null;
+  profil: string | null;
+  model: string;
+  sira: number | null;
+  /** Bekleyende geçen bekleme; çalışanda başlamadan önceki bekleme. */
+  beklemeSn: number;
+  sureSn: number | null;
+  neden: string | null;
+}
+
+/** GET /api/admin/kuyruk */
+export interface KuyrukAyrintisi {
+  hatlar: {
+    adres: string;
+    sunucular: { ad: string; model: string; sinir: number; calisan: number; bekleyen: number }[];
+    /** Önce çalışanlar, sonra sırasıyla bekleyenler. */
+    isler: KuyrukIsi[];
+  }[];
+  /** En yeni önce; Gateway yeniden başlayınca sıfırlanır. */
+  gecmis: (Omit<KuyrukIsi, 'durum' | 'sira' | 'neden'> & { bitis: string; sonuc: 'bitti' | 'vazgecildi' })[];
+  /** Son bir saatte biten istekler. */
+  ozet: { adet: number; bekleyen: number; ortBeklemeSn: number; enUzunBeklemeSn: number; ortSureSn: number };
+}
+
+/** nvidia-smi'nin canlı değerleri; sürücünün bildirmediği alanlar null. */
+export interface GpuOlcumu extends GpuBilgisi {
+  uuid: string;
+  gucW: number | null;
+  /** Ayarlanan sınır; değiştirilemeyen kartlarda null. */
+  gucSiniriW: number | null;
+  /** Kartın o an uyguladığı sınır. */
+  gucUygulananW: number | null;
+  gucEnAzW: number | null;
+  gucEnCokW: number | null;
+  gucVarsayilanW: number | null;
+  fanYuzde: number | null;
+  saatMHz: number | null;
+  saatEnCokMHz: number | null;
+}
+
+/** İsteğe bağlı güç sınırı: yönetici kaydırıcıyı çekene kadar `aktif` false'tur ve hiçbir ayar değiştirilmez. */
+export interface GucSiniri {
+  destek: boolean;
+  /** Desteklenmiyorsa nedeni. */
+  neden: string | null;
+  aktif: boolean;
+  deger: number | null;
+  /** Donanımda şu an geçerli değer. */
+  simdiki: number | null;
+  enAz: number;
+  enCok: number;
+  /** Sınır kaldırılınca dönülecek değer. */
+  varsayilan: number;
+  birim: 'W' | '%';
+}
+
+export interface GucDurumu {
+  cpu: GucSiniri;
+  /** GPU uuid → sınır */
+  gpu: Record<string, GucSiniri>;
+}
+
+/** GET /api/admin/sunucu/olcum */
+export interface CanliOlcum {
+  zaman: string;
+  cpu: {
+    ad: string;
+    izlek: number;
+    kullanimYuzde: number | null;
+    /** İşlemci paketinin anlık gücü (RAPL); okunamıyorsa null ve `gucNotu`. */
+    gucW: number | null;
+    gucNotu: string | null;
+    sicaklikC: number | null;
+    sicaklikNotu: string | null;
+  };
+  ramToplamMiB: number;
+  ramBosMiB: number;
+  gpular: GpuOlcumu[];
+  gpuHata: string | null;
+  disk: SunucuSistemi['disk'];
+  sistemCalismaSn: number;
+  gatewayCalismaSn: number;
+  guc: GucDurumu;
 }
 
 export type MotorDurumKodu = 'calisiyor' | 'baslatiliyor' | 'durdu' | 'hata';

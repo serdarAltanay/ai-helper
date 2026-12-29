@@ -29,7 +29,7 @@ export interface Args {
 
 /** Sihirbazın bayrakları (cli.ts VALUE_FLAGS'e eklenir). */
 export const WIZARD_VALUE_FLAGS = ['rol', 'hedef', 'sunucu', 'port', 'hesap', 'motor', 'modeller', 'katman', 'model-klasoru', 'parola-dosyasi', 'ag', 'motor-portu'];
-const WIZARD_BOOL_FLAGS = ['hizmet-yok', 'uyku-acik', 'uyku-kapat', 'motor-bekleme-yok', 'path-yok', 'kisayol-yok', 'evet'];
+const WIZARD_BOOL_FLAGS = ['hizmet-yok', 'uyku-acik', 'uyku-kapat', 'motor-bekleme-yok', 'path-yok', 'kisayol-yok', 'acilis-yok', 'evet'];
 
 export async function ask(q: string, def: string): Promise<string> {
   const rl = createInterface({ input: process.stdin, output: process.stdout });
@@ -207,7 +207,7 @@ export async function installWizard(a: Args, packageDir: string, log: Log): Prom
         log(`UYARI: ${server} adresine şu an ulaşılamıyor (kurulum sürüyor; adres sonra ~/.yonga/config.json'dan düzeltilebilir).`);
       }
     }
-    await install({ packageDir, role, root, server, addPath: !a.has('path-yok'), shortcut: !a.has('kisayol-yok'), log });
+    await install({ packageDir, role, root, server, addPath: !a.has('path-yok'), shortcut: !a.has('kisayol-yok'), acilis: !a.has('acilis-yok'), log });
     return 0;
   }
 
@@ -335,6 +335,7 @@ export async function installWizard(a: Args, packageDir: string, log: Log): Prom
     motorPortu,
     addPath: !a.has('path-yok'),
     shortcut: !a.has('kisayol-yok'),
+    acilis: !a.has('acilis-yok'),
     log,
   });
   return 0;

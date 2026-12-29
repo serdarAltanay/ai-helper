@@ -12,6 +12,7 @@ import { modelBasligi } from '../profil.ts';
 import { BOYUTLAR, GorselHatasi } from '../gorsel-uretim.ts';
 import { makeTitle, NEW_TITLE, type ConvRow } from './chat.ts';
 import type { BackendRegistry, BackendRow } from '../backends.ts';
+import type { IstekKimligi } from '../kuyruk.ts';
 
 const ISTEM_SISTEMI = `You write prompts for a text-to-image model (Z-Image). Turn the user's request (any language, often Turkish) into ONE detailed English prompt.
 - Describe subject, composition, setting, lighting, colors, style and camera/medium in natural sentences (60–120 words).
@@ -20,7 +21,7 @@ const ISTEM_SISTEMI = `You write prompts for a text-to-image model (Z-Image). Tu
 - Output ONLY the prompt. No preface, no quotes around the whole prompt, no lists, no Markdown.`;
 
 /** Tarifi görsel istemine çevirir; dil modeli yoksa ya da hata verirse null (tarif olduğu gibi kullanılır). */
-async function istemIyilestir(registry: BackendRegistry, tarif: string, signal: AbortSignal, sunucu: BackendRow | null): Promise<string | null> {
+async function istemIyilestir(registry: BackendRegistry, tarif: string, signal: AbortSignal, sunucu: BackendRow | null, kim: IstekKimligi): Promise<string | null> {
   const profil: ProfileId | null = (['hizli', 'sohbet'] as const).find((p) => registry.isProfileAvailable(p)) ?? null;
   if (!profil) return null;
   try {
@@ -38,7 +39,7 @@ async function istemIyilestir(registry: BackendRegistry, tarif: string, signal: 
         chat_template_kwargs: { enable_thinking: false },
       },
       AbortSignal.any([signal, AbortSignal.timeout(120_000)]),
-      sunucu ? { sunucu } : {},
+      { ...(sunucu ? { sunucu } : {}), kim },
     );
     try {
       if (!up.response.ok) return null;
@@ -55,13 +56,14 @@ async function istemIyilestir(registry: BackendRegistry, tarif: string, signal: 
 }
 
 export function gorselRoutes(app: FastifyInstance, deps: Deps): void {
-  const { db, registry, ekler, gorsel } = deps;
+  const { db, registry, ekler, gorsel, istemciler } = deps;
 
   app.get('/api/gorsel-uretim', async () => gorsel.durum());
 
   app.post<{ Params: { id: string }; Body: GorselIstegi & { yerineGec?: number | null } }>('/api/conversations/:id/gorsel', async (req, reply) => {
     const { ip } = req.ctx;
-    const conv = db.prepare('SELECT * FROM conversations WHERE id = ? AND owner_ip = ?').get(req.params.id, ip) as ConvRow | undefined;
+    const k = istemciler.kosul(req.ctx.sahip);
+    const conv = db.prepare(`SELECT * FROM conversations WHERE id = ? AND ${k.sql}`).get(req.params.id, ...k.args) as ConvRow | undefined;
     if (!conv) return reply.code(404).send({ error: 'Sohbet bulunamadı.' });
     const durum = gorsel.durum();
     if (!durum.kullanilabilir) return reply.code(503).send({ error: durum.neden ?? 'Görsel üretimi kullanılamıyor.' });
@@ -130,6 +132,7 @@ export function gorselRoutes(app: FastifyInstance, deps: Deps): void {
     };
     send({ type: 'start', userMessageId: userMsgId, backend: durum.model ?? 'görsel' });
 
+    const kim: IstekKimligi = { tur: 'gorsel', istemciId: req.ctx.sahip.istemciId, ip: req.ctx.ip, ad: req.ctx.sahip.ad };
     let modelIstemi = istem;
     let icerik: string;
     let ekId: string | null = null;
@@ -137,13 +140,13 @@ export function gorselRoutes(app: FastifyInstance, deps: Deps): void {
     try {
       if (iyilestir) {
         send({ type: 'gorsel-ilerleme', asama: 'istem', mesaj: 'Tarif görsel istemine çevriliyor…', adim: null, toplam: null });
-        const iyi = await istemIyilestir(registry, istem, ac.signal, sunucu);
+        const iyi = await istemIyilestir(registry, istem, ac.signal, sunucu, kim);
         if (iyi) modelIstemi = iyi;
       }
-      const sonuc = await gorsel.uret({ istem: modelIstemi, genislik: boyut.genislik, yukseklik: boyut.yukseklik, adim, tohum }, ac.signal, (i) =>
+      const sonuc = await gorsel.uret({ istem: modelIstemi, genislik: boyut.genislik, yukseklik: boyut.yukseklik, adim, tohum, kim }, ac.signal, (i) =>
         send({ type: 'gorsel-ilerleme', ...i }),
       );
-      const ek = await ekler.yukle(ip, `gorsel-${new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '')}-${sonuc.tohum}.png`, sonuc.png, {
+      const ek = await ekler.yukle(req.ctx.sahip, `gorsel-${new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '')}-${sonuc.tohum}.png`, sonuc.png, {
         uretilen: true,
         conversationId: conv.id,
       });

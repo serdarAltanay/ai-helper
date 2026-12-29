@@ -7,6 +7,8 @@ import {
   EFFORT_LABEL,
   isEffort,
   listSessionIds,
+  oturumEkKlasoru,
+  cliModelleri,
   selectableModels,
   sessionInfoFromDisk,
   type AgentConfig,
@@ -15,6 +17,7 @@ import {
 } from '@yonga/core';
 import { jsonEventLine, summaryLine } from './json-out.ts';
 import { docsHooks } from './docs.ts';
+import { anmaTamamla, DosyaArama, yoldanEkler } from './ekler.ts';
 import { Home, isMode, newerVersion, projectFolderProblem, VERSION } from './home.ts';
 
 const color = process.stdout.isTTY && !process.env.NO_COLOR;
@@ -196,6 +199,8 @@ export interface CliOptions {
   mode: AgentMode;
   resume: string | null | true;
   once: string | null;
+  /** `--ek` ile verilen dosyalar: ilk mesajla gider. */
+  ekler?: string[];
   showReasoning: boolean;
   /** Başsız makine çıktısı: stdout'a satır başına bir JSON olay, son satır özet (yonga-olcum sözleşmesi). */
   json?: boolean;
@@ -211,7 +216,14 @@ export async function runCli(o: CliOptions): Promise<number> {
     return 2;
   }
   const interactive = process.stdin.isTTY === true;
-  const rl: Interface = createInterface({ input: process.stdin, output: process.stdout, terminal: interactive });
+  const dosyalar = new DosyaArama();
+  const rl: Interface = createInterface({
+    input: process.stdin,
+    output: process.stdout,
+    terminal: interactive,
+    // Tab: @ ile anılan proje dosyasını tamamlar
+    completer: async (satir: string): Promise<[string[], string]> => (satir.includes('@') ? anmaTamamla(satir, await dosyalar.liste(o.root)) : [[], satir]),
+  });
 
   let atLineStart = true;
   let inReasoning = false;
@@ -229,6 +241,12 @@ export async function runCli(o: CliOptions): Promise<number> {
     docs: docsHooks(o.cfg.server),
     emit(ev: AgentEvent) {
       switch (ev.t) {
+        case 'user':
+          for (const e of ev.ekler ?? []) {
+            const ayrinti = [e.kapsam, e.uyari].filter(Boolean).join('; ');
+            console.log((e.uyari ? c.yellow : c.dim)(`  + ${e.yol}${ayrinti ? ` (${ayrinti})` : ''}`));
+          }
+          break;
         case 'assistant_start':
           streaming = true;
           inReasoning = false;
@@ -406,8 +424,20 @@ export async function runCli(o: CliOptions): Promise<number> {
     }
   }
 
+  let ilkEkler = o.ekler ?? [];
   async function turn(text: string): Promise<void> {
-    await session.send(text);
+    let ekler: string[];
+    try {
+      ekler = yoldanEkler(session.root, oturumEkKlasoru(session.id), ilkEkler);
+    } catch (err) {
+      nl();
+      console.error(c.red(`  ${(err as Error).message}`));
+      if (o.once) process.exitCode = 2;
+      ilkEkler = [];
+      return;
+    }
+    ilkEkler = [];
+    await session.send(text, ekler);
   }
 
   if (o.once) {
@@ -416,6 +446,7 @@ export async function runCli(o: CliOptions): Promise<number> {
     console.log(`\n${c.accent('›')} ${o.once}`);
     await turn(o.once);
     rl.close();
+    if (process.exitCode === 2) return 2;
     const last = [...session.events].reverse().find((e) => e.t === 'turn_end');
     return last && last.t === 'turn_end' && last.summary.error ? 1 : 0;
   }
@@ -439,6 +470,7 @@ export async function runCli(o: CliOptions): Promise<number> {
         `  ${c.bold('/yeni')}                    yeni oturum başlat`,
         `  ${c.bold('/cikis')}                   çık`,
         '',
+        c.dim('  Dosyayı mesaja katmak: @src/uart.c, yalnız bazı satırları: @src/uart.c#10-40, klasör listesi: @src/ (Tab tamamlar).'),
         c.dim('  Ctrl+C çalışan ajanı durdurur.'),
       ].join('\n'),
     );
@@ -482,8 +514,10 @@ export async function runCli(o: CliOptions): Promise<number> {
           else console.log(c.dim(`  Şu anki efor: ${EFFORT_LABEL[session.effort]}. Kullanım: /efor hizli|normal|yuksek|derin`));
           break;
         case '/model': {
+          const cli = o.cfg.cliDir ? cliModelleri(o.cfg.cliDir) : [];
           const list = await selectableModels(o.cfg.server).catch(() => null);
           if (!args[0]) {
+            for (const m of cli) console.log(`  ${m.ad === session.model ? '●' : ' '} ${m.ad}  ${c.dim(`${m.etiket} (bu bilgisayar)`)}`);
             if (!list) console.log(c.dim('  Model listesi alınamadı (Gateway eski ya da erişilemiyor).'));
             else
               for (const m of list) {
@@ -494,8 +528,9 @@ export async function runCli(o: CliOptions): Promise<number> {
             break;
           }
           const ad = args[0];
-          if (ad.toLowerCase() !== 'otomatik' && list && !list.some((m) => m.ad === ad)) {
-            console.log(c.dim(`  "${ad}" seçilebilen modeller arasında yok: ${list.map((m) => m.ad).join(', ')}`));
+          const adlar = [...(list ?? []), ...cli].map((m) => m.ad);
+          if (ad.toLowerCase() !== 'otomatik' && (list || ad.startsWith('cli:')) && !adlar.includes(ad)) {
+            console.log(c.dim(`  "${ad}" seçilebilen modeller arasında yok: ${adlar.join(', ')}`));
             break;
           }
           session.setModel(ad);
@@ -599,7 +634,13 @@ async function runJson(o: CliOptions): Promise<number> {
   if (o.effort) session.setEffort(o.effort);
   o.home.indexSession(session.id, session.root);
   process.once('SIGINT', () => session.stop());
-  await session.send(o.once);
+  let ekler: string[];
+  try {
+    ekler = yoldanEkler(session.root, oturumEkKlasoru(session.id), o.ekler ?? []);
+  } catch (err) {
+    return fail((err as Error).message, 2);
+  }
+  await session.send(o.once, ekler);
   const last = [...session.events].reverse().find((e) => e.t === 'turn_end');
   const s = last && last.t === 'turn_end' ? last.summary : null;
   const error = s?.error ?? (s?.stopped ? 'Kullanıcı durdurdu.' : s?.stepLimit ? `Adım sınırına ulaşıldı (${s.steps ?? 0} adım); görev tamamlanmamış olabilir.` : undefined);

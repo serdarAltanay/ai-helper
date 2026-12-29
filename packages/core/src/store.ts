@@ -2,9 +2,10 @@
 //   .yonga/sessions/<id>.jsonl     oturum olayları (satır başına bir JSON)
 //   .yonga/checkpoints/<id>.json   değişiklik öncesi anlık görüntü listesi
 //   .yonga/objects/ab/cdef…        içerik adresli dosya kopyaları (sha256)
+//   .yonga/ekler/<id>/             mesajlara eklenen dosyaların kopyaları (oturum silinince silinir)
 //   .yonga/audit.jsonl             her araç çağrısı
 //   .yonga/.gitignore              "*" — klasörü git'ten gizler, kullanıcının .gitignore'una dokunmaz
-import { appendFileSync, existsSync, mkdirSync, openSync, readFileSync, readSync, closeSync, readdirSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, openSync, readFileSync, readSync, closeSync, readdirSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import path from 'node:path';
 import type { AgentEvent, AgentMode, AgentSessionInfo } from '@yonga/protocol';
@@ -137,6 +138,8 @@ export function deleteSessionFiles(root: string, id: string): void {
   for (const f of [sessionFile(root, id), path.join(root, '.yonga', 'checkpoints', `${id}.json`)]) {
     if (existsSync(f)) unlinkSync(f);
   }
+  // Mesajlara eklenmiş dosyaların kopyaları (id biçimi yukarıda doğrulandı)
+  rmSync(path.join(root, '.yonga', 'ekler', id), { recursive: true, force: true });
 }
 
 export interface AuditRecord {

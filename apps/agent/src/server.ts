@@ -8,10 +8,13 @@
 //  - Host başlığı denetlenir (DNS rebinding'e karşı).
 //  - Her API isteği `x-yonga-anahtar` başlığı ister (anahtar `yonga ui` açılırken adres çubuğuyla iletilir ve
 //    tarayıcıda saklanır). Özel başlık, başka sitelerin tarayıcı üzerinden istek atmasını (CSRF) da engeller.
+//  - Anahtarsız açılan sayfa (yer imi, Gateway'den yönlendirme) anahtarı POST /agent/anahtar ile ister; yalnızca
+//    bağlanan süreç aynı Windows kullanıcısına aitse verilir (istemci.ts ayniKullanici).
 import { createServer, request as httpRequest, type IncomingMessage, type ServerResponse } from 'node:http';
 import { request as httpsRequest } from 'node:https';
 import { timingSafeEqual } from 'node:crypto';
 import { createReadStream, existsSync, statSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import type {
   AgentEffort,
@@ -21,6 +24,7 @@ import type {
   AgentMode,
   AgentSessionInfo,
   AgentSessionState,
+  Conversation,
   FolderInspection,
   JobState,
   PermissionDecision,
@@ -35,14 +39,30 @@ import {
   type AgentConfig,
   type AgentHost,
   type PermissionAnswer,
+  cliModelleri,
+  cliOku,
+  gorselBasligi,
+  ModelError,
+  oturumEkKlasoru,
 } from '@yonga/core';
 import { Home, isMode, newerVersion, projectFolderProblem, VERSION } from './home.ts';
 import { listFolders, pickFolderNative, PickerError } from './folders.ts';
 import { docsHooks } from './docs.ts';
 import { initYongaMd, InitError, inspectFolder } from './inspect.ts';
 import { isActive, jobDir, parseDuration, readJob, readTail, resumeJob, startJob, stopJob } from './isler.ts';
+import { ayniKullanici, istemciBasliklari } from './istemci.ts';
+import { ayarDosyalari, cliDene, cliDurumlari, cliKaydet, cliListesi, cliSil, cliYerelModeller, iceAktar, iceAktarOnizle } from './cli-uclari.ts';
+import { SohbetDeposu, SohbetHatasi } from './sohbet.ts';
+import { DosyaArama, EK_SINIRI, EkDeposu, EkHatasi } from './ekler.ts';
+import { acilistaBaslat, baglantiKur, baslangicDurumu, Install } from '@yonga/kurulum';
 
 const TRANSIENT = new Set<AgentEvent['t']>(['delta', 'reasoning', 'assistant_start', 'usage']);
+
+/** Tarayıcıya giden olay: eklerin modele verilen metni (yüzlerce KB olabilir) ekranda kullanılmaz, gönderilmez. */
+const ekranOlayi = (ev: AgentEvent): AgentEvent => (ev.t === 'baglam' ? { ...ev, metin: '' } : ev);
+
+/** Yalnızca ek gönderilince mesajın metni. */
+const EK_METNI = 'Ekteki dosyaları incele.';
 
 interface Live {
   session: AgentSession;
@@ -62,6 +82,17 @@ export interface UiServerOptions {
   dev: boolean;
   defaultMode: AgentMode;
   defaultEffort: AgentEffort;
+  /** POST /agent/api/kapat gelince (yanıt yazıldıktan sonra) çağrılır. */
+  onKapat?: () => void;
+}
+
+export interface UiServer {
+  url: string;
+  /** Bir ajan turu sürüyor mu? */
+  mesgul: () => boolean;
+  /** Bu bilgisayarda saklanan (CLI modelleriyle yapılmış) sohbet sayısı. */
+  sohbetSayisi: () => number;
+  close: () => void;
 }
 
 class HttpError extends Error {
@@ -90,28 +121,46 @@ function send(res: ServerResponse, status: number, body: unknown): void {
   res.end(data);
 }
 
-async function readJson(req: IncomingMessage): Promise<Record<string, unknown>> {
+async function readBody(req: IncomingMessage, sinir: number): Promise<Buffer> {
   let size = 0;
   const chunks: Buffer[] = [];
   for await (const c of req) {
     size += (c as Buffer).length;
-    if (size > 4 * 1024 * 1024) throw new HttpError(413, 'İstek çok büyük');
+    if (size > sinir) throw new HttpError(413, sinir === EK_SINIRI ? `Dosya çok büyük (en çok ${sinir / 1024 / 1024} MB)` : 'İstek çok büyük');
     chunks.push(c as Buffer);
   }
-  if (!chunks.length) return {};
+  return Buffer.concat(chunks);
+}
+
+async function readJson(req: IncomingMessage): Promise<Record<string, unknown>> {
+  const govde = await readBody(req, 4 * 1024 * 1024);
+  if (!govde.length) return {};
   try {
-    const v = JSON.parse(Buffer.concat(chunks).toString('utf8')) as unknown;
+    const v = JSON.parse(govde.toString('utf8')) as unknown;
     return v && typeof v === 'object' ? (v as Record<string, unknown>) : {};
   } catch {
     throw new HttpError(400, 'Geçersiz JSON');
   }
 }
 
-export function startUiServer(o: UiServerOptions): Promise<{ url: string; close: () => void }> {
+export function startUiServer(o: UiServerOptions): Promise<UiServer> {
   const { home, cfg } = o;
   const live = new Map<string, Live>();
   const tokenBuf = Buffer.from(o.token);
   const allowedHosts = new Set([`127.0.0.1:${o.port}`, `localhost:${o.port}`, `[::1]:${o.port}`]);
+  const istemci = istemciBasliklari(home.istemci());
+  const sohbetler = new SohbetDeposu(home.dir);
+  const ekler = new EkDeposu(home.dir);
+  const arama = new DosyaArama();
+  /** Ek hatalarını (dosya türü, eksik ek) isteğin hatasına çevirir. */
+  const ekIle = <T>(f: () => T): T => {
+    try {
+      return f();
+    } catch (err) {
+      throw err instanceof EkHatasi ? new HttpError(400, err.message) : err;
+    }
+  };
+  const mesgul = () => sohbetler.mesgul || [...live.values()].some((l) => l.session.busy);
 
   // ---------------------------------------------------------- oturumlar
 
@@ -122,7 +171,7 @@ export function startUiServer(o: UiServerOptions): Promise<{ url: string; close:
       emit(ev) {
         const l = getLive();
         if (!l) return;
-        const env: AgentEnvelope = { seq: TRANSIENT.has(ev.t) ? 0 : l.session.events.length, ev };
+        const env: AgentEnvelope = { seq: TRANSIENT.has(ev.t) ? 0 : l.session.events.length, ev: ekranOlayi(ev) };
         for (const fn of l.subs) fn(env);
       },
       askPermission(req, signal) {
@@ -230,7 +279,7 @@ export function startUiServer(o: UiServerOptions): Promise<{ url: string; close:
   function state(l: Live): AgentSessionState {
     return {
       info: { ...l.session.info(), job: l.job ?? jobOfSession(l.session.id), busy: l.session.busy || !!l.job },
-      events: l.session.events.map((ev, i) => ({ seq: i + 1, ev })),
+      events: l.session.events.map((ev, i) => ({ seq: i + 1, ev: ekranOlayi(ev) })),
       partial: l.session.partial ? { ...l.session.partial } : null,
     };
   }
@@ -255,6 +304,24 @@ export function startUiServer(o: UiServerOptions): Promise<{ url: string; close:
     const m = req.method ?? 'GET';
     const seg = p.split('/').filter(Boolean);
 
+    if (m === 'GET' && p === '/durum') return send(res, 200, { surum: VERSION, mesgul: mesgul(), pid: process.pid, kok: Install.current()?.root ?? null });
+    if (m === 'POST' && p === '/kapat') {
+      res.once('finish', () => setTimeout(() => o.onKapat?.(), 50));
+      return send(res, 202, { ok: true });
+    }
+    // Windows oturumuyla arka planda başlama (yalnızca kurulu kopyada).
+    if (p === '/baslangic') {
+      const kok = Install.current()?.root;
+      if (!kok) return send(res, 200, { kurulu: false, acilista: false });
+      if (m === 'PUT') {
+        const ac = (await readJson(req)).acilista === true;
+        const r = acilistaBaslat(kok, ac);
+        if (!r.ok) throw new HttpError(500, `Ayarlanamadı: ${r.out.slice(0, 300)}`);
+        if (ac) baglantiKur(kok);
+      }
+      return send(res, 200, { kurulu: true, acilista: baslangicDurumu(kok).acilista });
+    }
+
     if (m === 'GET' && p === '/info') {
       const g = await gatewayHealth();
       const info: AgentInfo = {
@@ -270,6 +337,93 @@ export function startUiServer(o: UiServerOptions): Promise<{ url: string; close:
         home: home.dir,
       };
       return send(res, 200, info);
+    }
+
+    // ---- harici CLI kaynakları (cli.json)
+    if (seg[0] === 'cli') {
+      if (m === 'GET' && seg.length === 1) return send(res, 200, cliListesi(home.dir));
+      if (m === 'GET' && seg[1] === 'modeller') return send(res, 200, cliModelleri(home.dir));
+      if (m === 'GET' && seg[1] === 'durum' && seg.length === 2) return send(res, 200, await cliDurumlari(home.dir, url.searchParams.get('ad'), url.searchParams.has('taze')));
+      if (m === 'POST' && seg[1] === 'ice-aktar') {
+        const govde = await readJson(req);
+        try {
+          return send(res, 200, seg[2] === 'onizle' ? iceAktarOnizle(home.dir, ayarDosyalari(govde.dosyalar)) : await iceAktar(home.dir, govde));
+        } catch (err) {
+          throw new HttpError(400, (err as Error).message);
+        }
+      }
+      const ad = seg[1] ?? '';
+      const kaynak = cliOku(home.dir).kaynaklar.find((k) => k.ad === ad);
+      if (m === 'PUT' && seg.length === 2) {
+        const govde = await readJson(req);
+        try {
+          return send(res, 200, cliKaydet(home.dir, ad, govde));
+        } catch (err) {
+          throw new HttpError(400, (err as Error).message);
+        }
+      }
+      if (!kaynak) throw new HttpError(404, 'CLI kaynağı bulunamadı');
+      if (m === 'DELETE' && seg.length === 2) return send(res, 200, cliSil(home.dir, ad));
+      if (m === 'GET' && seg[2] === 'modeller') return send(res, 200, await cliYerelModeller(home.dir, kaynak));
+      if (m === 'POST' && seg[2] === 'dene') {
+        const model = (await readJson(req)).model;
+        const ac = new AbortController();
+        res.on('close', () => ac.abort(new Error('iptal')));
+        return send(res, 200, await cliDene(home.dir, kaynak, typeof model === 'string' && model ? model : null, ac.signal));
+      }
+    }
+
+    // ---- bu bilgisayarda tutulan sohbetler (sohbet.ts)
+    if (seg[0] === 'sohbet') {
+      const id = seg[1] ?? '';
+      if (!id) {
+        if (m === 'GET') return send(res, 200, sohbetler.liste());
+        if (m === 'POST') {
+          const body = await readJson(req);
+          const model = typeof body.model === 'string' && body.model ? body.model : null;
+          let kopya: Conversation | null = null;
+          if (typeof body.kopya === 'string') {
+            const r = await fetch(`${cfg.server}/api/conversations/${encodeURIComponent(body.kopya)}`, { headers: istemci, signal: AbortSignal.timeout(10_000) });
+            if (!r.ok) throw new HttpError(502, 'Kopyalanacak sohbet sunucudan alınamadı.');
+            kopya = (await r.json()) as Conversation;
+          }
+          return send(res, 201, sohbetler.olustur(model, kopya, typeof body.once === 'number' ? body.once : null));
+        }
+      }
+      if (seg.length === 2) {
+        if (m === 'GET') return send(res, 200, sohbetler.oku(id));
+        if (m === 'PATCH') return send(res, 200, sohbetler.adlandir(id, String((await readJson(req)).title ?? '')));
+        if (m === 'DELETE') {
+          sohbetler.sil(id);
+          return send(res, 200, { ok: true });
+        }
+      }
+      if (seg[2] === 'messages') {
+        if (m === 'POST') return sohbetler.gonder(req, res, id, await readJson(req), cfg);
+        if (m === 'DELETE') return send(res, 200, { silinen: sohbetler.mesajSil(id, Number(seg[3])) });
+      }
+    }
+
+    // ---- mesaj ekleri ve @ önerileri
+    if (seg[0] === 'ekler') {
+      if (m === 'POST' && seg.length === 1) {
+        const buf = await readBody(req, EK_SINIRI);
+        try {
+          return send(res, 201, await ekler.ekle(url.searchParams.get('ad') ?? 'dosya', buf));
+        } catch (err) {
+          throw err instanceof EkHatasi ? new HttpError(415, err.message) : err;
+        }
+      }
+      if (m === 'DELETE' && seg.length === 2) {
+        ekIle(() => ekler.sil(seg[1]!));
+        return send(res, 200, { ok: true });
+      }
+    }
+    if (m === 'GET' && p === '/dosyalar') {
+      const dir = url.searchParams.get('klasor') ?? '';
+      const problem = projectFolderProblem(dir);
+      if (problem) throw new HttpError(400, problem);
+      return send(res, 200, await arama.ara(path.resolve(dir), (url.searchParams.get('q') ?? '').slice(0, 300)));
     }
 
     // ---- klasörler
@@ -370,12 +524,26 @@ export function startUiServer(o: UiServerOptions): Promise<{ url: string; close:
       }
       if (action === 'events' && m === 'GET') return streamEvents(req, res, l, Number(url.searchParams.get('since') ?? 0));
       if (action === 'messages' && m === 'POST') {
-        const text = String((await readJson(req)).text ?? '').trim();
+        const body = await readJson(req);
+        const ekli = ekIle(() => ekler.bul(body.ekler));
+        const text = String(body.text ?? '').trim() || (ekli.length ? EK_METNI : '');
         if (!text) throw new HttpError(400, 'Mesaj boş.');
         if (s.busy) throw new HttpError(409, 'Ajan zaten çalışıyor. Durdurun veya bitmesini bekleyin.');
         home.touchFolder(s.root);
-        void s.send(text).catch(() => {});
+        void s.send(text, ekler.projeyeTasi(ekli, s.root, oturumEkKlasoru(s.id))).catch(() => {});
         return send(res, 202, { ok: true });
+      }
+      // Mesajdaki görselin kendisi (küçük resim): yalnızca bu oturumun mesajlarında geçen görseller.
+      if (action === 'ek' && m === 'GET') {
+        const yol = url.searchParams.get('yol') ?? '';
+        const var_ = s.events.some((e) => e.t === 'user' && e.ekler?.some((x) => x.tur === 'gorsel' && x.yol === yol));
+        const abs = path.join(s.root, ...yol.split('/'));
+        if (!var_ || !existsSync(abs)) throw new HttpError(404, 'Görsel bulunamadı');
+        const buf = await readFile(abs);
+        const g = gorselBasligi(buf);
+        if (!g) throw new HttpError(404, 'Görsel bulunamadı');
+        res.writeHead(200, { 'content-type': g.mime, 'content-length': buf.length, 'x-content-type-options': 'nosniff', 'cache-control': 'private, max-age=3600' });
+        return void res.end(buf);
       }
       if (action === 'stop' && m === 'POST') {
         s.stop();
@@ -432,11 +600,13 @@ export function startUiServer(o: UiServerOptions): Promise<{ url: string; close:
         if (problem) throw new HttpError(400, problem);
         const dur = parseDuration(typeof body.sure === 'string' ? body.sure : home.config.isSuresi);
         if (!dur) throw new HttpError(400, 'Geçersiz süre (ör. 12sa, 90dk)');
+        const ekli = ekIle(() => ekler.bul(body.ekler));
         try {
           const st = startJob({
             home,
             root: path.resolve(root),
-            task: String(body.text ?? ''),
+            task: String(body.text ?? '').trim() || (ekli.length ? EK_METNI : ''),
+            ekler: (kok, alt) => ekler.projeyeTasi(ekli, kok, alt),
             effort: isEffort(body.effort) ? body.effort : o.defaultEffort,
             mode: isMode(body.mode) ? body.mode : 'otomatik',
             durationMs: dur,
@@ -481,7 +651,7 @@ export function startUiServer(o: UiServerOptions): Promise<{ url: string; close:
     const write = (env: AgentEnvelope) => res.write(`data: ${JSON.stringify(env)}\n\n`);
     // Kaçırılan kalıcı olaylar, sonra (varsa) yarım yanıt, sonra canlı akış — arada await yok (yarış olmaz).
     l.session.events.forEach((ev, i) => {
-      if (i + 1 > since) write({ seq: i + 1, ev });
+      if (i + 1 > since) write({ seq: i + 1, ev: ekranOlayi(ev) });
     });
     const partial = l.session.partial;
     if (partial) {
@@ -504,6 +674,8 @@ export function startUiServer(o: UiServerOptions): Promise<{ url: string; close:
     delete headers['x-yonga-anahtar'];
     delete headers.origin;
     delete headers.referer;
+    // Geçmişin sahibi: tarayıcıdan gelen değer ne olursa olsun bu bilgisayarın anahtarı gönderilir.
+    Object.assign(headers, istemci);
     const fn = target.protocol === 'https:' ? httpsRequest : httpRequest;
     const up = fn(target, { method: req.method, headers }, (ur) => {
       res.writeHead(ur.statusCode ?? 502, ur.headers);
@@ -554,16 +726,22 @@ export function startUiServer(o: UiServerOptions): Promise<{ url: string; close:
         }
         const url = new URL(req.url ?? '/', `http://${host || '127.0.0.1'}`);
         const p = url.pathname;
+        if (p === '/agent/anahtar' && req.method === 'POST') {
+          // Özel başlık başka sitelerden gelen isteği eler (ön denetim gerektirir); süreç denetimi başka kullanıcıyı.
+          const uygun = req.headers['x-yonga-arayuz'] === '1' && (await ayniKullanici(req.socket.remotePort ?? 0, o.port));
+          if (!uygun) throw new HttpError(401, 'Yerel ajan anahtarı verilemedi. Başlat menüsünden Yonga kısayolunu açın (ya da terminalde: yonga ui).');
+          return send(res, 200, { anahtar: o.token });
+        }
         const isApi = p.startsWith('/agent/api/') || p.startsWith('/api/') || p.startsWith('/v1/');
         if (isApi && !authorized(req)) {
-          throw new HttpError(401, 'Yerel ajan anahtarı eksik veya hatalı. Arayüzü `yonga ui` komutunun açtığı adresten açın.');
+          throw new HttpError(401, 'Yerel ajan anahtarı eksik veya hatalı. Başlat menüsünden Yonga kısayolunu açın (ya da terminalde: yonga ui).');
         }
         if (p.startsWith('/agent/api/')) return await agentApi(req, res, url);
         if (p.startsWith('/api/') || p.startsWith('/v1/')) return proxy(req, res);
         if (req.method === 'GET') return serveStatic(res, p);
         throw new HttpError(404, 'Bulunamadı');
       } catch (err) {
-        const status = err instanceof HttpError ? err.status : 500;
+        const status = err instanceof HttpError || err instanceof SohbetHatasi ? err.status : err instanceof ModelError ? 400 : 500;
         if (!res.headersSent) send(res, status, { error: (err as Error).message });
         else res.end();
       }
@@ -577,9 +755,12 @@ export function startUiServer(o: UiServerOptions): Promise<{ url: string; close:
     server.listen(o.port, '127.0.0.1', () => {
       resolve({
         url: `http://127.0.0.1:${o.port}`,
+        mesgul,
+        sohbetSayisi: () => sohbetler.sayi,
         close: () => {
           for (const l of live.values()) l.session.stop();
           server.close();
+          server.closeAllConnections();
         },
       });
     });

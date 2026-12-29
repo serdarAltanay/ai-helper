@@ -1,7 +1,7 @@
-import type { Backend, BackendStatus, Efor, Profile, ProfileId, ProfilAyarlari, SecilebilirModel } from '@yonga/protocol';
+import type { Backend, BackendStatus, Efor, KuyrukSirasi, Profile, ProfileId, ProfilAyarlari, SecilebilirModel } from '@yonga/protocol';
 import type { Db } from './db.ts';
 import { tx } from './db.ts';
-import { Kuyruk, type Oncelik } from './kuyruk.ts';
+import { Kuyruk, type IstekKimligi, type Oncelik } from './kuyruk.ts';
 import { DusunmeBekcisi, guardBody } from './akis.ts';
 import { BaglamOnbellegi, detectVision, loadedModels, Onbellek, rootOf } from './baglam.ts';
 import { parseAyarlar, prepareRequest, PROFIL_EFORU } from './profil.ts';
@@ -63,7 +63,9 @@ export interface OpenOptions {
   /** `x-yonga-oncelik: arka-plan`: kuyrukta etkileşimli isteklerin arkasına girer. */
   oncelik?: Oncelik;
   /** İstek kuyrukta beklemeye girince (ve neden değişince) çağrılır: web sohbeti kullanıcıya gösterir. */
-  bekliyor?: (sebep: string) => void;
+  bekliyor?: (sebep: string, sira: KuyrukSirasi) => void;
+  /** Kuyruk görünümleri için: isteği kim, ne için gönderdi. */
+  kim?: IstekKimligi;
 }
 
 export function joinUrl(base: string, path: string): string {
@@ -378,6 +380,8 @@ export class BackendRegistry {
         oncelik: opts.oncelik ?? 'etkilesimli',
         signal: clientSignal,
         bekliyor: opts.bekliyor,
+        kim: opts.kim ?? { tur: path === '/chat/completions' ? 'api' : 'dokuman', istemciId: null, ip: null, ad: null },
+        profil: profileId,
       });
       const waitedMs = Date.now() - t0;
       const ctrl = new AbortController();

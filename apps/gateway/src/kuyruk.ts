@@ -12,7 +12,34 @@
 // aynı öncelikte geliş sırası korunur. Model değişimi bekleyen istek arkasındakileri de bekletir (aç kalmasın).
 // İstemci bekleme sırasında bağlantıyı keserse istek kuyruktan düşer ve sunucuya hiç gitmez.
 
+import type { IstekTuru, KuyrukSirasi } from '@yonga/protocol';
+
 export type Oncelik = 'etkilesimli' | 'arka-plan';
+
+/** İsteği kimin, ne için gönderdiği (kuyruk görünümleri için; sırayı etkilemez). */
+export interface IstekKimligi {
+  tur: IstekTuru;
+  istemciId: number | null;
+  ip: string | null;
+  ad: string | null;
+}
+
+/** Kuyruktaki ya da çalışan bir istek; bitenler için `bitis` ve `sonuc` dolar. */
+export interface KuyrukKaydi {
+  id: number;
+  hat: string;
+  kim: IstekKimligi | null;
+  profil: string | null;
+  model: string;
+  oncelik: Oncelik;
+  giris: number;
+  basla: number | null;
+  sebep: string | null;
+  bitis: number | null;
+  sonuc: 'bitti' | 'vazgecildi' | null;
+}
+
+const GECMIS_SINIRI = 300;
 
 export interface Talep {
   /** Paylaşılan kaynak: model sunucusunun kökü. */
@@ -25,8 +52,10 @@ export interface Talep {
   limit: number;
   oncelik: Oncelik;
   signal: AbortSignal;
-  /** İstek beklemeye girince ve bekleme nedeni değişince çağrılır. */
-  bekliyor?: (sebep: string) => void;
+  /** İstek beklemeye girince, bekleme nedeni ya da sırası değişince çağrılır. */
+  bekliyor?: (sebep: string, sira: KuyrukSirasi) => void;
+  kim?: IstekKimligi | undefined;
+  profil?: string | undefined;
   /**
    * Hattı tek başına kullanır (görsel üretimi: GPU'daki modeller boşaltılır). Hatta çalışan istekler bitince başlar;
    * sürerken hattaki diğer istekler bekler.
@@ -54,6 +83,9 @@ interface Bekleyen {
   t: Talep;
   ver: () => void;
   sebep: string | null;
+  /** Son bildirilen neden ve sıra. */
+  bildirilen: string;
+  kayit: KuyrukKaydi;
 }
 
 interface Hat {
@@ -90,6 +122,9 @@ export class Kuyruk {
   private readonly hatlar = new Map<string, Hat>();
   private readonly yukluModeller: YukluModeller | null;
   private readonly gecisMs: number;
+  private sonId = 0;
+  private readonly calisanlar = new Map<number, KuyrukKaydi>();
+  private readonly bitenler: KuyrukKaydi[] = [];
 
   constructor(yukluModeller: YukluModeller | null = null, opts: { gecisMs?: number } = {}) {
     this.yukluModeller = yukluModeller;
@@ -113,22 +148,41 @@ export class Kuyruk {
     if (t.signal.aborted) return Promise.reject(t.signal.reason);
     const h = this.hat(t.hat);
     t.limit = Math.max(0, Math.floor(t.limit) || 0);
+    const kayit: KuyrukKaydi = {
+      id: ++this.sonId,
+      hat: t.hat,
+      kim: t.kim ?? null,
+      profil: t.profil ?? null,
+      model: t.model,
+      oncelik: t.oncelik,
+      giris: Date.now(),
+      basla: null,
+      sebep: null,
+      bitis: null,
+      sonuc: null,
+    };
     return new Promise((resolve, reject) => {
       const b: Bekleyen = {
         t,
         sebep: null,
+        bildirilen: '',
+        kayit,
         ver: () => {
+          kayit.basla = Date.now();
+          kayit.sebep = null;
+          this.calisanlar.set(kayit.id, kayit);
           t.signal.removeEventListener('abort', iptal);
           if (toplam(h.aktif) === 0) h.sonGecis = Date.now();
           if (t.ozel) h.ozel = true;
           artir(h.aktif, t.model, 1);
           artir(h.sunucuAktif, t.sunucu, 1);
-          resolve(this.birakici(t, h));
+          resolve(this.birakici(t, h, kayit));
         },
       };
       const iptal = () => {
         const i = h.bekleyenler.indexOf(b);
         if (i >= 0) h.bekleyenler.splice(i, 1);
+        this.bitir(kayit, 'vazgecildi');
         reject(t.signal.reason ?? new Error('istemci ayrıldı'));
         this.pompala(t.hat, h);
       };
@@ -174,7 +228,27 @@ export class Kuyruk {
     return { calisan: h ? Object.fromEntries(h.aktif) : {}, bekleyen: h?.bekleyenler.length ?? 0 };
   }
 
-  private birakici(t: Talep, h: Hat): () => void {
+  /** Bütün hatlardaki istekler: çalışanlar başlama, bekleyenler sıra düzeninde (`sira` 1'den başlar). */
+  isler(): (KuyrukKaydi & { sira: number | null })[] {
+    const bekleyen = [...this.hatlar.values()].flatMap((h) => h.bekleyenler.map((b, i) => ({ ...b.kayit, sebep: b.sebep, sira: i + 1 })));
+    return [...[...this.calisanlar.values()].map((k) => ({ ...k, sira: null })), ...bekleyen];
+  }
+
+  /** Biten istekler, en yeni önce (bellekte tutulur). */
+  gecmis(): readonly KuyrukKaydi[] {
+    return [...this.bitenler].reverse();
+  }
+
+  private bitir(k: KuyrukKaydi, sonuc: 'bitti' | 'vazgecildi'): void {
+    this.calisanlar.delete(k.id);
+    k.bitis = Date.now();
+    k.sonuc = sonuc;
+    k.sebep = null;
+    this.bitenler.push(k);
+    if (this.bitenler.length > GECMIS_SINIRI) this.bitenler.shift();
+  }
+
+  private birakici(t: Talep, h: Hat, kayit: KuyrukKaydi): () => void {
     let birakildi = false;
     return () => {
       if (birakildi) return;
@@ -184,6 +258,7 @@ export class Kuyruk {
         // Modeller boşaltılmış olabilir: yüklü bilgisi yeniden sorulsun.
         h.yuklu = null;
       }
+      this.bitir(kayit, 'bitti');
       artir(h.aktif, t.model, -1);
       artir(h.sunucuAktif, t.sunucu, -1);
       this.pompala(t.hat, h);
@@ -218,20 +293,20 @@ export class Kuyruk {
     while (i < h.bekleyenler.length) {
       const b = h.bekleyenler[i]!;
       if (degisimBekleyen) {
-        this.bildir(b, degisimBekleyen.t.ozel ? 'Sırada bekleniyor: önce görsel üretimi yapılacak.' : `Sırada bekleniyor: önce "${degisimBekleyen.t.model}" modeline geçilecek.`);
+        b.sebep = degisimBekleyen.t.ozel ? 'Sırada bekleniyor: önce görsel üretimi yapılacak.' : `Sırada bekleniyor: önce "${degisimBekleyen.t.model}" modeline geçilecek.`;
         i++;
         continue;
       }
       const t = b.t;
       if (h.ozel) {
-        this.bildir(b, 'Bu model sunucusunun GPU\'su görsel üretiminde; bitince sıradaki istek çalışacak.');
+        b.sebep = "Bu model sunucusunun GPU'su görsel üretiminde; bitince sıradaki istek çalışacak.";
         i++;
         continue;
       }
       if (t.ozel) {
         if (toplam(h.aktif) > 0) {
           const calisan = [...h.aktif].map(([m, n]) => `"${m}" (${n} istek)`).join(', ');
-          this.bildir(b, `Model sunucusunda ${calisan} çalışıyor; bitince görsel üretimi başlayacak.`);
+          b.sebep = `Model sunucusunda ${calisan} çalışıyor; bitince görsel üretimi başlayacak.`;
           degisimBekleyen = b;
           i++;
           continue;
@@ -245,20 +320,21 @@ export class Kuyruk {
         // Model değişimi gerekiyor (ya da router'a soruluyor): çalışanlar bitene dek bu ve arkasındakiler bekler.
         if (yer === undefined) this.sorgula(ad, h);
         const calisan = [...h.aktif].map(([m, n]) => `"${m}" (${n} istek)`).join(', ');
-        this.bildir(b, `Aynı model sunucusunda ${calisan} çalışıyor; bitince "${t.model}" yüklenecek.`);
+        b.sebep = `Aynı model sunucusunda ${calisan} çalışıyor; bitince "${t.model}" yüklenecek.`;
         degisimBekleyen = b;
         i++;
         continue;
       }
       const modelAktif = h.aktif.get(t.model) ?? 0;
       if (t.limit > 0 && modelAktif >= t.limit) {
-        this.bildir(b, `Model sunucusu dolu (${modelAktif}/${t.limit} istek); sırada bekleniyor.`);
+        b.sebep = `Model sunucusu dolu (${modelAktif}/${t.limit} istek); sırada bekleniyor.`;
         i++;
         continue;
       }
       h.bekleyenler.splice(i, 1);
       b.ver();
     }
+    this.bildir(h);
     // Model değişimi bekleyen varken router'a ara ara sor: yönetimden model yüklenmiş olabilir.
     if (degisimBekleyen && this.yukluModeller && !h.zamanlayici) {
       h.zamanlayici = setTimeout(() => {
@@ -274,13 +350,20 @@ export class Kuyruk {
     if (h.bekleyenler.length === 0 && toplam(h.aktif) === 0 && !h.sorguda && this.hatlar.get(ad) === h) this.hatlar.delete(ad);
   }
 
-  private bildir(b: Bekleyen, sebep: string): void {
-    if (b.sebep === sebep) return;
-    b.sebep = sebep;
-    try {
-      b.t.bekliyor?.(sebep);
-    } catch {
-      /* bildirim hatası kuyruğu bozmasın */
-    }
+  /** Nedeni ya da sırası değişen bekleyenlere haber verir. */
+  private bildir(h: Hat): void {
+    const calisan = toplam(h.aktif);
+    h.bekleyenler.forEach((b, i) => {
+      if (b.sebep === null) return;
+      const sira = { sira: i + 1, toplam: h.bekleyenler.length, calisan };
+      const anahtar = `${sira.sira}/${sira.toplam}/${calisan} ${b.sebep}`;
+      if (b.bildirilen === anahtar) return;
+      b.bildirilen = anahtar;
+      try {
+        b.t.bekliyor?.(b.sebep, sira);
+      } catch {
+        /* bildirim hatası kuyruğu bozmasın */
+      }
+    });
   }
 }

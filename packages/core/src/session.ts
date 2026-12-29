@@ -2,7 +2,7 @@
 // Tüm durum değişiklikleri olay (AgentEvent) olarak kaydedilir ve AYNI `apply` fonksiyonundan geçer;
 // böylece diskten yüklenen oturum, canlı oturumla birebir aynı geçmişi (bağlamı) kurar.
 import { randomBytes } from 'node:crypto';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import type {
   AgentEffort,
@@ -20,6 +20,7 @@ import type {
   UndoResult,
 } from '@yonga/protocol';
 import { completeChat, DEFAULT_LOOP_GUARD, profileMeta, selectableModels, streamChat, usableContext, type ChatMessage, type ModelEndpoint, type ProfileMeta, type RetryPolicy } from './model.ts';
+import { cliKaynagi, cliMi, completeCli, streamCli } from './cli-model.ts';
 import { EFFORT_DEFAULTS, effortRoute } from './effort.ts';
 import { PathGuard } from './paths.ts';
 import { Checkpoints } from './checkpoint.ts';
@@ -31,10 +32,13 @@ import { checkNote, isCodePath, nudgeText, TurnVerify } from './verify.ts';
 import { agentSystemPrompt, embeddedPromptInfo, readProjectNotes } from './prompt.ts';
 import { auditAppend, newSessionId, readSessionEvents, SessionLog, titleFrom } from './store.ts';
 import { clip, decodeText } from './text.ts';
+import { anmalar, baglamHazirla, GORSEL_SAYISI, type HazirBaglam } from './ekler.ts';
+import { gorselBasligi } from './gorsel.ts';
 import { diffLines, unifiedDiff } from './diff.ts';
 import {
   buildLedger,
   COMPACT_INSTRUCTIONS,
+  gorselSec,
   messageChars,
   pruneCandidates,
   renderTranscript,
@@ -84,8 +88,11 @@ export interface AgentConfig {
   /**
    * Elle seçilen model (Gateway'deki sunucu adı, GET /api/modeller). null: efora göre. İstek x-yonga-model başlığıyla
    * gider; seçilen model önce denenir, yanıt vermezse eforun zinciri sürer. Düşünme ve zaman aşımı efordan gelir.
+   * "cli:<ad>[/<model>]": bu bilgisayardaki harici CLI (cli-model.ts); istek Gateway'e gitmez.
    */
   model?: string | null;
+  /** Ayar klasörü: cli.json ve CLI çalışma klasörü burada. Verilmezse CLI kaynakları kullanılamaz. */
+  cliDir?: string;
   commandTimeoutSec: number;
   newFileEol: '\n' | '\r\n';
   /** Düşünen modellerde aynı tur içindeki düşünme metnini geri gönder. */
@@ -164,6 +171,9 @@ const LENGTH_TEXT_NOTE =
   '[Sistem notu: önceki yanıtın üretim sınırına (max_tokens) takılıp kesildi. Kaldığın yerden kısaca devam et; ' +
   'uzun içerik yazacaksan parçalara böl.]';
 
+/** Bağlam sınırının mesaj ekleri ve @ anmaları için kullanılabilecek kısmı. */
+const EK_PAYI = 0.35;
+
 /** Model çağrısı yeniden denemelere rağmen tekrar döngüsünde kaldı (ModelReply.finish). */
 const LOOP_FINISH = 'repetition';
 
@@ -209,6 +219,10 @@ export class AgentSession {
   private modelChoice: string | null;
   /** Gateway yüksek eforun profilini tanımıyor (eski sürüm). */
   private highMissing = false;
+  /** Bu turun görselleri seçili modelden başka, görsel destekli bir modele gidiyor: onun bağlam sınırı (bilinmiyorsa 0). */
+  private gorselModeli: { baglam: number } | null = null;
+  /** Bu turdan önceki görseller modele yeniden verilmez (0: en yeni GORSEL_SAYISI tanesi her turda verilir). */
+  private gorselTurdan = 0;
   private updatedAt: string;
   /** Araç zinciri ve proje (oturumun ilk turunda bir kez; sistem istemi sabit kalsın diye). */
   private env: { embedded: EmbeddedEnv | null; tools: ToolchainEntry[]; extraPath: string[]; promptInfo: string | null; caps: Caps } | null = null;
@@ -321,7 +335,18 @@ export class AgentSession {
         if (!this.title) this.title = titleFrom(ev.text);
         const notes = this.pendingNotes.splice(0);
         const content = notes.length ? `${notes.join('\n')}\n\n${ev.text}` : ev.text;
-        this.history.push({ turn: ev.turn, msg: { role: 'user', content } });
+        const gorseller = (ev.ekler ?? []).filter((e) => e.tur === 'gorsel' && !e.uyari).map((e) => e.yol);
+        const yollar = (ev.ekler ?? []).map((e) => e.yol).join(', ');
+        this.history.push({
+          turn: ev.turn,
+          msg: { role: 'user', content, ...(gorseller.length ? { gorseller } : {}) },
+          ...(yollar ? { kisa: `[Bu mesajın eklerinin içeriği bağlamı korumak için kaldırıldı: ${yollar}. Gerekirse yeniden oku.]\n\n${content}` } : {}),
+        });
+        break;
+      }
+      case 'baglam': {
+        const h = this.history.findLast((x) => x.turn === ev.turn && x.msg.role === 'user');
+        if (h) h.msg.content = `${ev.metin}\n\n${h.msg.content ?? ''}`;
         break;
       }
       case 'assistant': {
@@ -374,6 +399,13 @@ export class AgentSession {
     if (effort !== this.effort) this.record({ t: 'effort', effort });
   }
 
+  /** Seçilen model harici bir CLI ise kaynağı (ayar her çağrıda taze okunur); değilse null. Kapalıysa hata fırlatır. */
+  private cliSecimi(): ReturnType<typeof cliKaynagi> | null {
+    if (!cliMi(this.modelChoice)) return null;
+    if (!this.cfg.cliDir) throw new Error('Bu ortamda CLI kaynakları kullanılamıyor.');
+    return cliKaynagi(this.cfg.cliDir, this.modelChoice);
+  }
+
   /** Etkin efora göre model ucu, yeniden deneme politikası ve adım sınırı. */
   modelPlan(): { ep: ModelEndpoint; policy: RetryPolicy; maxSteps: number } {
     const c = this.cfg;
@@ -385,7 +417,7 @@ export class AgentSession {
       ep: {
         server: c.server,
         profile: c.profileOverride || route.profile,
-        headers: { ...route.headers, ...c.extraHeaders, ...(this.modelChoice ? { 'x-yonga-model': this.modelChoice } : {}) },
+        headers: { ...route.headers, ...c.extraHeaders, ...(this.modelChoice && !cliMi(this.modelChoice) ? { 'x-yonga-model': this.modelChoice } : {}) },
         firstByteTimeoutMs: ms(c.firstByteTimeoutSec, d.firstByteSec),
         idleTimeoutMs: ms(c.idleTimeoutSec, d.idleSec),
       },
@@ -399,6 +431,18 @@ export class AgentSession {
    * Gateway'in profil listesine göre yüksek eforun profili de burada belirlenir.
    */
   private async resolveContext(): Promise<void> {
+    await this.modelBaglami();
+    if (this.gorselModeli?.baglam) this.contextLimit = Math.min(this.contextLimit, usableContext(this.gorselModeli.baglam));
+  }
+
+  private async modelBaglami(): Promise<void> {
+    const cli = this.cliSecimi();
+    if (cli) {
+      // Araç tanımları istem metninin içindedir ve CLI çoğu zaman kullanım bildirmez: payı baştan düşülür.
+      const araclar = Math.ceil(JSON.stringify(toolsFor(this.mode, this.caps()).map((t) => t.spec)).length / 3);
+      this.contextLimit = this.cfg.contextTokens ?? Math.max(2048, usableContext(cli.kaynak.baglam) - araclar);
+      return;
+    }
     let meta: ProfileMeta[] | null = null;
     try {
       meta = await profileMeta(this.cfg.server);
@@ -446,8 +490,57 @@ export class AgentSession {
     return r;
   }
 
-  /** Bir kullanıcı turu: görev bitene, kullanıcı durdurana ya da adım sınırına kadar. */
-  async send(text: string): Promise<void> {
+  /**
+   * Mesajın eklerini ve @ ile anılan dosyaları okur. Hata fırlatmaz: okunamayan dosyanın nedeni eke yazılır.
+   * Bütçe modelin bağlamına göredir; uzun dosyanın sığmayan kısmını model araçlarıyla okur.
+   */
+  private async baglamKur(turn: number, text: string, dosyalar: string[]): Promise<HazirBaglam> {
+    this.gorselModeli = null;
+    this.gorselTurdan = 0;
+    let sorgu: ReturnType<AgentSession['gorselYetenegi']> | null = null;
+    const yetenek = () => (sorgu ??= this.gorselYetenegi());
+    if (this.history.some((h) => h.msg.gorseller)) {
+      // Görselleri başka bir model okuyorsa yalnızca bu turunkiler verilir: sonraki turlar seçili modele döner.
+      const g = await yetenek();
+      this.gorselTurdan = g.engel ? Infinity : g.baska ? turn : 0;
+    }
+    if (!dosyalar.length && !anmalar(text, this.guard).length) return { ekler: [], metin: '' };
+    await this.resolveContext().catch(() => {}); // aynı hata turun içinde yeniden alınır ve bildirilir
+    const r = await baglamHazirla({
+      guard: this.guard,
+      text,
+      dosyalar,
+      docs: this.host.docs,
+      readState: this.readState,
+      butce: Math.floor(this.contextLimit * EK_PAYI * this.charsPerToken),
+      gorselEngeli: async () => (await yetenek()).engel,
+    });
+    if (r.ekler.some((e) => e.tur === 'gorsel' && !e.uyari)) this.gorselModeli = (await yetenek()).baska;
+    return r;
+  }
+
+  /** Görsel verilebilir mi? Seçili model göremiyorsa Gateway isteği görsel destekli modele yönlendirir (`baska`). */
+  private async gorselYetenegi(): Promise<{ engel: string | null; baska: { baglam: number } | null }> {
+    if (cliMi(this.modelChoice)) return { engel: 'seçili CLI modeline görsel aktarılamıyor', baska: null };
+    const l = await selectableModels(this.cfg.server).catch(() => null);
+    if (!l) return { engel: 'model sunucusundan görsel desteği öğrenilemedi', baska: null };
+    const secili = this.modelChoice ? l.find((m) => m.ad === this.modelChoice) : l.find((m) => m.eforlar.includes(this.effort));
+    if (secili?.gorsel === true) return { engel: null, baska: null };
+    const goren = l.filter((m) => m.gorsel === true);
+    if (goren.length) {
+      const baglamlar = goren.map((m) => m.baglam).filter((b) => b !== null);
+      return { engel: null, baska: { baglam: baglamlar.length ? Math.min(...baglamlar) : 0 } };
+    }
+    // Destek henüz sorgulanmamış olabilir: karar Gateway'in.
+    if (l.some((m) => m.gorsel === null)) return { engel: null, baska: null };
+    return { engel: 'kurulu modellerin hiçbiri görsel okuyamıyor', baska: null };
+  }
+
+  /**
+   * Bir kullanıcı turu: görev bitene, kullanıcı durdurana ya da adım sınırına kadar.
+   * `dosyalar`: mesaja eklenen, proje içindeki dosyalar (dışarıdan gelenler önce ekiProjeyeAl ile alınır).
+   */
+  async send(text: string, dosyalar: string[] = []): Promise<void> {
     if (this.abort) throw new Error('Ajan şu anda çalışıyor.');
     const ac = new AbortController();
     this.abort = ac;
@@ -457,7 +550,10 @@ export class AgentSession {
     let error: string | undefined;
     this.updatedAt = new Date().toISOString();
     try {
-      this.record({ t: 'user', turn, text, at: this.updatedAt });
+      const { ekler, metin } = await this.baglamKur(turn, text, dosyalar);
+      this.record({ t: 'user', turn, text, at: this.updatedAt, ...(ekler.length ? { ekler } : {}) });
+      if (metin) this.record({ t: 'baglam', turn, metin });
+      if (this.gorselModeli) this.record({ t: 'notice', text: 'Seçili model görsel okuyamıyor; bu turun istekleri görsel destekli modele gidiyor.' });
       await this.prepareEnv();
       await this.upgradeEnv();
       await this.resolveContext();
@@ -652,7 +748,27 @@ export class AgentSession {
       job: this.cfg.unattended ? (this.cfg.jobInfo ?? { deadline: null }) : null,
       review: !!this.cfg.review,
     });
-    return [{ role: 'system', content: system }, ...toWire(this.history, this.pruned, turn, this.cfg.sendReasoning)];
+    const gorseller = cliMi(this.modelChoice) ? undefined : gorselSec(this.history, GORSEL_SAYISI, this.gorselTurdan);
+    return [{ role: 'system', content: system }, ...toWire(this.history, this.pruned, turn, this.cfg.sendReasoning, gorseller)];
+  }
+
+  /** Görselleri çok parçalı içeriğe çevirir (dosyadan, her istekte). */
+  private gorselliMesajlar(messages: ChatMessage[]): unknown[] {
+    return messages.map((m) => {
+      if (!m.gorseller) return m;
+      const { gorseller, ...rest } = m;
+      const parcalar: unknown[] = [];
+      let not = '';
+      for (const y of gorseller) {
+        try {
+          const b = readFileSync(this.guard.resolve(y));
+          parcalar.push({ type: 'image_url', image_url: { url: `data:${gorselBasligi(b)?.mime ?? 'image/png'};base64,${b.toString('base64')}` } });
+        } catch {
+          not += `[Görsel dosyası bulunamadı: ${y}]\n`;
+        }
+      }
+      return parcalar.length ? { ...rest, content: [...parcalar, { type: 'text', text: not + (rest.content ?? '') }] } : { ...rest, content: not + (rest.content ?? '') };
+    });
   }
 
   private estimate(turn: number): number {
@@ -674,13 +790,11 @@ export class AgentSession {
     const acc = new Map<number, { id: string; name: string; args: string }>();
 
     try {
-      const stream = streamChat(
-        plan.ep,
-        { messages, tools: toolsFor(this.mode, this.caps()).map((t) => t.spec), tool_choice: 'auto' },
-        signal,
-        plan.policy,
-        DEFAULT_LOOP_GUARD,
-      );
+      const tools = toolsFor(this.mode, this.caps()).map((t) => t.spec);
+      const cli = this.cliSecimi();
+      const stream = cli
+        ? streamCli({ ...cli, messages, tools, dir: this.cfg.cliDir!, politika: plan.policy }, signal)
+        : streamChat(plan.ep, { messages: this.gorselliMesajlar(messages), tools, tool_choice: 'auto' }, signal, plan.policy, DEFAULT_LOOP_GUARD);
       for await (const p of stream) {
         switch (p.type) {
           case 'backend':
@@ -822,18 +936,17 @@ export class AgentSession {
     const transcript = clip(renderTranscript(old, this.pruned), Math.floor(limit * 0.5 * cpt));
     let summary = '';
     const plan = this.modelPlan();
-    for (const profile of [plan.ep.profile, this.cfg.summaryProfile]) {
+    const cli = this.cliSecimi();
+    const istek: ChatMessage[] = [
+      { role: 'system', content: COMPACT_INSTRUCTIONS },
+      { role: 'user', content: transcript },
+    ];
+    // CLI seçiliyse özet de CLI'dan istenir (Gateway'e düşülmez); alınamazsa yalnızca oturum defteri kalır.
+    for (const profile of cli ? ['cli'] : [plan.ep.profile, this.cfg.summaryProfile]) {
       try {
-        const r = await completeChat(
-          { ...plan.ep, profile, headers: profile === plan.ep.profile ? plan.ep.headers : this.cfg.extraHeaders },
-          [
-            { role: 'system', content: COMPACT_INSTRUCTIONS },
-            { role: 'user', content: transcript },
-          ],
-          signal,
-          4000,
-          plan.policy,
-        );
+        const r = cli
+          ? await completeCli({ ...cli, messages: istek, dir: this.cfg.cliDir!, politika: plan.policy }, signal)
+          : await completeChat({ ...plan.ep, profile, headers: profile === plan.ep.profile ? plan.ep.headers : this.cfg.extraHeaders }, istek, signal, 4000, plan.policy);
         if (r.usage) {
           stats.tokens.prompt += r.usage.prompt;
           stats.tokens.completion += r.usage.completion;

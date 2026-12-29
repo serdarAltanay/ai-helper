@@ -4,6 +4,9 @@ import path from 'node:path';
 import { hasServer, Install } from './layout.ts';
 import { PackageError } from './manifest.ts';
 import { buildPackage, buildToolsPackage, createSigningKey, defaultKeyFile } from './paket.ts';
+import { hasClient } from './layout.ts';
+import { acilistaBaslat, baglantiKur, baslangicDurumu, menuKisayolu } from './baslangic.ts';
+import { gucYetkisi } from './guc.ts';
 import { installTools, repair, rollback, statusText, uninstall, update, userConfigDir, verifyInstall } from './install.ts';
 import { bundledKatalog, suggestTier } from './katalog.ts';
 import { buildEnginePackage, buildModelPackage, findPackages, installEngine, paketKlasoruDenetle, readSavedPlan } from './paketler.ts';
@@ -42,11 +45,15 @@ Kurulu sistemde:
   bagimliliklar [--kur --teslim <klasör>]
                                       Bağımlılıkları denetler (Windows, uygulama, VC++, NVIDIA sürücüsü,
                                       motor, modeller, araçlar); --kur ile eksikleri teslim diskinden kurar
+  yerel-ajan [durum|ac|kapat]         Yerel ajanın terminalsiz açılması: Başlat menüsü kısayolu, sayfadaki
+                                      "Yerel ajanı başlat" düğmesi, Windows oturumuyla arka planda başlama
   kaldir                              PATH, kısayol ve görev kayıtlarını siler (klasörü siz silersiniz)
 
 Sunucu (Gateway + model motorları):
   hizmet-kur [--hesap ag-hizmeti|sistem]  Açılışta başlayan görev + güvenlik duvarı kuralı (yönetici)
   hizmet-kaldir                       Görevi ve kuralı kaldırır (yönetici)
+  guc-yetkisi [kaldir]                İsteğe bağlı: İzleme ekranındaki güç kaydırıcısı "yetki yok" diyorsa
+                                      sınırı uygulayacak yardımcı görevi kurar (yönetici, bir kez)
   hizmet-baslat | hizmet-durdur       Görevi başlatır / Gateway'i, motorları ve denetleyiciyi durdurur
   yeniden-baslat                      Gateway'i yeniden başlatır (denetleyici açık kalır)
   motor [durum]                       Model motorları (llama-server): durum, port, son hata
@@ -69,7 +76,7 @@ Teslim diskinden ilk kurulum (KUR.cmd ya da paket klasöründeki kur.cmd; çift 
   kur [--rol tek|sunucu|istemci] [--hedef <klasör>] [--sunucu <adres>] [--port <n>] [--motor-portu <n>]
       [--motor <paket>] [--modeller <paket>] [--katman K2] [--model-klasoru <klasör>]
       [--parola-dosyasi <dosya>] [--ag <cidr,...>] [--hesap ag-hizmeti|sistem]
-      [--hizmet-yok] [--uyku-acik] [--motor-bekleme-yok] [--path-yok] [--kisayol-yok] [--evet]
+      [--hizmet-yok] [--uyku-acik] [--motor-bekleme-yok] [--path-yok] [--kisayol-yok] [--acilis-yok] [--evet]
 
 Geliştirme bilgisayarında (depo kökünde):
   npm run paket [-- --kontrol-yok --derleme-yok --cikti <klasör> --uzerine-yaz]
@@ -214,6 +221,21 @@ async function main(): Promise<number> {
       await installTools({ inst: current(), packageDir: a.pos[1], log });
       return 0;
 
+    case 'yerel-ajan': {
+      const inst = current();
+      if (!hasClient(inst.info().rol)) throw new PackageError('Bu kurulumda ajan yok (yalnızca sunucu).');
+      const islem = a.pos[1] ?? 'durum';
+      if (!['durum', 'ac', 'kapat'].includes(islem)) throw new PackageError('Kullanım: yonga-kurulum yerel-ajan [durum|ac|kapat]');
+      if (islem === 'ac') for (const r of [menuKisayolu(inst.root), baglantiKur(inst.root), acilistaBaslat(inst.root, true)]) if (!r.ok) throw new PackageError(r.out);
+      if (islem === 'kapat') {
+        const r = acilistaBaslat(inst.root, false);
+        if (!r.ok) throw new PackageError(r.out);
+      }
+      const d = baslangicDurumu(inst.root);
+      log(`Windows oturumuyla arka planda başlama: ${d.acilista ? 'açık' : 'kapalı'}`);
+      log(`Sayfadaki "Yerel ajanı başlat" düğmesi:  ${d.baglanti ? 'kayıtlı' : 'kayıtlı değil (yonga-kurulum yerel-ajan ac)'}`);
+      return 0;
+    }
     case 'kaldir':
       await uninstall({ inst: current(), log });
       return 0;
@@ -232,6 +254,12 @@ async function main(): Promise<number> {
     case 'hizmet-kaldir':
       await uninstallService(current(), log);
       return 0;
+    case 'guc-yetkisi': {
+      const inst = current();
+      if (!hasServer(inst.info().rol)) throw new PackageError('Bu bir sunucu kurulumu değil.');
+      gucYetkisi(inst, a.pos[1] === 'kaldir' ? 'kaldir' : 'kur', log);
+      return 0;
+    }
     case 'hizmet-baslat':
       await startService(current(), log);
       return 0;

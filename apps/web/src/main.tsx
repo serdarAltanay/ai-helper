@@ -13,10 +13,11 @@ import '@fontsource/ibm-plex-mono/500.css';
 import './styles.css';
 
 import { App } from './App.tsx';
-import { captureLocalKey } from './api.ts';
+import { captureLocalKey, yerelAnahtarAl } from './api.ts';
 
-// `yonga ui` adresindeki ?anahtar=… değerini sakla ve adres çubuğundan kaldır.
+// `yonga ui` adresindeki ?anahtar=… değerini sakla ve adres çubuğundan kaldır; anahtar yoksa yerel ajandan iste.
 captureLocalKey();
+await yerelAnahtarAl();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

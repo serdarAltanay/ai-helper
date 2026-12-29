@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Efor, SecilebilirModel } from '@yonga/protocol';
-import { api } from '../api.ts';
+import { agentApi, api, cliModeliMi } from '../api.ts';
 
 const MODEL_KEY = 'ajan.model';
 
@@ -37,14 +37,21 @@ interface Props {
  */
 export function ModelPicker({ value, onChange, efor, disabled }: Props) {
   const [models, setModels] = useState<SecilebilirModel[] | null>(null);
+  /** Bu bilgisayardaki harici CLI'lar; yalnızca yerel arayüzde (yonga ui) vardır. */
+  const [cli, setCli] = useState<{ ad: string; etiket: string }[]>([]);
 
   useEffect(() => {
     let live = true;
-    const load = () =>
-      api
+    const load = () => {
+      void api
         .modeller()
         .then((m) => live && setModels(m))
         .catch(() => live && setModels((old) => old ?? []));
+      void agentApi
+        .cliModelleri()
+        .then((m) => live && setCli(Array.isArray(m) ? m : []))
+        .catch(() => {});
+    };
     void load();
     const t = setInterval(load, 60_000);
     return () => {
@@ -55,11 +62,18 @@ export function ModelPicker({ value, onChange, efor, disabled }: Props) {
 
   // Eski Gateway (liste yok) ya da hiç model yok: seçici gereksiz. Tek model olsa da gösterilir: hangi modelin
   // çalıştığı görünsün.
-  if (!models || (models.length === 0 && !value)) return null;
+  if (!models || (models.length === 0 && !cli.length && !value)) return null;
 
   const auto = models.find((m) => m.eforlar.includes(efor));
-  const selected = value ? models.find((m) => m.ad === value) : undefined;
+  const selected = value ? (models.find((m) => m.ad === value) ?? cli.find((m) => m.ad === value)) : undefined;
   const missing = value !== null && !selected;
+  const sunucu = models.map((m) => (
+    <option key={m.ad} value={m.ad}>
+      {m.etiket}
+      {m.gorsel ? ' · görsel' : ''}
+      {m.durum === 'down' ? ' (yanıt vermiyor)' : ''}
+    </option>
+  ));
 
   return (
     <select
@@ -68,20 +82,25 @@ export function ModelPicker({ value, onChange, efor, disabled }: Props) {
       value={value ?? ''}
       disabled={disabled}
       title={
-        value
+        cliModeliMi(value)
+          ? `${selected?.etiket ?? value}: istek bu bilgisayardan kendi hizmetinize gider, sunucuya uğramaz.`
+          : value
           ? `Elle seçilen model: ${selected?.etiket ?? value}. Her eforda önce bu model denenir; düşünme süresi efordan gelir.`
           : `Otomatik: efora göre model${auto ? ` (şu an ${auto.etiket})` : ''}. "görsel" işaretli modeller görsel okuyabilir.`
       }
       onChange={(e) => onChange(e.target.value || null)}
     >
       <option value="">Otomatik{auto ? ` · ${auto.etiket}` : ''}</option>
-      {models.map((m) => (
-        <option key={m.ad} value={m.ad}>
-          {m.etiket}
-          {m.gorsel ? ' · görsel' : ''}
-          {m.durum === 'down' ? ' (yanıt vermiyor)' : ''}
-        </option>
-      ))}
+      {cli.length ? <optgroup label="Sunucu">{sunucu}</optgroup> : sunucu}
+      {cli.length > 0 && (
+        <optgroup label="Kendi hizmetiniz">
+          {cli.map((m) => (
+            <option key={m.ad} value={m.ad}>
+              {m.etiket}
+            </option>
+          ))}
+        </optgroup>
+      )}
       {missing && <option value={value}>{value} (artık yok)</option>}
     </select>
   );

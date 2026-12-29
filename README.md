@@ -29,30 +29,25 @@ Sunucu–istemci mimarisi:
 - Doküman koleksiyonları ve arama (RAG): [docs/DOKUMANLAR.md](docs/DOKUMANLAR.md)
 - Araştırma raporu: [reports/](reports/) — ayrıntılı notlar [research_notes/](research_notes/)
 
-## Kurulum (depodan, internetsiz)
+## Kurulum (`client` dalı: yalnızca geliştirici bilgisayarı)
 
-Depo bütün bağımlılıklarını taşır ([vendor/](vendor/BENIOKU.md)): Node.js, npm paketleri, llama.cpp motoru + CUDA,
-VC++ çalışma zamanı, clang/cmake/ninja/cppcheck/python/qemu. Bilgisayarda Node, npm, Visual Studio ya da internet
-gerekmez. Depoyu klonlayın (ya da USB diskle kopyalayın) ve `kur.bat`'ı çift tıklayın:
+Bu dal yalnızca **sunucuya bağlanan geliştirici bilgisayarını** kurar: kodlama ajanı, derleme ve analiz araçları. Motor ve
+modeller bu dalda yoktur; sunucuda çalışırlar ([`server` dalı](https://github.com/serdarAltanay/ai-helper/tree/server)).
+Bütün bağımlılıklar depoyla gelir ([vendor/](vendor/BENIOKU.md)); internet, Node, Visual Studio ya da yönetici hakkı
+gerekmez.
 
 ```powershell
-git clone https://github.com/serdarAltanay/ai-helper.git C:\Yonga-Depo
+git clone --depth 1 -b client https://github.com/serdarAltanay/ai-helper.git C:\Yonga-Client
 ```
 
 ```powershell
-C:\Yonga-Depo\kur.bat --model-yolu D:\modeller
+C:\Yonga-Client\kur.bat --sunucu http://SUNUCU-ADI:8780
 ```
 
-- Belge araması için iki küçük model (embedding, rerank; 1.3 GB) depoyla gelir (`modeller\parcalar\`). Büyük modeller
-  (GGUF, katmana göre 13–157 GB) depoda yoktur: internetli bir bilgisayarda `modelleri-indir.bat --katman K1.5 --hedef E:\modeller`
-  ile indirilir (sabit Hugging Face sürümleri, boyut ve SHA-256 denetimi, kaldığı yerden sürme), sonra
-  `--model-yolu <klasör>` ile verilir. Ayrıntı: [Kurulum Kılavuzu §4.2](docs/kilavuz/KURULUM-KILAVUZU.md#42-büyük-modelleri-indirme).
-  Büyük model verilmezse sistem yalnızca küçük modellerle kurulur; büyükler sonradan eklenir.
-- Modeller iki yoldan verilir, her yol ayrı bir daldadır: `modeller-paketle` (`main` ile aynı; `kur.bat` modellerden
-  imzalı model paketi üretir) ve `modeller-elle` (hazır GGUF klasörü paketsiz kopyalanır ya da taşınır;
-  `git clone -b modeller-elle …`). Seçim ve adımlar: [Kurulum Kılavuzu §2.2](docs/kilavuz/KURULUM-KILAVUZU.md#22-modeller-nasıl-gelecek).
-- `kur.bat` önce depodaki dosyalardan teslim paketlerini üretir (`dist\teslim\`; başka bilgisayarlara da taşınabilir),
-  sonra kurulum sihirbazını açar. Seçenekler ve roller: [docs/KURULUM.md §0](docs/KURULUM.md#0-depodan-kurulum-kurbat).
+- `--depth 1` yalnızca dalın son hâlini indirir; yazılmazsa öteki dalların dosyaları da iner.
+- Birden çok bilgisayar varsa paketi bir kez hazırlayın (`kur.bat --yalniz-paket`):
+  [Ayrı Sunucu ve Geliştirici Bilgisayarı §4](docs/kilavuz/SUNUCU-ISTEMCI-DALLARI.md#4-birden-çok-geliştirici-bilgisayarı-paketi-bir-kez-hazırlayın).
+- Sunucu ve ajan aynı bilgisayarda olacaksa `main` ya da `modeller-elle` dalını kullanın.
 
 ## Durum
 

@@ -1,16 +1,16 @@
 @echo off
-rem Yonga kurulumu: depodan, internetsiz. Butun bagimliliklar vendor\ klasorunde (Node, npm paketleri,
-rem llama.cpp motoru + CUDA, VC++, clang/cmake/ninja/cppcheck/python/qemu). Bilgisayarda Node, npm,
-rem Visual Studio ya da internet gerekmez. Kucuk modeller (embedding, rerank) depoyla gelir; buyuk model
-rem dosyalari (GGUF) depoda yoktur: internetli bir bilgisayarda modelleri-indir.bat ile indirilir.
+rem Yonga istemci kurulumu ("client" dali): yalnizca gelistirici bilgisayarini kurar, internetsiz.
+rem Butun bagimliliklar vendor\ klasorunde (Node, npm paketleri, VC++, clang/cmake/ninja/cppcheck/python/qemu).
+rem Bilgisayarda Node, npm, Visual Studio, internet ya da yonetici hakki gerekmez. Motor ve modeller bu dalda
+rem yoktur: sunucuda calisirlar ("server" dali). Sunucu ve ajan ayni bilgisayardaysa "main" dalini kullanin.
 rem
 rem Kullanim (cift tiklayin ya da komut isteminde):
-rem   kur.bat                                     sihirbaz sorar (rol, modeller, parola ...)
-rem   kur.bat --model-yolu D:\modeller            GGUF dosyalarinin klasoru (depo\modeller\ her zaman eklenir)
-rem   kur.bat --rol tek --hizmet-yok              yonetici izni olmadan, hizmetsiz
-rem   kur.bat --yalniz-paket                      yalnizca teslim paketlerini uret (dist\teslim\), kurma
+rem   kur.bat                                     sihirbaz sunucu adresini sorar
+rem   kur.bat --sunucu http://10.0.0.5:8780       sunucu adresiyle
+rem   kur.bat --yalniz-paket                      kurma; paketleri uret (dist\teslim\), baska bilgisayarlara gotur
 rem   kur.bat --kontrol                           paketten once tip denetimi ve testleri de calistir
-rem Diger secenekler kurulum sihirbazina gider: docs\KURULUM.md bolum 3.
+rem Diger secenekler (--hedef, --path-yok, --kisayol-yok, --acilis-yok, --evet): docs\KURULUM.md bolum 4.
+rem Adim adim: docs\kilavuz\SUNUCU-ISTEMCI-DALLARI.md
 setlocal
 chcp 65001 >nul
 set "V=%~dp0vendor"

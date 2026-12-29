@@ -2,18 +2,12 @@
 
 Depo, internetsiz bir bilgisayara kopyalanıp `kur.bat` ile kurulabilsin diye çalışma anı ve kurulum
 bağımlılıklarının hepsini taşır. Hedef bilgisayarda Node, npm, Visual Studio ya da internet gerekmez.
-Depoda olmayan tek şey büyük model dosyalarıdır (GGUF, dosya başına 63 GB'a kadar). Onlar internetli bir bilgisayarda
-`modelleri-indir.bat` ile indirilir ve `kur.bat --model-yolu <klasör>` ile verilir ya da deponun `modeller\` klasörüne
-konur (git dışındadır). İki küçük model (embedding, rerank) bu klasördeki gibi parçalara bölünmüş olarak depodadır:
-[modeller/BENIOKU.md](../modeller/BENIOKU.md).
+Bu dal (`client`) yalnızca geliştirici bilgisayarını kurar: motor ve modeller burada yoktur, `server` dalındadır.
 
 | Klasör | İçerik | Sürüm | Kaynak | Lisans |
 |--------|--------|-------|--------|--------|
 | `node/` | Node.js (node.exe, npm, npx) | 24.11.1 win-x64 | nodejs.org | MIT (+ `node/LICENSE`) |
 | `npm.tar` | `package-lock.json`'daki 115 paketin npm önbelleği (tek arşiv; aşağıda) | kilit dosyasıyla aynı | registry.npmjs.org | her paketin kendi lisansı (`app\node_modules\<paket>\LICENSE`) |
-| `motor/llama.cpp-b13007/` | llama-server ve CUDA kitaplıkları (cudart, cublas, cublasLt) | b13007, CUDA 12.4 | github.com/ggml-org/llama.cpp sürümleri | MIT; CUDA kitaplıkları NVIDIA CUDA EULA (uygulamayla dağıtılabilir) |
-| `motor/sd.cpp-master-1278-f5917dd/` | Görsel üretimi: sd-cli ve ggml/Vulkan kitaplıkları (motor paketinde `motor\gorsel\`) | master-1278-f5917dd, Vulkan | github.com/leejet/stable-diffusion.cpp sürümleri | MIT (+ yanındaki `*.txt` lisansları) |
-| `motor/vc-crt/` | VC++ çalışma zamanı DLL'leri (motorun yanına yerel kopya) | 14.50 | Visual Studio `VC\Redist` | Microsoft, uygulamayla dağıtılabilir |
 | `bagimliliklar/` | `vc_redist.x64.exe` | 14.50 | Visual Studio `VC\Redist` | Microsoft, uygulamayla dağıtılabilir |
 | `araclar/llvm/` | clang, clang++, lld, clang-tidy, clangd | 20.1.8 (Visual Studio 2026) | llvm.org | Apache-2.0 (LLVM istisnasıyla) |
 | `araclar/cmake/`, `araclar/ninja/` | CMake, Ninja | 4.1.1, 1.12.1 | Visual Studio | BSD-3, Apache-2.0 |

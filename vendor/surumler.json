@@ -1,14 +1,6 @@
 {
   "node": "v24.11.1",
-  "motor": {
-    "klasor": "motor/llama.cpp-b13007",
-    "llama": "b13007",
-    "cuda": "12.4"
-  },
-  "gorsel": {
-    "klasor": "motor/sd.cpp-master-1278-f5917dd",
-    "surum": "master-1278-f5917dd"
-  },
   "araclar": "2026.12.15",
-  "bagimliliklar": "2026.12.15"
+  "bagimliliklar": "2026.12.15",
+  "rol": "istemci"
 }

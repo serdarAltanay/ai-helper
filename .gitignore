@@ -24,9 +24,6 @@ data/
 /vendor/araclar/llvm/bin/ld.lld.exe
 /vendor/araclar/llvm/bin/lld-link.exe
 /vendor/araclar/llvm/bin/lld.exe
-/vendor/motor/llama.cpp-b13007/cublas64_12.dll
-/vendor/motor/llama.cpp-b13007/cublasLt64_12.dll
-/vendor/motor/llama.cpp-b13007/ggml-cuda.dll
 /vendor/node/node.exe
 /vendor/npm.tar
 # <<< vendor

@@ -16,6 +16,7 @@ import { detectHardware } from '../packages/kurulum/src/donanim.ts';
 import { bundledKatalog, suggestTier } from '../packages/kurulum/src/katalog.ts';
 import { defaultKeyFile } from '../packages/kurulum/src/paket.ts';
 import { hazirModelDosyasiVar } from '../packages/kurulum/src/paketler.ts';
+import { rolUyusmazligi, tekRol, type TekRol } from '../packages/kurulum/src/tek-rol.ts';
 import type { Surumler } from './vendor-hazirla.ts';
 
 const kok = path.resolve(import.meta.dirname, '..');
@@ -161,12 +162,28 @@ export function modellerSecenegiDuzelt(s: Secenekler): string[] {
   return tasinan;
 }
 
+/** Tek rollü dalda (client, server) uymayan seçenek: hiçbir şey hazırlanmadan durulur. */
+export function dalSecenekleriniDenetle(s: Secenekler, rol: TekRol | null): void {
+  if (!rol) return;
+  const i = s.ilet.findIndex((a) => /^--rol(=|$)/i.test(a));
+  const istenen = i < 0 ? null : s.ilet[i]!.includes('=') ? s.ilet[i]!.split('=', 2)[1]! : (s.ilet[i + 1] ?? null);
+  const uymayan = rolUyusmazligi(rol, istenen);
+  if (uymayan) throw new KurHata(uymayan);
+  if (rol === 'istemci') {
+    const model = s.modelYollari.length || s.ilet.some((a) => /^--(modeller|model|model-klasoru|katman|motor|motor-portu)(=|$)/i.test(a));
+    if (model) throw new KurHata('Bu dal ("client") model ve motor kurmaz: modeller sunucuda çalışır. Model seçeneklerini "server" dalının kur.bat\'ına verin.');
+  }
+}
+
 function cmdArg(s: string): string {
   return /[\s&()^|<>"]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
 async function main(): Promise<number> {
   const s = secenekler(process.argv.slice(2));
+  const surum = JSON.parse(readFileSync(path.join(vendor, 'surumler.json'), 'utf8')) as Surumler;
+  const rol = tekRol(surum.rol);
+  if (!s.yardim) dalSecenekleriniDenetle(s, rol);
   for (const m of modellerSecenegiDuzelt(s)) {
     log(`NOT: ${m} bir model paketi değil (MANIFEST.json yok); içindeki hazır model dosyaları --model-yolu ile verilmiş gibi kullanılıyor.`);
   }
@@ -175,10 +192,10 @@ async function main(): Promise<number> {
     return 0;
   }
   if (process.platform !== 'win32' || process.arch !== 'x64') throw new KurHata('kur.bat yalnızca 64 bit Windows içindir.');
-  const surum = JSON.parse(readFileSync(path.join(vendor, 'surumler.json'), 'utf8')) as Surumler;
   const uygulamaSurum = (JSON.parse(readFileSync(path.join(kok, 'package.json'), 'utf8')) as { version: string }).version;
   const etkilesimli = !!process.stdin.isTTY && !s.ilet.includes('--evet');
-  log(`Yonga ${uygulamaSurum} — depodan internetsiz kurulum (Node ${surum.node}, llama.cpp ${surum.motor.llama}, CUDA ${surum.motor.cuda})`);
+  const icindekiler = [`Node ${surum.node}`, ...(surum.motor ? [`llama.cpp ${surum.motor.llama}`, `CUDA ${surum.motor.cuda}`] : []), ...(surum.araclar ? [`araçlar ${surum.araclar}`] : [])];
+  log(`Yonga ${uygulamaSurum} — depodan internetsiz ${rol === 'istemci' ? 'istemci kurulumu' : rol === 'sunucu' ? 'sunucu kurulumu' : 'kurulum'} (${icindekiler.join(', ')})`);
 
   log('\n» Büyük dosyalar doğrulanıyor (SHA-256)');
   const sorunlar = parcalariDogrula(vendor);
@@ -192,15 +209,16 @@ async function main(): Promise<number> {
 
   // Modeller: --model-yolu klasörleri + deponun modeller\ klasörü (küçük modeller depoyla gelir, modelleri-indir.bat da
   // buraya indirir). Klasör verilmediyse ve depoda küçük modellerden başkası yoksa diğerlerinin yeri sorulur.
+  // client dalında model yoktur ve sorulmaz.
   const depoListesi = depoModelleriniHazirla();
-  if (!s.modelYollari.length && etkilesimli && !s.yalnizPaket && !digerModelVar(depoModelKlasoru, depoListesi)) {
+  if (rol !== 'istemci' && !s.modelYollari.length && etkilesimli && !s.yalnizPaket && !digerModelVar(depoModelKlasoru, depoListesi)) {
     log(`\nDeponun modeller\\ klasöründe ${depoListesi.dosyalar.length ? 'yalnızca küçük modeller (embedding, rerank) var' : 'model yok'}.`);
     log('Sohbet modelleri internetli bir bilgisayarda modelleri-indir.bat ile indirilebilir.');
     const c = await sor(`Diğer model dosyaları (GGUF) hangi klasörde? ${hazirModelDestegi ? 'Klasör ya da dosya yolu' : 'Klasör yolu'} (birden çoksa ; ile); yoksa boş bırakın, sonradan da eklenebilir: `);
     s.modelYollari.push(...c.split(';').map((x) => x.trim().replace(/^"|"$/g, '')).filter(Boolean));
   }
   for (const m of s.modelYollari) if (!existsSync(m)) throw new KurHata(`Model klasörü yok: ${m}`);
-  const depo = depoModelleri();
+  const depo = rol === 'istemci' ? null : depoModelleri();
   if (depo && !s.modelYollari.some((m) => path.resolve(m).toLowerCase() === depo.toLowerCase())) s.modelYollari.push(depo);
   if (s.modelYollari.length) log(`\nModel dosyaları: ${s.modelYollari.map((m) => path.resolve(m)).join(', ')}`);
 
@@ -216,20 +234,24 @@ async function main(): Promise<number> {
   const ortak = ['--cikti', teslim, '--uzerine-yaz'];
 
   calistir('Uygulama paketi', [cli, 'paket', ...(s.kontrol ? [] : ['--kontrol-yok']), ...ortak]);
-  calistir(surum.gorsel ? 'Motor paketi (llama.cpp + görsel üretimi)' : 'Motor paketi (llama.cpp)', [
-    cli,
-    'motor-paketi',
-    path.join(vendor, ...surum.motor.klasor.split('/')),
-    '--llama',
-    surum.motor.llama,
-    '--cuda',
-    surum.motor.cuda,
-    '--crt',
-    path.join(vendor, 'motor', 'vc-crt'),
-    ...(surum.gorsel ? ['--sd', path.join(vendor, ...surum.gorsel.klasor.split('/')), '--sd-surum', surum.gorsel.surum] : []),
-    ...ortak,
-  ]);
-  calistir('Araç paketi (clang, cmake, ninja, cppcheck, python, qemu)', [cli, 'araclar-paketi', path.join(vendor, 'araclar'), '--surum', surum.araclar, ...ortak]);
+  if (surum.motor) {
+    calistir(surum.gorsel ? 'Motor paketi (llama.cpp + görsel üretimi)' : 'Motor paketi (llama.cpp)', [
+      cli,
+      'motor-paketi',
+      path.join(vendor, ...surum.motor.klasor.split('/')),
+      '--llama',
+      surum.motor.llama,
+      '--cuda',
+      surum.motor.cuda,
+      '--crt',
+      path.join(vendor, 'motor', 'vc-crt'),
+      ...(surum.gorsel ? ['--sd', path.join(vendor, ...surum.gorsel.klasor.split('/')), '--sd-surum', surum.gorsel.surum] : []),
+      ...ortak,
+    ]);
+  }
+  if (surum.araclar) {
+    calistir('Araç paketi (clang, cmake, ninja, cppcheck, python, qemu)', [cli, 'araclar-paketi', path.join(vendor, 'araclar'), '--surum', surum.araclar, ...ortak]);
+  }
   calistir('Sistem bileşenleri paketi (VC++)', [
     cli,
     'bagimliliklar-paketi',

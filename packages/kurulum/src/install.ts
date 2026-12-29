@@ -42,6 +42,7 @@ import { findPackages, readSavedPlan } from './paketler.ts';
 import { localNetworks } from './saglama.ts';
 import { planSatirlari, setupServer } from './sunucu-kur.ts';
 import { isAdmin, isWindows, removeShortcut, runTool, taskExists, userPath } from './win.ts';
+import { TEK_ROL, type TekRol } from './tek-rol.ts';
 import { GUC_GOREVI, gucYetkisi, gucuGeriAl } from './guc.ts';
 import { acilistaBaslat, baglantiKaldir, baglantiKur, menuKisayolu } from './baslangic.ts';
 
@@ -238,6 +239,8 @@ export interface InstallOptions {
   waitEngines?: boolean;
   /** Sunucu/tek: motor portlarının ilki (router; embedding +1, rerank +2). Verilmezse 8800. */
   motorPortu?: number;
+  /** client / server dalından üretilen paket: bitiş mesajı istemciler için öteki dalı gösterir. */
+  yalnizRol?: TekRol | null;
   /** Teslim diskinin kökü (bağımlılık paketleri burada aranır); verilmezse paket klasörünün üstü, null: aranmaz */
   teslim?: string | null;
   /** false: bağımlılık denetimi ve kurulumu yapılmaz */
@@ -361,8 +364,13 @@ export async function install(o: InstallOptions): Promise<Install> {
   const port = hasServer(o.role) ? gatewaySettings(inst).port : null;
   // Sunucu rolünde: diğer bilgisayarların kullanacağı adres ve istemci kurulum komutu
   const istemciBilgisi = () => {
-    log('Geliştirici bilgisayarlarında (aynı teslim diskinden):');
-    log(`  KUR.cmd --rol istemci --sunucu http://${hostname()}:${port}`);
+    if (o.yalnizRol) {
+      log(`Geliştirici bilgisayarlarında (deponun "${TEK_ROL.istemci.dal}" dalından):`);
+      log(`  kur.bat --sunucu http://${hostname()}:${port}`);
+    } else {
+      log('Geliştirici bilgisayarlarında (aynı teslim diskinden):');
+      log(`  KUR.cmd --rol istemci --sunucu http://${hostname()}:${port}`);
+    }
     const ips = localNetworks().map((n) => n.adres);
     if (ips.length) log(`  (ad çözülmüyorsa IP ile: http://${ips[0]}:${port})`);
   };

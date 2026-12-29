@@ -19,6 +19,7 @@ import { localNetworks, passwordProblem } from './saglama.ts';
 import { printHardware } from './sunucu-kur.ts';
 import { alinacakMi, gerekenAlan, modelleriYerlestir, parseAtamalar } from './model-yerlestir.ts';
 import type { ServiceAccount } from './sunucu.ts';
+import { rolUyusmazligi, TEK_ROL, tekRol } from './tek-rol.ts';
 import { isAdmin, isWindows, relaunchElevated } from './win.ts';
 
 type Log = (s: string) => void;
@@ -163,7 +164,12 @@ function forwardArgs(a: Args): string[] {
 
 export async function installWizard(a: Args, packageDir: string, log: Log): Promise<number> {
   const interactive = !!process.stdin.isTTY && !a.has('evet');
-  let role = a.str('rol') as Role | null;
+  // client / server dalından üretilen paket (kur.cmd --yalniz-rol verir): rol sorulmaz, başkası kurulmaz
+  const yalnizRol = tekRol(a.str('yalniz-rol'));
+  const uymayan = rolUyusmazligi(yalnizRol, a.str('rol'));
+  if (uymayan) throw new PackageError(uymayan);
+  let role = (yalnizRol ?? a.str('rol')) as Role | null;
+  if (yalnizRol && interactive) log(`Yonga kurulumu — bu paket yalnızca ${TEK_ROL[yalnizRol].ad} kurar.\n`);
   if (!role && interactive) {
     log('Yonga kurulumu\n');
     log('  1) Tek bilgisayar — sunucu ve ajan bu bilgisayarda (yönetici izni gerekir)');
@@ -380,6 +386,7 @@ export async function installWizard(a: Args, packageDir: string, log: Log): Prom
     adminPassword,
     networks,
     power,
+    yalnizRol,
     waitEngines: !a.has('motor-bekleme-yok'),
     motorPortu,
     addPath: !a.has('path-yok'),

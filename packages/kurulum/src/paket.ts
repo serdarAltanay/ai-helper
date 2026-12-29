@@ -30,6 +30,7 @@ import {
   totalSize,
   type Manifest,
 } from './manifest.ts';
+import { depoRolu, TEK_ROL, type TekRol } from './tek-rol.ts';
 
 /** Pakete giren çalışma alanları (web arayüzü yalnızca derlenmiş hâliyle girer). */
 const WORKSPACES = ['packages/protocol', 'packages/core', 'packages/documents', 'packages/embedded', 'packages/kurulum', 'packages/olcum', 'apps/gateway', 'apps/agent'];
@@ -152,29 +153,45 @@ export interface BuildOptions {
   log: (s: string) => void;
 }
 
-const KUR_CMD = [
-  '@echo off',
-  'rem Yonga kurulumu. Cift tiklayin ya da ornegin:  kur.cmd --rol istemci --sunucu http://10.0.0.5:8780',
-  '"%~dp0node\\node.exe" --disable-warning=ExperimentalWarning "%~dp0app\\baslat.mjs" kurulum kur %*',
-  'set "YONGA_KOD=%ERRORLEVEL%"',
-  'if "%~1"=="" pause',
-  'exit /b %YONGA_KOD%',
-  '',
-].join('\r\n');
+/** Paketin kur.cmd'si; tek rollü daldan (client, server) üretilen paket yalnızca o rolü kurar. */
+export function kurCmd(rol: TekRol | null): string {
+  const ornek = rol === 'istemci' ? 'kur.cmd --sunucu http://10.0.0.5:8780' : rol === 'sunucu' ? 'kur.cmd --ag 192.168.1.0/24' : 'kur.cmd --rol istemci --sunucu http://10.0.0.5:8780';
+  return [
+    '@echo off',
+    `rem Yonga ${rol ? `${rol} ` : ''}kurulumu. Cift tiklayin ya da ornegin:  ${ornek}`,
+    `"%~dp0node\\node.exe" --disable-warning=ExperimentalWarning "%~dp0app\\baslat.mjs" kurulum kur ${rol ? `--yalniz-rol ${rol} ` : ''}%*`,
+    'set "YONGA_KOD=%ERRORLEVEL%"',
+    'if "%~1"=="" pause',
+    'exit /b %YONGA_KOD%',
+    '',
+  ].join('\r\n');
+}
 
-function readme(v: string, fp: string): string {
-  return `Yonga ${v} — çevrimdışı kurulum paketi (${PLATFORM})
-
-İmza anahtarı parmak izi: ${fp}
-(Bu değeri paketi hazırlayan kişinin bildirdiği değerle karşılaştırın.)
-
-İLK KURULUM: kur.cmd'yi çift tıklayın, sihirbaz sorar.
+const KURULUM_METNI: Record<TekRol | 'hepsi', string> = {
+  hepsi: `İLK KURULUM: kur.cmd'yi çift tıklayın, sihirbaz sorar.
   1) Tek bilgisayar   Sunucu ve ajan bu bilgisayarda. Yönetici izni ister; C:\\Yonga altına kurulur.
   2) Sunucu           Diğer bilgisayarlar bağlanır. Yönetici izni ister; C:\\Yonga altına kurulur,
                       açılışta başlayan bir görev ve güvenlik duvarı kuralı ekler.
   3) Geliştirici      Sunucuya bağlanan bilgisayar (Gateway adresi sorulur). Yönetici hakkı gerekmez;
                       %LOCALAPPDATA%\\Programs\\Yonga altına kurulur.
-  Sessiz kurulum örneği: kur.cmd --rol istemci --sunucu http://sunucu:8780 --evet
+  Sessiz kurulum örneği: kur.cmd --rol istemci --sunucu http://sunucu:8780 --evet`,
+  istemci: `İLK KURULUM: kur.cmd'yi çift tıklayın, sihirbaz sunucu adresini sorar.
+  Bu paket ("client" dalı) yalnızca geliştirici bilgisayarını kurar. Yönetici hakkı gerekmez;
+  %LOCALAPPDATA%\\Programs\\Yonga altına kurulur. Sunucu "server" dalından kurulur.
+  Sessiz kurulum örneği: kur.cmd --sunucu http://sunucu:8780 --evet`,
+  sunucu: `İLK KURULUM: kur.cmd'yi çift tıklayın, sihirbaz sorar.
+  Bu paket ("server" dalı) yalnızca sunucuyu kurar. Yönetici izni ister; C:\\Yonga altına kurulur,
+  açılışta başlayan bir görev ve güvenlik duvarı kuralı ekler. Geliştirici bilgisayarları "client"
+  dalından kurulur.`,
+};
+
+function readme(v: string, fp: string, rol: TekRol | null): string {
+  return `Yonga ${v} — çevrimdışı ${rol ? `${rol} ` : ''}kurulum paketi (${PLATFORM})
+
+İmza anahtarı parmak izi: ${fp}
+(Bu değeri paketi hazırlayan kişinin bildirdiği değerle karşılaştırın.)
+
+${KURULUM_METNI[rol ?? 'hepsi']}
 
 GÜNCELLEME (paket zaten kuruluysa)
   Sunucu:   yonga-kurulum guncelle <bu klasör>        (yönetici olarak; sonra hizmet-durdur + hizmet-baslat)
@@ -267,8 +284,10 @@ export async function buildPackage(o: BuildOptions): Promise<{ dir: string; mani
   writeFileSync(path.join(app, 'UCUNCU-TARAF.txt'), notices.join('\r\n'));
 
   // Kök dosyalar
-  writeFileSync(path.join(dir, 'kur.cmd'), KUR_CMD);
-  writeFileSync(path.join(dir, 'BENIOKU.txt'), readme(v, fp).replace(/\n/g, '\r\n'));
+  const rol = depoRolu(repo);
+  if (rol) log(`Paket yalnızca ${TEK_ROL[rol].ad} kurar ("${TEK_ROL[rol].dal}" dalı).`);
+  writeFileSync(path.join(dir, 'kur.cmd'), kurCmd(rol));
+  writeFileSync(path.join(dir, 'BENIOKU.txt'), readme(v, fp, rol).replace(/\n/g, '\r\n'));
   writeFileSync(path.join(dir, PACKAGE_KEY), key.publicPem);
 
   log(`Özetler hesaplanıyor (${mods.length} bağımlılık)…`);

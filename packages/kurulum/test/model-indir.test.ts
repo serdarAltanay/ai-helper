@@ -11,6 +11,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { bundledKatalog, findModel } from '../src/katalog.ts';
 import { listeOku, PARCA_KLASORU, parcaYolu } from '../src/parcalar.ts';
+import { depoRolu } from '../src/tek-rol.ts';
 import { DEPO_MODELLERI, dosyaIndir, durumlar, indirmeListesi, secenekler, type IndirilecekDosya } from '../../../scripts/modelleri-indir.ts';
 
 const sha = (b: Buffer) => createHash('sha256').update(b).digest('hex');
@@ -64,7 +65,10 @@ test('indirmeListesi: K1.5 dosyaları ve --gorsel-yok', () => {
   assert.throws(() => indirmeListesi(k, 'K1.5', { atla: ['qwen-yok'] }), (e: Error) => /katalogda "qwen-yok" kimlikli model yok/.test(e.message) && e.message.includes('qwen3.6-27b-q4km'));
 });
 
-test('depodaki küçük modeller: parçalar katalogla aynı dosyayı oluşturur (boyut, özet, parça sayısı)', () => {
+/** client dalı model taşımaz (sunucuda çalışırlar) */
+const modelsizDal = depoRolu(path.resolve(import.meta.dirname, '..', '..', '..')) === 'istemci';
+
+test('depodaki küçük modeller: parçalar katalogla aynı dosyayı oluşturur (boyut, özet, parça sayısı)', { skip: modelsizDal }, () => {
   const liste = listeOku(DEPO_MODELLERI);
   const k = bundledKatalog();
   assert.deepEqual(liste.dosyalar.map((d) => d.yol).sort(), ['qwen3-embedding-0.6b-q8/Qwen3-Embedding-0.6B-Q8_0.gguf', 'qwen3-reranker-0.6b-q8/qwen3-reranker-0.6b-q8_0.gguf']);

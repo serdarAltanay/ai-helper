@@ -5,7 +5,8 @@
 //        [--sd <stable-diffusion.cpp klasörü> --sd-surum master-1278-f5917dd] [--node <Node klasörü>] [--crt <Microsoft.VC14x.CRT klasörü>] [--vc-redist <vc_redist.x64.exe>]
 //        [--araclar-surum 2026.12.15] [--npm-yok | --npm-onbellek <var olan npm önbelleği>]
 //
-// Ayrıntı: vendor/BENIOKU.md
+// client / server dallarında değil, bütün rolleri taşıyan dalda (main, modeller-elle) çalıştırın; onlara sonra
+// scripts/dal-hazirla.ts ile taşınır. Ayrıntı: vendor/BENIOKU.md
 import { spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -23,14 +24,19 @@ import {
   PARCA_KLASORU,
   type ParcaListesi,
 } from '../packages/kurulum/src/parcalar.ts';
+import type { TekRol } from '../packages/kurulum/src/tek-rol.ts';
 import { vsCrtKlasoru, vsVcRedist } from '../packages/kurulum/src/vc.ts';
 
 export interface Surumler {
+  /** Yalnızca client / server dallarında (scripts/dal-hazirla.ts): dalın kurduğu tek rol */
+  rol?: TekRol;
   node: string;
-  motor: { klasor: string; llama: string; cuda: string };
+  /** client dalında yok */
+  motor?: { klasor: string; llama: string; cuda: string };
   /** Görsel üretimi: stable-diffusion.cpp (Vulkan) yayını; motor paketinde motor\gorsel\ altına girer */
   gorsel?: { klasor: string; surum: string };
-  araclar: string;
+  /** server dalında yok */
+  araclar?: string;
   bagimliliklar: string;
 }
 
@@ -88,7 +94,7 @@ function boyutMB(dir: string): string {
   return `${(t / 1048576).toFixed(0)} MB`;
 }
 
-function gitignoreYaz(liste: ParcaListesi): void {
+export function gitignoreYaz(liste: ParcaListesi): void {
   const f = path.join(kok, '.gitignore');
   const bas = '# >>> vendor (scripts/vendor-hazirla.ts yazar; elle değiştirmeyin)';
   const son = '# <<< vendor';

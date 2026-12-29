@@ -98,7 +98,7 @@ Geliştirme bilgisayarında (depo kökünde):
   (motor-paketi VC++ çalışma zamanını Visual Studio'dan yerel kopya olarak ekler; --crt <klasör>|yok.
    --sd: görsel üretimi için stable-diffusion.cpp yayın klasörü, motor\gorsel\ altına girer)`;
 
-const VALUE_FLAGS = new Set([...WIZARD_VALUE_FLAGS, 'cikti', 'anahtar', 'surum', 'paket', 'cuda', 'llama', 'katalog', 'teslim', 'vc-redist', 'nvidia', 'nvidia-arg', 'crt', 'sd', 'sd-surum']);
+const VALUE_FLAGS = new Set([...WIZARD_VALUE_FLAGS, 'yalniz-rol', 'cikti', 'anahtar', 'surum', 'paket', 'cuda', 'llama', 'katalog', 'teslim', 'vc-redist', 'nvidia', 'nvidia-arg', 'crt', 'sd', 'sd-surum']);
 
 function parse(argv: string[]) {
   const flags = new Map<string, string | true>();

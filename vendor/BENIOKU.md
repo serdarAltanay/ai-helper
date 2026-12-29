@@ -38,6 +38,22 @@ npm önbelleği klasör olarak değil `npm.tar` arşivi olarak durur: önbellek 
 klasör hâlinde depo uzun bir yola klonlanınca Windows'un 260 karakter yol sınırını aşar. `kur.ts` arşivi geçici bir
 klasöre açar (Node ile gelen npm'in tar modülüyle; ek araç gerekmez), `npm ci --offline` oradan kurar.
 
+## Tek rollü dallar: `client` ve `server`
+
+`client` dalında motor ve modeller, `server` dalında derleme/analiz araçları yoktur. Dalın rolü `surumler.json`
+içindeki `rol` alanındadır; `kur.bat`, paket ve sihirbaz onu okur. Bütün rolleri taşıyan daldaki bir değişiklik (yeni
+uygulama sürümü ya da yeni bağımlılık) bu dallara şöyle taşınır:
+
+```powershell
+git checkout client
+git merge --no-commit main
+node scripts/dal-hazirla.ts --rol istemci
+```
+
+`server` için `git merge --no-commit modeller-elle` ve `--rol sunucu`. Betik kullanılmayan bağımlılıkları yeniden
+çıkarır, `liste.json`, `birlestir.cmd`, `surumler.json` ve `.gitignore` bloğunu yazar. Çakışma çıkarsa önce onu çözün,
+sonra betiği çalıştırın. `tek-rol.test.ts` dalın tutarlılığını denetler.
+
 ## Güncelleme (geliştirme bilgisayarında, internet gerekir)
 
 Bir bağımlılığın sürümü değişince (yeni llama.cpp, Node, araçlar) ya da `package-lock.json` değişince:

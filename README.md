@@ -14,6 +14,7 @@ Sunucu–istemci mimarisi:
 **Kılavuzlar** (teknik olmayan, adım adım; ekran görüntüleriyle):
 
 - [Kurulum Kılavuzu](docs/kilavuz/KURULUM-KILAVUZU.md): tek bilgisayar, sunucu, geliştirici bilgisayarı; güncelleme, yedek, sorun giderme
+- [Ayrı Sunucu ve Geliştirici Bilgisayarı](docs/kilavuz/SUNUCU-ISTEMCI-DALLARI.md): `server` ve `client` dalları
 - [Kullanım Kılavuzu](docs/kilavuz/KULLANIM-KILAVUZU.md): sohbet, dosya ekleme, belge kütüphanesi, kodlama ajanı, görsel üretimi
 - [Sunucu–İstemci Denemesi](docs/kilavuz/SUNUCU-ISTEMCI-TESTI.md): tek bilgisayarda benzetim, sonuçlar, iki bilgisayarla kabul testi
 

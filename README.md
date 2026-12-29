@@ -93,6 +93,12 @@ C:\Yonga-Depo\kur.bat --model-yolu D:\modeller
 | Ekransız sunucu: uyku kapatma, Yönetim → Sunucu sekmesi (GPU, motorlar, yüklü modeller, günlükler, yeniden başlatma) | ✔ |
 | Efor seviyeleri (hızlı / normal / yüksek / derin), profil başına düşünme bütçesi ve zaman aşımları | ✔ |
 | Gateway kuyruğu: model başına eşzamanlılık, model değişimi koruması, etkileşimli istek önceliği | ✔ |
+| Kuyruğun görünmesi: yazma kutusunun üstünde kendi sıranız, Yönetim → İş kuyruğu'nda bütün istekler ve geçmiş | ✔ (29.12.2026, gerçek modelle; dört istemci tek PC'de benzetildi) |
+| İstemci anahtarı: geçmiş IP'ye değil bilgisayara bağlı; ajan terminal açmadan başlar, sohbet ve ajan geçmişi açılışta gelir | ✔ (29.12.2026, kurulu sistemde; iki ayrı PC'de denenmedi) |
+| Kendi yapay zekâ hizmeti: `opencode.json` arayüze sürüklenir, Yonga hizmete doğrudan bağlanır (OpenCode gerekmez) ya da dosyayı OpenCode ile olduğu gibi kullanır; kapalı program, eksik anahtar uyarısı | ✔ doğrudan bağlantı Ollama'nın OpenAI uyumlu ucuyla; OpenCode taklit programla sınandı |
+| Harici CLI model kaynağı: istemcide kurulu CLI sohbette ve ajanda model olur, istek Gateway'e uğramaz | ✔ Ollama ile; diğer CLI'lar taklit programlarla sınandı |
+| Ajana dosya, görsel ve `@` ile proje bağlamı ekleme (arayüzde ataç / sürükle-bırak / yapıştırma, terminalde `--ek`) | ✔ (29.12.2026, kurulu sistemde Qwen3.5-9B ile: PDF, şema görseli, dosya, klasör, satır aralığı) |
+| Yönetim → İzleme: GPU/CPU kadranları, isteğe bağlı güç sınırı | ✔ (CPU sınırı gerçek ölçümle doğrulandı; ekran kartı sınırı ve `guc-yetkisi` görevi denenmedi) |
 | Ajan: kopmaya dayanıklı model çağrısı, arka plan işleri (`yonga is`, 12 saate kadar), `yonga incele`, `--json` | ✔ |
 | Ölçüm düzeneği (`yonga-olcum`): hız, görev seti, Ollama ve Claude kıyası | ✔ (Claude yolları sahte API ile sınandı) |
 | Gömülü C/C++ görev seti: 44 görev, 15 alan | ✔ (`dogrula-set` 44/44) |
@@ -225,7 +231,7 @@ Ayrıntılı kılavuz: [docs/YONGA.md](docs/YONGA.md).
    `sunucu`) ayarlar; yeni bir komut istemi açın.
 2. Kullanım:
    - Terminal: proje klasöründe `yonga` (etkileşimli) veya `yonga "görev"` (tek seferlik).
-   - Arayüz: `yonga ui` → tarayıcıda **Ajan** sekmesi açılır, çalışma klasörünü oradan seçersiniz.
+   - Arayüz: web sayfasındaki **Ajan** sekmesi ya da Başlat → Yonga; çalışma klasörünü oradan seçersiniz.
 5. Gömülü projede ilk kez:
    - `yonga araclar` ile derleyici, CMake ve analiz araçlarının bulunduğunu kontrol edin.
    - `yonga init` ile YONGA.md taslağını oluşturup "Hedef" ve "Komutlar" bölümlerini düzeltin.

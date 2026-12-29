@@ -81,6 +81,9 @@ isterseniz listeden seçebilirsiniz.
 
 ![Model seçici](img/model-secici.png)
 
+Kendi yapay zekâ hizmetinizi eklediyseniz modelleri listede **Kendi hizmetiniz** başlığı altında görünür
+([§5.11](#511-kendi-yapay-zekâ-hizmetinizi-ekleme)).
+
 ### 2.4 Mesajlarla yapılabilecekler
 
 ![Mesaj işlemleri](img/mesaj-islemleri.png)
@@ -105,9 +108,24 @@ Yanıtın altında:
 
 ### 2.5 Sohbet geçmişi
 
-Sohbetler sunucuda saklanır ve **bilgisayarınızın IP adresine** bağlıdır. Her bilgisayar yalnızca kendi sohbetlerini
-görür. Bilgisayarınızın IP adresi değişirse eski sohbetler listede görünmez. IP'nin sabit kalması için yöneticinize
-başvurun.
+Sohbetler sunucuda saklanır ve **bilgisayarınızın kimliğine** bağlıdır. Yonga'yı açmanız yeterlidir: sohbetleriniz ve
+ajan oturumlarınız kendiliğinden listelenir. Her bilgisayar yalnızca kendi sohbetlerini görür.
+
+Kimlik, Yonga'nın bu bilgisayarda bir kez ürettiği bir anahtardır (`%USERPROFILE%\.yonga\istemci.json`). Kurulum
+yapılmamış bilgisayarlarda tarayıcıda saklanır. IP adresiniz değişse de geçmişiniz kaybolmaz. Anahtar yalnızca
+geçmişin kime ait olduğunu söyler; bağlanma iznini yine yöneticinin erişim listesi verir.
+
+### 2.6 Sıra bekleme
+
+Sunucudaki modeli birden çok kişi kullanıyorsa istekler sıraya girer. Beklerken yazma kutusunun üstünde sıranız
+görünür:
+
+![Sıradaki sohbet](img/sohbet-kuyruk.png)
+
+- Soldaki dolu kare çalışan isteği, numaralı kareler bekleyenleri gösterir. Sizinki **siz** yazar.
+- Diğer isteklerin kime ait olduğu görünmez.
+- Beklemekten vazgeçerseniz kare düğmeyle durdurun. Sohbet sayfasından ayrılırsanız istek iptal olur.
+- Kendi hizmetinizin modelleri sıraya girmez.
 
 ## 3. Dosya ve görsel ekleme
 
@@ -202,20 +220,24 @@ Ajan yalnızca **seçtiğiniz klasörün içinde** çalışır. Yaptığı her d
 ### 5.1 Ajanı açma
 
 Ajan, Yonga kurulu bilgisayarda çalışır ([Kurulum Kılavuzu §7](KURULUM-KILAVUZU.md#7-kurulum-c-geliştirici-bilgisayarı)).
-Açmanın iki yolu vardır:
+Terminal açmanız gerekmez. Şu yollardan biri yeter:
 
+- Web arayüzünde **Ajan** sekmesine basın. Ajan açıksa sayfa kendiliğinden ona geçer. Kapalıysa **Yerel ajanı
+  başlat** düğmesi çıkar; tarayıcı bir kez izin sorar, onaylayın.
 - **Başlat menüsü → Yonga.** Tarayıcıda ajanın arayüzü açılır.
-- Komut isteminde `yonga ui` yazın.
 
-Ajanın arayüzü sizin bilgisayarınızda çalışır (`http://127.0.0.1:8781`). Sunucunun web arayüzündeki **Ajan** sekmesi
-de sizi buraya yönlendirir, çünkü ajanın dosyalarınıza erişmesi gerekir.
+Ajan, Windows oturumunuz açılınca arka planda kendiliğinden başlar. İstemezseniz **Bu bilgisayar → Windows ile
+başlat** anahtarını kapatın.
+
+Ajanın arayüzü sizin bilgisayarınızda çalışır (`http://127.0.0.1:8781`), çünkü ajanın dosyalarınıza erişmesi gerekir.
+Önceki ajan oturumlarınız ve sohbetleriniz burada da listelenir.
 
 ### 5.2 Klasör seçme
 
 ![Ajan ana ekranı](img/ajan-ana.png)
 
-1. **Hangi klasörde çalışalım?** kutusunda **Gözat** ile proje klasörünüzü seçin ya da yolunu yazıp **Kullan**'a
-   basın. Önceki klasörler **Son klasörler** listesinde durur.
+1. **Hangi klasörde çalışalım?** kutusunda **Klasör seç…** (Windows penceresi) ya da **Gözat** (sayfa içinde) ile proje
+   klasörünüzü seçin. Yolunu yazıp **Kullan**'a da basabilirsiniz. Önceki klasörler **Son klasörler** listesinde durur.
 2. Ajan projeyi inceler ve bir **proje kartı** gösterir:
    - **Derleme:** projeyi nasıl derleyeceği. CMakeLists.txt ya da Makefile varsa kendisi bulur.
    - **Araçlar:** bulunan derleyici ve analiz araçları; eksikler sarı renkte yazar.
@@ -241,6 +263,34 @@ Göndermeden önce üç şeyi seçin:
 **Efor:** sohbetteki gibi ([§2.2](#22-efor)). Büyük işler için Yüksek ya da Derin.
 
 **Model:** Otomatik bırakın.
+
+#### Göreve dosya ve bağlam ekleme
+
+Ajana neye bakacağını göstermenin iki yolu vardır:
+
+| Ne | Nasıl | Ne zaman |
+|----|-------|----------|
+| **Dışarıdan dosya** (kılavuz PDF'i, ölçüm tablosu, şema, ekran görüntüsü) | **Ataç** düğmesi, sürükleyip bırakma ya da Ctrl+V | Dosya proje klasöründe değilse |
+| **Projedeki dosya ya da klasör** | Yazarken **@** ve adın birkaç harfi; listeden Enter ile seçin | Hangi koddan söz ettiğinizi göstermek için |
+
+> @src/uart.c dosyasını ekteki kılavuz ve bağlantı şemasıyla karşılaştır: alıcı tampon boyu, baud ve bağlantı uyumlu mu?
+
+![Dosya, görsel ve @ ile verilen görev](img/ajan-ekler.jpg)
+
+`@` yazım biçimleri:
+
+| Yazım | Ajana giden |
+|-------|-------------|
+| `@src/uart.c` | Dosyanın içeriği |
+| `@src/uart.c#16-20` | Yalnızca 16–20. satırlar (PDF'te sayfalar) |
+| `@src/` | Klasörün dosya listesi |
+| `@"yeni sürücü/uart.c"` | Adında boşluk olan yol |
+
+- Desteklenen dosya türleri sohbettekiyle aynıdır ([§3.1](#31-desteklenen-dosyalar)). Bir dosya en çok 100 MB, bir
+  görsel en çok 10 MB olabilir. Bir mesajda en çok 20 ek, 4 görsel verilir.
+- Dosya bağlama sığmazsa baştan sığdığı kadarı verilir. Ajan gerisini kendisi okur.
+- Eklediğiniz dosyanın bir kopyası projenin `.yonga` klasöründe durur ve oturumu silince silinir. Bu klasör git'e girmez.
+- Görselleri görsel anlayan bir model okur. Sunucuda böyle bir model yoksa ajan bunu yazar, işin kalanı sürer.
 
 ### 5.4 İzin kartı
 
@@ -385,6 +435,53 @@ Son commit'ten bu yana yaptığınız değişiklikleri incelemek için (proje bi
 yonga incele --diff
 ```
 
+### 5.11 Kendi yapay zekâ hizmetinizi ekleme
+
+OpenCode'da bir ayar dosyasıyla (JSON) kullandığınız yapay zekâ hizmeti Yonga'da da model olarak kullanılabilir. Aynı
+dosyayı sayfaya bırakmanız yeterlidir. İstekler sunucuya uğramaz, sizin bilgisayarınızdan gider.
+
+1. Sol alttaki **Bu bilgisayar** sayfasını açın.
+2. `opencode.json` dosyanızı sayfaya sürükleyip bırakın. **Dosya seç** ya da **Metin yapıştır** da kullanılabilir.
+3. Yonga dosyada bulduklarını gösterir: hizmetin adresi, modeller, API anahtarının durumu. Henüz bir şey kaydedilmez.
+4. Dosyanın nasıl kullanılacağını seçin:
+   - **Yonga'ya uyarla** (önerilen): Yonga hizmete kendisi bağlanır. OpenCode'un kurulu ya da açık olması gerekmez.
+   - **Olduğu gibi kullan**: istekler bilgisayarınızdaki OpenCode ile gider. OpenCode kurulu olmalıdır.
+5. Anahtar dosyada yoksa kutuya yazın, **Ekle**'ye basın.
+6. Listede adının yanında **hazır** yazmalıdır. **Dene** kısa bir soru gönderip yanıtı gösterir.
+7. Sohbette ya da ajanda model listesinden **Kendi hizmetiniz** altındaki modeli seçin.
+
+![OpenCode ayarını bırakma](img/hizmet-onizleme.png)
+
+Hizmet kullanılamıyorsa Yonga bunu soru sormadan önce söyler. Uyarı bu sayfada, sohbette ve ajanda yazma kutusunun
+üstünde çıkar:
+
+| Yazan | Anlamı | Ne yapmalı |
+|-------|--------|------------|
+| açık değil | Hizmet bu bilgisayardaki bir program ve şu an çalışmıyor | Programı başlatın, **Yeniden bak**'a basın |
+| ulaşılamıyor | İnternetteki ya da kurum ağındaki hizmet yanıt vermiyor | Ağ bağlantısını denetleyin |
+| anahtar sorunu | API anahtarı yok ya da hizmet kabul etmedi | **Ayarlar**'dan anahtarı yenileyin |
+| kurulu değil | "Olduğu gibi kullan" seçili ama OpenCode kurulu değil | Dosyayı yeniden bırakıp **Yonga'ya uyarla**'yı seçin |
+
+Bilmeniz gerekenler:
+
+- Hizmet çalışmazsa yalnızca o yanıt hata verir. Yonga kendiliğinden başka bir modele geçmez; listeden sunucu modelini
+  seçip aynı oturumda sürdürebilirsiniz.
+- Ajanda dosya okuma, yazma ve komut çalıştırma yine Yonga'nın izin kurallarıyla yapılır.
+- Bu modellerle yapılan sohbetler sunucuda değil, bilgisayarınızda saklanır ve listede **yerel** yazar. Bu sohbetlerde
+  dosya eki, belge kütüphanesi ve görsel üretimi yoktur.
+- Ayarlar ve API anahtarları yalnızca bu bilgisayardadır: `%USERPROFILE%\.yonga\cli.json`. Anahtar ekrana geri gelmez.
+- Dosya değiştiyse yenisini bırakın; aynı adlı kayıt güncellenir.
+- Bazı hizmetler OpenAI uyumlu değildir (Anthropic, Google gibi paketler). Önizleme bunu söyler; o durumda yalnızca
+  **Olduğu gibi kullan** seçilebilir.
+
+**Komut satırı araçları.** Bilgisayarınızda kurulu Claude Code, Codex, Gemini, Qwen Code, OpenCode ya da Ollama da model
+olarak açılabilir: sayfanın altındaki **Komut satırı aracını elle ekle** bölümünde aracın anahtarını açın ve **Dene**'ye
+basın. Ollama'nın varsayılan bağlamı ajan için küçüktür (4096 token); Ollama'yı `OLLAMA_CONTEXT_LENGTH=32768` ortam
+değişkeniyle başlatın.
+
+> **Dikkat:** İnternetteki bir hizmeti eklerseniz sorularınız ve ajanın okuduğu dosyalar o hizmete gider. Önizlemedeki
+> adresi kontrol edin; kurum kurallarınıza uymuyorsa eklemeyin. Sunucu modelleri verinizi kurum içinde tutar.
+
 ## 6. Görsel üretimi
 
 Sohbet ekranındaki **Görsel** düğmesi metinden görsel üretir. Sunum, belge ya da arayüz taslağı için uygundur. Bu
@@ -412,12 +509,41 @@ Yönetim bölümü yalnızca yönetici rolündeki bilgisayarlarda ve parolayla a
 |-------|---------|
 | **Erişim** | Hangi bilgisayarların bağlanabileceği; kullanıcı ya da yönetici rolü |
 | **Modeller** | Model sunucuları ve her eforun hangi modeli kullandığı |
-| **Sunucu** | Ekran kartı, bellek, disk; model motorlarını yeniden başlatma, model yükleme/boşaltma, günlükler |
+| **İzleme** | İşlemci ve ekran kartının kullanımı, sıcaklığı, gücü; RAM ve VRAM; isteğe bağlı güç sınırı |
+| **İş kuyruğu** | O an çalışan ve bekleyen istekler, kimden geldikleri, bekleme ve çalışma süreleri, son biten istekler |
+| **Sunucu** | Donanım; model motorlarını yeniden başlatma, model yükleme/boşaltma, günlükler |
 | **Dokümanlar** | Belge kütüphanesi: koleksiyonlar, yükleme, arama testi |
 | **Denetim** | Kim, ne zaman, ne yaptı |
 | **Sistem** | Sürüm, yedekler (**Şimdi yedekle**), sistem istemi, yönetici parolası |
 
 Ayrıntısı [Kurulum Kılavuzu §8](KURULUM-KILAVUZU.md#8-kurulumdan-sonraki-ilk-ayarlar)'dedir.
+
+### 7.1 Kadranlı izleme ekranı
+
+![İzleme ekranı](img/yonetim-izleme.png)
+
+Kadranlar iki saniyede bir yenilenir; altlarındaki çizgi son iki dakikayı gösterir. Bir değer ölçülemiyorsa kadranda
+**—** ve nedeni yazar. Birçok bilgisayar işlemci sıcaklığını Windows'a bildirmez; o zaman "bu bilgisayar bildirmiyor"
+görürsünüz.
+
+**Güç sınırı isteğe bağlıdır ve kapalı başlar.** Kaydırıcıya dokunmadıkça Yonga hiçbir güç ayarını değiştirmez.
+
+- Kaydırıcıyı çekip bırakınca sınır uygulanır ve rozet **etkin** olur.
+- **Sınırı kaldır** önceki değere döner.
+- İşlemcide yüzde seçilir. %100'ün altında işlemcinin turbo hızı kapanır; ekran kartına sığmayan modeller yavaşlar.
+- Ekran kartında watt seçilir. Dizüstü ekran kartlarının çoğu bunu desteklemez; o zaman kaydırıcı yerine
+  **desteklenmiyor** yazar.
+- "Yetki yok" yazarsa sunucuda bir yöneticinin bir kez çalıştırması gereken komut ekranda görünür
+  ([Kurulum Kılavuzu §8.6](KURULUM-KILAVUZU.md#86-güç-sınırı-isteğe-bağlı)).
+
+### 7.2 İş kuyruğu
+
+![İş kuyruğu](img/yonetim-kuyruk.png)
+
+Her model sunucusunun ayrı bir sırası vardır. Tabloda isteğin hangi bilgisayardan geldiği, türü (sohbet, ajan, arka plan
+işi, görsel, API), modeli, bekleme ve çalışma süresi görünür. Beklemenin nedeni satırın altında yazar. Arka plan işleri
+sohbet ve ajan isteklerinin arkasında bekler. Alttaki **Son biten istekler** listesi sunucu yeniden başlayınca sıfırlanır;
+kalıcı kayıt **Denetim** sekmesindedir.
 
 ## 8. Verimli ve güvenli kullanım
 
@@ -456,18 +582,21 @@ Bu yüzden:
 ## 9. Sık sorulan sorular
 
 **Verilerim dışarı gidiyor mu?**
-Hayır. Yonga internete bağlanmaz. Modeller kurum içindeki sunucuda çalışır.
+Hayır. Yonga internete bağlanmaz. Modeller kurum içindeki sunucuda çalışır. Tek istisna sizin elinizdedir: **Bu
+bilgisayar** sayfasında internetteki bir hizmeti eklerseniz, o modeli seçtiğiniz konuşmalar o hizmete gider
+([§5.11](#511-kendi-yapay-zekâ-hizmetinizi-ekleme)). Siz eklemeden hiçbiri kullanılmaz.
 
 **Sohbetlerimi başkaları görebilir mi?**
 Web arayüzünde her bilgisayar yalnızca kendi sohbetlerini görür. Sohbetler sunucuda saklanır ve yedeklenir.
 
 **Sohbet geçmişim kayboldu.**
-Sohbetler bilgisayarınızın IP adresine bağlıdır. IP değiştiyse eski sohbetler listede görünmez ama sunucuda durur.
-Yöneticinizden bilgisayarınız için sabit IP isteyin.
+Sohbetler bilgisayarınızın kimliğine bağlıdır ([§2.5](#25-sohbet-geçmişi)). Yonga kurulu değilse kimlik tarayıcıda
+durur: tarayıcı verileri silindiyse ya da başka bir tarayıcı kullanıyorsanız ve IP adresiniz de değiştiyse eski sohbetler
+listede görünmez, ama sunucuda durur. `%USERPROFILE%\.yonga\istemci.json` dosyasını silmeyin.
 
 **Yanıt neden yavaş?**
-Ağır efor seçmiş olabilirsiniz ya da başka biri sunucuyu yoğun kullanıyordur. Kısa sorular için Hızlı ya da Normal
-efor seçin.
+Ağır efor seçmiş olabilirsiniz ya da başka biri sunucuyu yoğun kullanıyordur; sıranız yazma kutusunun üstünde görünür
+([§2.6](#26-sıra-bekleme)). Kısa sorular için Hızlı ya da Normal efor seçin.
 
 **Ajan neden "derlenmedi" diyor?**
 Ya o turda derleme yapılmadı ya da ajan projeyi nasıl derleyeceğini bilmiyor. YONGA.md'ye derleme komutunu yazın

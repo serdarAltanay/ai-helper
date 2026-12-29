@@ -20,6 +20,9 @@ Kaynak kod bilgisayardan yalnızca modele gönderilen istekler içinde çıkar; 
 2. Yeni bir terminal açıp `yonga --surum` ile kontrol edin. Ayarlar `%USERPROFILE%\.yonga\config.json` dosyasındadır.
 3. Bu bilgisayarın IP adresi Gateway yönetim panelindeki **Erişim** listesinde olmalıdır.
 
+4. Yerel ajan Windows oturumuyla arka planda başlar (`yonga-kurulum yerel-ajan durum|ac|kapat`); arayüz için terminal
+   açmak gerekmez.
+
 **Güncelleme:** `yonga guncelle`. Yeni sürüm Gateway'den alınır; yalnızca değişen dosyalar iner ve imza doğrulanır.
 Gateway daha yeni bir sürümdeyse `yonga` ve `yonga ui` bunu bildirir. Önceki sürüme dönmek için `yonga-kurulum geri-al`.
 
@@ -47,24 +50,98 @@ Depodan (geliştirme ortamında) çalıştırmak için `npm install`, `npm run b
 | `dusunmeyiGeriGonder` | `true` | Modelin düşünme metni aynı tur içinde modele geri gönderilir |
 | `port` | `8781` | `yonga ui` yerel portu |
 
-## 2. Kullanım
+### istemci.json: istemci anahtarı
 
-### Arayüzden (`yonga ui`)
+`%USERPROFILE%\.yonga\istemci.json` ilk çalıştırmada bir kez üretilir. Sohbet geçmişi bilgisayarın IP adresine değil bu
+anahtara bağlıdır; adres değişse de geçmiş kalır. Anahtar erişim vermez (izin yine IP listesindedir). Dosya silinirse
+yeni anahtar üretilir; aynı adresten bağlanıldığı sürece Gateway eski geçmişi yine bulur.
 
-```powershell
-yonga ui
+### cli.json: kendi yapay zekâ hizmetiniz ve CLI kaynakları
+
+OpenCode'da kullanılan bir yapay zekâ hizmeti ya da bu bilgisayarda kurulu bir CLI sohbette ve ajanda model olarak
+kullanılabilir. İstek Gateway'e uğramaz, yerel ajandan gider.
+
+**OpenCode ayarından ekleme.** `opencode.json` dosyası **Bu bilgisayar** sayfasına sürüklenip bırakılır (dosya seçme ve
+metin yapıştırma da vardır). Yonga bulduklarını gösterir, **Ekle** denince kaydeder. İki kullanım biçimi vardır:
+
+| Biçim | Ne olur | Gereken |
+|-------|---------|---------|
+| **Yonga'ya uyarla** (önerilen) | Dosyadaki adres, anahtar ve modeller `cli.json`'a `hizmet` türünde yazılır; Yonga hizmete kendisi bağlanır | Hizmetin OpenAI uyumlu olması (`/chat/completions`). OpenCode gerekmez |
+| **Olduğu gibi kullan** | Dosyanın kopyası `%USERPROFILE%\.yonga\cli-ayar\<ad>\opencode.json` olur, istekler `opencode run` ile gider | OpenCode'un kurulu olması |
+
+Dosyadan okunanlar:
+
+- `provider` (`npm`, `options`, `models`) ve yeni yazım `providers` (`package`, `settings`, `models`). Yorum satırları,
+  sondaki virgüller ve yalnızca `"provider": { … }` parçası da kabul edilir.
+- Anahtar: `apiKey`; `{env:AD}` (değişken her istekte okunur, değeri kopyalanmaz); `{file:yol}` (tam yol, `~/` ya da
+  birlikte bırakılan dosya); birlikte bırakılan OpenCode `auth.json`. Hiçbiri yoksa önizlemede yazılır.
+- Model başına ad, `limit.context`, `limit.output`, `options`, `interleaved`; `headers`; seçili `model` listede başa gelir.
+- `mcp`, `plugin` gibi bölümler kullanılmaz. Anthropic, Google, Azure ve Bedrock paketleri OpenAI uyumlu değildir:
+  yalnızca "olduğu gibi" kullanılabilir.
+
+**Uyarılar.** Açık kaynakların durumu istem gönderilmeden denetlenir: hizmet için `GET <adres>/models`, Ollama için
+`/api/version`, ötekilerde komutun varlığı. Program açık değilse, anahtar eksik ya da reddedilmişse, adrese
+ulaşılamıyorsa bu sayfada, sohbette ve ajanda yazma kutusunun üstünde yazar.
+
+Bağlantı Windows'un sertifika deposunu ve `HTTPS_PROXY` / `NO_PROXY` değişkenlerini kullanır; `localhost` adresine proxy
+ile gidilmez.
+
+Kayıtlar `%USERPROFILE%\.yonga\cli.json` dosyasında durur:
+
+```json
+{
+  "kaynaklar": [
+    { "ad": "acme", "tur": "hizmet", "etkin": true, "etiket": "Acme AI", "adres": "https://ai.acme.example/v1", "apiAnahtariDegiskeni": "ACME_API_KEY", "modeller": ["kod-buyuk"], "modelBilgisi": { "kod-buyuk": { "baglam": 128000 } } },
+    { "ad": "ollama", "tur": "ollama", "etkin": true, "komut": "ollama", "modeller": ["qwen2.5-coder:7b"], "baglam": 32768 },
+    { "ad": "kurum", "tur": "genel", "etkin": true, "komut": "C:\\araclar\\llm.exe", "argumanlar": ["--model", "{model}"], "modeller": ["buyuk"] }
+  ]
+}
 ```
 
-Tarayıcı `http://127.0.0.1:8781` adresinde **Ajan** sekmesiyle açılır (adres, yerel erişim anahtarını içerir).
-Başlat menüsündeki **Yonga** kısayolu da aynı işi yapar. Ajan dosyalarınızla kendi bilgisayarınızda çalıştığı için bu
-arayüz her geliştiricinin bilgisayarında açılır; sunucudaki web arayüzünün **Ajan** sekmesi buraya yönlendirir.
+| Alan | Açıklama |
+|------|----------|
+| `ad` | Kısa ad; model adı `cli:<ad>` ya da `cli:<ad>/<model>` olur (`--model`, `/model` ve model seçicide) |
+| `tur` | `hizmet` (OpenAI uyumlu adrese doğrudan bağlanır), `claude`, `codex`, `gemini`, `qwen`, `opencode`, `ollama` ya da `genel` (istemi standart girdiden alıp yanıtı standart çıktıya yazan herhangi bir komut) |
+| `etkin` | Varsayılan `false`: hiçbir kaynak kendiliğinden kullanılmaz |
+| `adres` | `hizmet` türünde kök adres (`…/v1`) |
+| `basliklar` | `hizmet` türünde her isteğe eklenen başlıklar; değerde `{env:AD}` kullanılabilir |
+| `modelBilgisi` | Model başına `etiket`, `kimlik` (hizmete giden ad), `baglam`, `cikti`, `dusunceGeri`, `govde` (istek gövdesine eklenen alanlar) |
+| `komut` | Komut adı (PATH'te aranır) ya da tam yol |
+| `modeller` | Seçicide görünecek model adları; boşsa CLI'ın varsayılanı (`hizmet` türünde en az bir model gerekir) |
+| `apiAnahtari`, `apiAnahtariDegiskeni` | `hizmet` türünde anahtar `Authorization: Bearer` ile gider; değer yoksa adı verilen ortam değişkeni okunur. CLI'larda anahtar yalnızca o sürece, bu değişkenle geçer. Arayüze geri gönderilmez |
+| `ortam` | Ek ortam değişkenleri (ör. `"OLLAMA_HOST"`) |
+| `ekArgumanlar` / `argumanlar` | Hazır komut satırına ek / `genel` türünde komutun argümanları |
+| `zamanAsimiSn` | Bu süre boyunca hiç çıktı gelmezse çağrı kesilir (varsayılan 900) |
+| `baglam` | Modelin bağlam penceresi (token); ajanın bağlam yönetimi buna göre çalışır |
+
+- Kaynak bulunamazsa, hata verirse ya da susarsa yalnızca o yanıt hata verir. Başka modele kendiliğinden **geçilmez**;
+  sunucu modelleri, dosya bozuk olsa bile etkilenmez.
+- Araçları (dosya okuma/yazma, komut) yine Yonga çalıştırır: izin kuralları, klasör sınırı ve geri alma aynıdır. CLI'ın
+  kendi araçları kapatılır ya da boş bir klasörde çalıştırılır.
+- Bu modellerle yapılan sohbetler `%USERPROFILE%\.yonga\sohbetler\` altında kalır. Dosya eki, belge araması ve görsel üretimi yoktur.
+- Ollama ajan için en az 16–32K bağlam ister: Ollama sunucusunu `OLLAMA_CONTEXT_LENGTH=32768` ile başlatın.
+- `hizmet` türü Ollama'nın OpenAI uyumlu ucuyla (`http://localhost:11434/v1`) gerçek olarak denendi.
+- Ollama 0.40.26 gerçek programla denendi. Diğer türler belgelerindeki çıktı biçimine göre yazıldı ve taklit
+  programlarla sınandı; ilk kullanımda **Dene** ile kontrol edin.
+
+## 2. Kullanım
+
+### Arayüzden
+
+Sunucudaki web arayüzünde **Ajan** sekmesine basmak yeter. Yerel ajan çalışıyorsa sayfa kendiliğinden
+`http://127.0.0.1:8781` adresine geçer; kapalıysa **Yerel ajanı başlat** düğmesi onu arka planda açar. Başlat
+menüsündeki **Yonga** kısayolu da aynı işi yapar. Ajan dosyalarınızla kendi bilgisayarınızda çalıştığı için bu arayüz
+her geliştiricinin bilgisayarında açılır. Sohbetler ve ajan oturumları açılışta listelenir.
+
+Terminalden: `yonga ui` (ön planda), `yonga ui --arka` (penceresiz), `yonga ui --kapat`.
 
 1. **Çalışma klasörünü seçin:** *Klasör seç…* Windows'un klasör seçme penceresini açar. Açılamazsa (ör. kısıtlı
    PowerShell) uygulama içi gezgin devreye girer; *Gözat* ile de kullanılabilir. Son klasörler listelenir; yol
    doğrudan da yazılabilir. Sürücü kökü (`C:\`) ve kullanıcı klasörünün kendisi güvenlik için kabul edilmez.
 2. **Modu seçin:** Sor / Otomatik / Plan (aşağıda).
-3. **Görevi yazın** ve gönderin. Her araç çağrısı satır olarak görünür; dosya değişikliklerinin diff'i açılır,
-   komut çıktıları tıklanınca görünür.
+3. **Görevi yazın** ve gönderin. Ataç düğmesi, sürükle-bırak ya da yapıştırma ile dosya; `@` ile proje dosyası
+   ekleyebilirsiniz (§2.5). Her araç çağrısı satır olarak görünür; dosya değişikliklerinin diff'i açılır, komut
+   çıktıları tıklanınca görünür.
 4. **İzin kartı** (Sor modunda): *Onayla*, *Oturum boyunca bu dosyaya/komuta izin ver*, *Tümüne onay* (oturumu
    Otomatik moda geçirir) veya *Reddet*. Ret nedeni yazarsanız ajana iletilir ve ajan buna göre yön değiştirir.
 5. **Tur özeti:** her görevin sonunda değişen dosyalar (+/− satır), çalışan komutlar ve çıkış kodları, süre ve bağlam
@@ -89,8 +166,10 @@ ajan
 | `yonga araclar [klasör]` | Bulunan derleme/analiz araçları (sürüm, kaynak, yol) ve proje tespiti |
 | `yonga init` | Bu klasöre YONGA.md taslağı yazar (varsa dokunmaz) |
 | `yonga geri-al [tur] [--zorla] [--oturum KİMLİK]` | Son oturumun dosya değişikliklerini geri al |
-| `yonga ui [--port N] [--acma]` | Yerel arayüz |
+| `yonga ui [--port N] [--acma] [--arka]` | Yerel arayüz; `--arka` terminali kapatınca da sürer |
+| `yonga ui --kapat [--zorla]` | Arka plandaki yerel arayüzü kapatır (süren iş varsa `--zorla` ister) |
 | `yonga guncelle [kaynak] [--zorla]` | Yeni sürümü Gateway'den (ya da verilen paket klasöründen) kurar. Yalnızca paketle kurulmuş kopyada |
+| `yonga "görev" --ek <dosya>` | Göreve dosya ya da görsel ekler; yinelenebilir, `yonga is baslat` de alır (§2.5) |
 | `yonga "görev" --efor derin` | Efor seçimi (§2.1) |
 | `yonga modeller [--json]` | Seçilebilir modeller, hangi eforun varsayılanı oldukları ve bağlamları |
 | `yonga "görev" --model <ad>\|otomatik` | Bu çalıştırmada belirli bir model (§2.1); `yonga is baslat` de alır |
@@ -184,6 +263,23 @@ Betikler ve ölçüm düzeneği içindir. Her satır bir olaydır (araç çağr�
 | `1` | Model hatası |
 | `2` | Kullanım hatası |
 
+### 2.5 Dosya ve bağlam ekleme (`@`, `--ek`)
+
+```powershell
+yonga "@src/uart.c ekteki kılavuza uyuyor mu?" --ek D:\belgeler\sensor.pdf --ek sema.png
+```
+
+- **`@`** projedeki dosyayı ya da klasörü anar: `@src/uart.c`, `@src/uart.c#10-40` (PDF'te sayfa aralığı), `@src/`
+  (dosya listesi), `@"boşluklu yol.c"`. Arayüzde öneri listesi açılır (↑ ↓, Enter), terminalde Tab tamamlar.
+  Projede karşılığı olmayan `@` metinleri (`@param`, `@brief`) ve kod blokları olduğu gibi kalır.
+- **Ek dosya** projeye `.yonga/ekler/<oturum>/` altında kopyalanır (arka plan işinde `.yonga/isler/<kimlik>/ekler/`).
+- İçerik gönderim anında bir kez okunur ve oturum kaydına yazılır. Dosya sonradan değişse de model o turdaki hâlini
+  hatırlar; güncel hâli için yeniden anın ya da ajanın okumasını isteyin.
+- Sınırlar: mesaj başına 20 ek ve 4 görsel; dosya 100 MB, görsel 10 MB. Metinler birlikte bağlamın en çok %35'ini
+  alır; sığmayan kısım için modele nereden okuyacağı yazılır.
+- Görsel, görsel anlayan bir modele gider. Seçili model göremiyorsa Gateway o isteği görebilen modele yönlendirir;
+  hiçbiri yoksa ve CLI modellerinde görselin yerine bir not verilir.
+
 ## 3. İzin modları
 
 | Mod | Dosya değişikliği | Komut | Proje dışı okuma |
@@ -229,7 +325,7 @@ Uzun oturumlarda modelin bağlam penceresi dolar. Ajan bunu katmanlı yönetir; 
 (`.yonga/sessions/<kimlik>.jsonl`).
 
 1. **Tam geçmiş:** bağlam yettiği sürece bütün konuşma, araç çağrıları ve sonuçları aynen modele gider.
-2. **Budama (%55):** eski turların araç **çıktıları** (dosya içerikleri, komut çıktıları) bağlamdan çıkarılır;
+2. **Budama (%55):** eski turların araç **çıktıları** (dosya içerikleri, komut çıktıları) ve ek içerikleri bağlamdan çıkarılır;
    istekleriniz, ajanın yanıtları ve yaptığı değişiklikler kalır. Gerekirse ajan dosyayı yeniden okur.
 3. **Özetleme (%70):** eski turlar yapılandırılmış bir özetle değiştirilir:
    - **Değişmez kayıt (modelden bağımsız):** yazdığınız tüm istekler **kelimesi kelimesine**, her turda değişen dosyalar
@@ -520,6 +616,7 @@ Proje kökünde oluşur ve kendi `.gitignore` dosyasıyla depoya girmez.
 | `sessions/<kimlik>.jsonl` | Oturumun tam dökümü (oturum buradan yeniden kurulur) |
 | `checkpoints/<kimlik>.json` | Tur bazında dosya önce/sonra özetleri |
 | `objects/` | Dosya içerikleri (içerik adresli, tekrar etmez) |
+| `ekler/<kimlik>/` | Oturuma eklenen dosyaların kopyaları (oturumla birlikte silinir) |
 | `audit.jsonl` | Her araç çağrısının denetim kaydı |
 | `bellek.json` | Son iki ELF ölçümü (bellek farkı için) |
 | `cdb/compile_commands.json` | clang-tidy ve clangd için uyarlanmış derleme veritabanı |
@@ -533,8 +630,11 @@ Oturum `yonga ui` kenar çubuğundan silindiğinde döküm ve geri alma verisi s
 | Belirti | Çözüm |
 |---------|-------|
 | "Model sunucusuna (Gateway) ulaşılamıyor" | `config.json` → `sunucu` adresini ve bu bilgisayarın IP izin listesinde olduğunu kontrol edin |
-| "Yerel ajan anahtarı eksik veya hatalı" | Sayfayı `yonga ui` komutunun yazdırdığı adresten açın |
-| "Ajan bu bilgisayarda çalıştırılır" | Sayfa sunucudan (`:8780`) açılmış; ajan için `yonga ui` kullanın |
+| "Yerel ajan bu tarayıcıyı tanımadı" | Sayfayı Başlat menüsündeki Yonga kısayoluyla açın; doğru anahtarı o verir |
+| "Yerel ajan kapalı" | **Yerel ajanı başlat** düğmesi ya da Başlat → Yonga. Düğme çalışmıyorsa `yonga-kurulum yerel-ajan ac` |
+| CLI modeli "komutu bulunamadı" diyor | **Bu bilgisayar** sayfasında tam yolu verin; sunucu modelleri etkilenmez |
+| Ajan CLI modeliyle araç çağıramıyor, konuyu unutuyor | Küçük model ya da küçük bağlam. Ollama'da `OLLAMA_CONTEXT_LENGTH` ayarlayın |
+| Ajan neden bekliyor? | Yazma kutusunun üstündeki sıra şeridine bakın; sunucu modeli başka isteklerle doluysa sıranız yazar |
 | Klasör penceresi açılmıyor | *Gözat* ile uygulama içi gezgini kullanın veya yolu yazın |
 | Port kullanımda | `yonga ui --port 8782` |
 | Ajan aynı hatada dönüp duruyor | Durdurun, ret notu veya yeni mesajla yön verin; gerekiyorsa *Geri al* |
@@ -550,4 +650,4 @@ Oturum `yonga ui` kenar çubuğundan silindiğinde döküm ve geri alma verisi s
 | MISRA bulgularında metin yok | YONGA.md `misra-kurallari:` dosyasının biçimi: analiz çıktısındaki "Kural metni dosyası" uyarısına bakın |
 | Derleme hatası "tanınmadı" | Araç ham çıktının sonunu verir; hata biçimini örnek çıktıyla birlikte bildirin (ayrıştırıcı genişletilir) |
 | `yonga guncelle` imza/özet hatası veriyor | Gateway'deki paket dosyaları bozuk olabilir; sunucuda `yonga-kurulum dogrula`, gerekirse `onar` ([KURULUM.md §7](KURULUM.md#7-doğrulama-ve-onarım)). Etkin sürüm değişmez |
-| Güncellemeden sonra eski arayüz görünüyor | Açık `yonga ui` penceresi eski sürümle çalışıyor; kapatıp `yonga ui` ile yeniden açın |
+| Güncellemeden sonra eski arayüz görünüyor | Terminalde açık `yonga ui` eski sürümle çalışıyor; kapatıp yeniden açın. Arka plandaki ajan boşta kalınca kendisi geçer |
